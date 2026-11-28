@@ -681,8 +681,7 @@ svg{width:16px;height:16px;fill:currentColor;display:block}
   /* --- ticker hidden on phones (chart room) --- */
   .tickerbar{display:none}
 
-  .toast-wrap{left:8px;right:8px;top:calc(env(safe-area-inset-top) + 46px);bottom:auto;max-width:none;align-items:stretch}
-  @keyframes slideIn{from{transform:translateY(-10px);opacity:0}to{transform:none;opacity:1}}
+  .toast-wrap{left:8px;right:8px;top:auto;bottom:calc(var(--h-nav) + 10px);max-width:none;align-items:stretch}
   .toast{min-width:0;width:100%;box-shadow:0 -6px 24px #000000aa}
   .toast b{font-size:12px}
   .toast span{font-size:11px}

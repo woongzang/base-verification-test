@@ -454,8 +454,7 @@
     UI.renderAlerts();
 
     alertSound();
-    const panel = document.querySelector('#panelBody .panel[data-panel="alerts"]');
-    if (!panel || panel.hidden) U.toast('🔔 ' + a.sym + ' 알림', detail, 'fired', 8000);
+    U.toast('🔔 ' + a.sym + ' 알림', detail, 'fired', 8000);
     browserNotify('Zetro · ' + a.sym, detail, a.id);
     telegramSend('🔔 Zetro 알림\n' + a.sym + ' · ' + detail + '\n' + U.fmtClock(new Date()));
   }
