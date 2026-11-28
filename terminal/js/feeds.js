@@ -166,7 +166,8 @@
   }
 
   let upbitReady = false;
-  function loadUpbitMarkets() {
+  const UPBIT_BACKOFF = [4000, 10000, 25000];
+  function fetchUpbitMarkets(attempt) {
     return HTTP.get('https://api.upbit.com/v1/market/all', 9000)
       .then(function (rows) {
         const map = {};
@@ -179,7 +180,18 @@
         upbitReady = true;
         return map;
       })
-      .catch(function () { return {}; });
+      .catch(function () {
+        // Upbit 은 IP 단위로 호출을 제한해서 429 가 떨어질 때가 있다.
+        // 한 번 실패해도 김프·원화 시세가 영영 비지 않도록 몇 차례 다시 시도한다.
+        if (upbitReady || attempt >= UPBIT_BACKOFF.length) return {};
+        return new Promise(function (res) { setTimeout(res, UPBIT_BACKOFF[attempt]); })
+          .then(function () { return fetchUpbitMarkets(attempt + 1); });
+      });
+  }
+
+  function loadUpbitMarkets() {
+    if (upbitReady) return Promise.resolve(Feed.upbitMarkets);
+    return fetchUpbitMarkets(0);
   }
 
   function loadUpbitTickers() {
