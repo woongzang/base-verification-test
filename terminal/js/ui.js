@@ -387,7 +387,8 @@
       list.innerHTML = arr.slice().reverse().map(function (a) {
         return '<div class="alert-item' + (a.paused ? ' paused' : '') + '">' +
           '<div class="ai-main"><b>' + U.esc(a.sym) + ' ' + typeTag(a) + '</b>' +
-          '<em>' + condLabel(a) + ' · ' + (a.paused ? '일시정지' : '대기 중 · ' + U.ago(a.created) + ' 전 등록') + '</em></div>' +
+          '<em>' + condLabel(a) + ' · ' + (a.paused ? '일시정지'
+            : '대기 중 · ' + (U.ago(a.created) === 'now' ? '방금 등록' : U.ago(a.created) + ' 전 등록')) + '</em></div>' +
           '<button class="ai-btn' + (a.paused ? ' on' : '') + '" data-pause="' + a.id + '" title="' +
             (a.paused ? '다시 켜기' : '일시정지') + '">' + (a.paused ? '▶' : '⏸') + '</button>' +
           '<button class="ai-btn" data-del="' + a.id + '" title="삭제">✕</button></div>';
@@ -410,7 +411,7 @@
         '<div class="ai-main"><b>' + U.esc(x.sym) + ' ' + (x.type === 'signal'
           ? '<span class="ai-tag ' + (x.side === 'long' ? 'long' : 'short') + '">시그널</span>'
           : '<span class="ai-tag">' + (x.type === 'rsi' ? 'RSI' : '가격') + '</span>') + '</b>' +
-        '<em>' + U.esc(x.detail) + ' · ' + U.ago(x.at) + ' 전</em></div>' +
+        '<em>' + U.esc(x.detail) + ' · ' + (U.ago(x.at) === 'now' ? '방금' : U.ago(x.at) + ' 전') + '</em></div>' +
         '<button class="ai-btn" data-hdel="' + x.id + '" title="내역 삭제">✕</button></div>';
     }).join('');
   };
@@ -453,7 +454,8 @@
     UI.renderAlerts();
 
     alertSound();
-    U.toast('🔔 ' + a.sym + ' 알림', detail, 'fired', 9000);
+    const panel = document.querySelector('#panelBody .panel[data-panel="alerts"]');
+    if (!panel || panel.hidden) U.toast('🔔 ' + a.sym + ' 알림', detail, 'fired', 8000);
     browserNotify('Zetro · ' + a.sym, detail, a.id);
     telegramSend('🔔 Zetro 알림\n' + a.sym + ' · ' + detail + '\n' + U.fmtClock(new Date()));
   }

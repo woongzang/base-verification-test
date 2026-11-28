@@ -400,6 +400,7 @@ svg{width:16px;height:16px;fill:currentColor;display:block}
 .set-val{font-size:10.5px;color:var(--muted);font-family:var(--mono);text-align:right;max-width:62%}
 .switch{width:36px;height:20px;border-radius:10px;background:#2a3140;position:relative;transition:.2s;flex:0 0 auto}
 .switch::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#8b94a6;transition:.2s}
+.switch:focus-visible{outline:2px solid #3d7eff66;outline-offset:1px}
 .switch.on{background:#1f4f8f}
 .switch.on::after{left:18px;background:#cfe0ff}
 .about{padding:14px 12px;font-size:10.5px;color:#7c8598;line-height:1.65}
@@ -514,7 +515,7 @@ svg{width:16px;height:16px;fill:currentColor;display:block}
 .sym-item .si-c{text-align:right;font-family:var(--mono);font-size:10.5px}
 
 /* toasts */
-.toast-wrap{position:fixed;right:14px;bottom:calc(var(--h-tick) + 8px);z-index:200;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:340px}
+.toast-wrap{position:fixed;right:14px;bottom:calc(var(--h-tick) + 8px);z-index:90;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:340px}
 .toast{
   min-width:200px;background:#182031;border:1px solid #2f3d58;border-left:3px solid var(--accent);
   border-radius:7px;padding:9px 12px;box-shadow:0 10px 30px #00000088;animation:slideIn .2s ease-out;
