@@ -390,9 +390,19 @@
     F.on('upbit', function () { ZT.UI.updateTicker(); ZT.UI.updateMarketBar(); });
     F.on('fx', function () { ZT.UI.updateMarketBar(); ZT.UI.updateTicker(); });
     F.on('stat', function () { ZT.UI.updateMarketBar(); });
+    let lastWatchPaint = 0;
     F.on('tick', function (sym) {
       const p = App.pane();
       if (p && p.sym === sym) ZT.UI.updateMarketBar();
+      // websocket ticks can be the first prices we see (REST snapshot rate-limited),
+      // so keep the lists painting from them too — throttled to twice a second at most
+      const now = Date.now();
+      if (now - lastWatchPaint > 1600) {
+        lastWatchPaint = now;
+        ZT.UI.renderWatch($('#watchSearch') ? $('#watchSearch').value : '');
+        ZT.UI.updateTicker();
+        if (!$('#symModal').hidden) ZT.UI.renderSymList($('#symSearch').value);
+      }
     });
     F.on('live', function (ok) { ZT.UI.setLive(ok); });
     F.on('candle', function (sym, tf, c) {
