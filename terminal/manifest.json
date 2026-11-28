@@ -1,0 +1,23 @@
+{
+  "name": "Zetro Terminal — FREE",
+  "short_name": "Zetro",
+  "description": "무료 풀버전 크립토 트레이딩 터미널 — 실시간 차트, ZETRO 시그널 지표, 스크리너, 호가창, 김치프리미엄",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0e14",
+  "theme_color": "#0b0e14",
+  "categories": ["finance", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "BTC 5m 스캘핑", "url": "./index.html?ws=scalp" },
+    { "name": "김치프리미엄", "url": "./index.html?panel=watch" }
+  ]
+}

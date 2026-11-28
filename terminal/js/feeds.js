@@ -1,0 +1,711 @@
+/* ============================================================
+   Zetro Terminal — feeds.js
+   public data: OKX · Gate.io (WS) · Upbit · FX
+   everything runs in the browser, no backend.
+   ============================================================ */
+(function () {
+  'use strict';
+  const ZT = window.ZT;
+  const U = ZT.util;
+
+  /* ------------------------- helpers ------------------------- */
+  function num(v) { const n = parseFloat(v); return isFinite(n) ? n : null; }
+
+  const HTTP = {
+    get: function (url, ms) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(function () { ctrl.abort(); }, ms || 9000);
+      return fetch(url, { signal: ctrl.signal, cache: 'no-store', mode: 'cors' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .then(function (j) { clearTimeout(timer); return j; },
+          function (e) { clearTimeout(timer); throw e; });
+    }
+  };
+
+  /* ------------------------- emitter ------------------------- */
+  const listeners = {};
+  function on(evt, fn) { (listeners[evt] = listeners[evt] || []).push(fn); }
+  function emit(evt, a, b, c) {
+    const l = listeners[evt];
+    if (!l) return;
+    for (let i = 0; i < l.length; i++) {
+      try { l[i](a, b, c); } catch (e) { /* keep the feed alive */ }
+    }
+  }
+
+  /* ------------------------- venue ids ------------------------- */
+  function okxId(s) { return s + '-USDT-SWAP'; }
+  function gateId(s) { return s + '_USDT'; }
+  function bybitId(s) { return s + 'USDT'; }
+  const GATE_TF = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '1D': '1d', '1W': '7d' };
+  const BYBIT_TF = { '1m': '1', '5m': '5', '15m': '15', '1h': '60', '4h': '240', '1D': 'D', '1W': 'W' };
+  const BIN_TF = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '1D': '1d', '1W': '1w' };
+
+  /* ------------------------- state ------------------------- */
+  const Feed = {
+    ready: false,
+    venue: 'okx',
+    available: {},          // sym -> true (tradable USDT perp on our venues)
+    tickers: {},            // sym -> quote
+    upbit: {},              // sym -> {price, chg, acc}
+    upbitMarkets: {},
+    fx: 0,
+    fxInfo: '',
+    live: false,            // websocket connected
+    active: { sym: 'BTC', tf: '5m' },
+    _venueFor: {}           // sym -> candle source that worked
+  };
+
+  /* ------------------------- tickers ------------------------- */
+  const CATALOG = ZT.SYMBOLS;
+
+  function buildFromOkx(rows) {
+    const out = {};
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r.instId || r.instId.slice(-10) !== '-USDT-SWAP') continue;
+      const sym = r.instId.slice(0, -10);
+      if (!CATALOG[sym]) continue;
+      const last = num(r.last);
+      const open = num(r.open24h);
+      if (!last) continue;
+      const turnover = num(r.volCcy24h) ? num(r.volCcy24h) * last : null;
+      out[sym] = {
+        sym: sym,
+        last: last,
+        chg: open ? ((last - open) / open) * 100 : 0,
+        high: num(r.high24h), low: num(r.low24h),
+        turnover: turnover,
+        ts: num(r.ts) || Date.now()
+      };
+    }
+    return out;
+  }
+
+  function buildFromGate(rows) {
+    const out = {};
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (!r.contract || r.contract.slice(-5) !== '_USDT') continue;
+      const sym = r.contract.slice(0, -5);
+      if (!CATALOG[sym]) continue;
+      const last = num(r.last);
+      if (!last) continue;
+      out[sym] = {
+        sym: sym,
+        last: last,
+        chg: num(r.change_percentage) || 0,
+        high: num(r.high_24h), low: num(r.low_24h),
+        turnover: num(r.volume_24h),
+        funding: num(r.funding_rate),
+        ts: Date.now()
+      };
+    }
+    return out;
+  }
+
+  function mergeTickers(map) {
+    Object.keys(map).forEach(function (sym) {
+      const prev = Feed.tickers[sym] || {};
+      Feed.tickers[sym] = Object.assign({}, prev, map[sym]);
+      Feed.available[sym] = true;
+    });
+  }
+
+  let snapBusy = false;
+  function snapshot() {
+    if (snapBusy) return;
+    snapBusy = true;
+    HTTP.get('https://www.okx.com/api/v5/market/tickers?instType=SWAP', 10000)
+      .then(function (j) {
+        if (!j || j.code !== '0' || !j.data) throw new Error('okx');
+        Feed.venue = 'okx';
+        mergeTickers(buildFromOkx(j.data));
+        emit('snapshot', Feed.tickers);
+        snapBusy = false;
+      })
+      .catch(function () {
+        return HTTP.get('https://api.gateio.ws/api/v4/futures/usdt/tickers', 10000)
+          .then(function (rows) {
+            Feed.venue = 'gate';
+            mergeTickers(buildFromGate(rows));
+            emit('snapshot', Feed.tickers);
+          });
+      })
+      .then(function () { snapBusy = false; },
+        function () { snapBusy = false; emit('status', false); });
+  }
+
+  /* ------------------------- fx + upbit ------------------------- */
+  let fxTimer = null;
+  function loadFx() {
+    HTTP.get('https://open.er-api.com/v6/latest/USD', 9000)
+      .then(function (j) {
+        if (j && j.rates && j.rates.KRW) {
+          Feed.fx = j.rates.KRW;
+          Feed.fxInfo = 'er-api';
+          emit('fx', Feed.fx);
+        } else { throw new Error('fx'); }
+      })
+      .catch(function () {
+        return HTTP.get('https://api.frankfurter.app/latest?from=USD&to=KRW', 9000)
+          .then(function (j) {
+            if (j && j.rates && j.rates.KRW) {
+              Feed.fx = j.rates.KRW;
+              Feed.fxInfo = 'ECB';
+              emit('fx', Feed.fx);
+            }
+          });
+      })
+      .catch(function () { /* keep previous */ });
+    clearTimeout(fxTimer);
+    fxTimer = setTimeout(loadFx, 15 * 60 * 1000);
+  }
+
+  let upbitReady = false;
+  function loadUpbitMarkets() {
+    return HTTP.get('https://api.upbit.com/v1/market/all', 9000)
+      .then(function (rows) {
+        const map = {};
+        rows.forEach(function (r) {
+          if (r.market.indexOf('KRW-') !== 0) return;
+          const base = r.market.slice(4);
+          map[base] = r.market;
+        });
+        Feed.upbitMarkets = map;
+        upbitReady = true;
+        return map;
+      })
+      .catch(function () { return {}; });
+  }
+
+  function loadUpbitTickers() {
+    if (!upbitReady) return;
+    const markets = [];
+    Object.keys(Feed.upbitMarkets).forEach(function (base) {
+      if (CATALOG[base] && Feed.available[base]) markets.push(Feed.upbitMarkets[base]);
+    });
+    if (!markets.length) return;
+    HTTP.get('https://api.upbit.com/v1/ticker?markets=' + markets.join(','), 9000)
+      .then(function (rows) {
+        if (!Array.isArray(rows)) return;
+        rows.forEach(function (r) {
+          const base = r.market.slice(4);
+          Feed.upbit[base] = {
+            price: num(r.trade_price),
+            chg: (num(r.signed_change_rate) || 0) * 100,
+            acc: num(r.acc_trade_price_24h),
+            high: num(r.high_price),
+            low: num(r.low_price)
+          };
+        });
+        emit('upbit', Feed.upbit);
+      })
+      .catch(function () { /* ignore */ });
+  }
+
+  function premium(sym) {
+    const u = Feed.upbit[sym], t = Feed.tickers[sym];
+    if (!u || !t || !Feed.fx || !u.price) return null;
+    return ((u.price / Feed.fx) / t.last - 1) * 100;
+  }
+
+  /* ------------------------- candles ------------------------- */
+  function okxCandles(sym, tf, limit) {
+    const bar = (ZT.TFS.filter(function (t) { return t.id === tf; })[0] || {}).okx || tf;
+    return HTTP.get('https://www.okx.com/api/v5/market/candles?instId=' + okxId(sym) +
+      '&bar=' + bar + '&limit=' + Math.min(limit || 300, 300), 9000)
+      .then(function (j) {
+        if (!j || j.code !== '0' || !j.data || !j.data.length) throw new Error('okx candles');
+        return j.data.map(function (r) {
+          return {
+            time: Math.floor(+r[0] / 1000),
+            open: +r[1], high: +r[2], low: +r[3], close: +r[4],
+            volume: +r[7] || +r[5] || 0
+          };
+        }).reverse();
+      });
+  }
+
+  function gateCandles(sym, tf, limit) {
+    return HTTP.get('https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=' + gateId(sym) +
+      '&interval=' + (GATE_TF[tf] || tf) + '&limit=' + Math.min(limit || 300, 1000), 9000)
+      .then(function (arr) {
+        if (!Array.isArray(arr) || !arr.length) throw new Error('gate candles');
+        return arr.map(function (r) {
+          return {
+            time: r.t, open: num(r.o), high: num(r.h), low: num(r.l), close: num(r.c),
+            volume: num(r.sum) || 0
+          };
+        }).sort(function (a, b) { return a.time - b.time; });
+      });
+  }
+
+  function bybitCandles(sym, tf, limit) {
+    return HTTP.get('https://api.bybit.com/v5/market/kline?category=linear&symbol=' + bybitId(sym) +
+      '&interval=' + (BYBIT_TF[tf] || '5') + '&limit=' + Math.min(limit || 300, 1000), 9000)
+      .then(function (j) {
+        if (!j || j.retCode !== 0 || !j.result || !j.result.list || !j.result.list.length) throw new Error('bybit');
+        return j.result.list.map(function (r) {
+          return {
+            time: Math.floor(+r[0] / 1000), open: +r[1], high: +r[2], low: +r[3],
+            close: +r[4], volume: +r[6] || +r[5] || 0
+          };
+        }).reverse();
+      });
+  }
+
+  function binanceCandles(sym, tf, limit) {
+    return HTTP.get('https://fapi.binance.com/fapi/v1/klines?symbol=' + bybitId(sym) +
+      '&interval=' + (BIN_TF[tf] || '5m') + '&limit=' + Math.min(limit || 300, 500), 9000)
+      .then(function (arr) {
+        if (!Array.isArray(arr) || !arr.length) throw new Error('binance');
+        return arr.map(function (r) {
+          return {
+            time: Math.floor(r[0] / 1000), open: +r[1], high: +r[2], low: +r[3],
+            close: +r[4], volume: +r[7] || 0
+          };
+        });
+      });
+  }
+
+  const LOADERS = { okx: okxCandles, gate: gateCandles, bybit: bybitCandles, binance: binanceCandles };
+
+  function candles(sym, tf, limit) {
+    const pref = Feed._venueFor[sym] || 'okx';
+    const order = pref === 'gate' ? ['gate', 'okx', 'bybit', 'binance'] : ['okx', 'gate', 'bybit', 'binance'];
+    let i = 0;
+    function next() {
+      if (i >= order.length) return Promise.reject(new Error('no candle source'));
+      const v = order[i++];
+      return LOADERS[v](sym, tf, limit).then(function (rows) {
+        const clean = rows.filter(function (c) {
+          return c && isFinite(c.open) && isFinite(c.close) && c.close > 0;
+        });
+        if (!clean.length) throw new Error('thin');
+        Feed._venueFor[sym] = v;
+        return clean;
+      }).catch(next);
+    }
+    return next();
+  }
+
+  /* ------------------------- orderbook / trades (REST) ------------------------- */
+  function okxBook(sym) {
+    return HTTP.get('https://www.okx.com/api/v5/market/books?instId=' + okxId(sym) + '&sz=25', 7000)
+      .then(function (j) {
+        if (!j || j.code !== '0' || !j.data || !j.data[0]) throw new Error('book');
+        const d = j.data[0];
+        return {
+          bids: d.bids.map(function (r) { return { p: +r[0], s: +r[1] }; }),
+          asks: d.asks.map(function (r) { return { p: +r[0], s: +r[1] }; })
+        };
+      });
+  }
+
+  function gateBook(sym) {
+    return HTTP.get('https://api.gateio.ws/api/v4/futures/usdt/order_book?contract=' + gateId(sym) + '&limit=50&with_id=false', 7000)
+      .then(function (j) {
+        if (!j || !j.bids) throw new Error('gate book');
+        return {
+          bids: (j.bids || []).map(function (r) { return { p: num(r[0]), s: num(r[1]) }; }),
+          asks: (j.asks || []).map(function (r) { return { p: num(r[0]), s: num(r[1]) }; })
+        };
+      });
+  }
+
+  function bookRest(sym, venue) {
+    if (venue === 'gate') return gateBook(sym).catch(function () { return okxBook(sym); });
+    return okxBook(sym).catch(function () { return gateBook(sym); });
+  }
+
+  function tradesRest(sym) {
+    return HTTP.get('https://www.okx.com/api/v5/market/trades?instId=' + okxId(sym) + '&limit=30', 7000)
+      .then(function (j) {
+        if (!j || j.code !== '0' || !j.data) throw new Error('trades');
+        return j.data.map(function (r) {
+          return { p: +r.px, s: +r.sz, side: r.side, ts: +r.ts };
+        });
+      })
+      .catch(function () {
+        return HTTP.get('https://api.gateio.ws/api/v4/futures/usdt/trades?contract=' + gateId(sym) + '&limit=30', 7000)
+          .then(function (arr) {
+            return arr.map(function (r) {
+              return { p: num(r.price), s: Math.abs(num(r.size)), side: num(r.size) > 0 ? 'buy' : 'sell', ts: (r.create_time || 0) * 1000 };
+            });
+          });
+      });
+  }
+
+  /* ------------------------- OI / funding (active symbol) ------------------------- */
+  function activeStats(sym) {
+    HTTP.get('https://www.okx.com/api/v5/public/open-interest?instId=' + okxId(sym), 7000)
+      .then(function (j) {
+        const d = j && j.data && j.data[0];
+        if (!d) return;
+        const t = Feed.tickers[sym] || (Feed.tickers[sym] = {});
+        t.oi = num(d.oiUsd);
+        t.oiCoin = num(d.oiCcy);
+        emit('stat', sym);
+      })
+      .catch(function () { /* ignore */ });
+
+    HTTP.get('https://www.okx.com/api/v5/public/funding-rate?instId=' + okxId(sym), 7000)
+      .then(function (j) {
+        const d = j && j.data && j.data[0];
+        if (!d) return;
+        const t = Feed.tickers[sym] || (Feed.tickers[sym] = {});
+        t.funding = num(d.fundingRate);
+        t.nextFunding = num(d.nextFundingTime);
+        emit('stat', sym);
+      })
+      .catch(function () { /* ignore */ });
+  }
+
+  /* ------------------------- Gate.io websocket ------------------------- */
+  const WS = {
+    url: 'wss://fx-ws.gateio.ws/v4/ws/usdt',
+    ws: null,
+    open: false,
+    tries: 0,
+    ping: null,
+    subs: [],            // {channel, payload}
+    book: null,          // {sym, bids:Map, asks:Map}
+    candles: null,       // {sym, tf, last}
+    trades: [],
+    started: false
+  };
+
+  function wsSend(obj) {
+    if (WS.ws && WS.ws.readyState === 1) {
+      try { WS.ws.send(JSON.stringify(obj)); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function sameSub(s, channel, payload) {
+    return s.channel === channel && JSON.stringify(s.payload) === JSON.stringify(payload);
+  }
+
+  function wsSub(channel, payload) {
+    WS.subs = WS.subs.filter(function (s) { return !sameSub(s, channel, payload); });
+    WS.subs.push({ channel: channel, payload: payload });
+    wsSend({ time: Math.floor(Date.now() / 1000), channel: channel, event: 'subscribe', payload: payload });
+  }
+
+  function wsUnsub(channel, payload) {
+    WS.subs = WS.subs.filter(function (s) {
+      return !(s.channel === channel && JSON.stringify(s.payload) === JSON.stringify(payload));
+    });
+    wsSend({ time: Math.floor(Date.now() / 1000), channel: channel, event: 'unsubscribe', payload: payload });
+  }
+
+  function resubAll() {
+    WS.subs.slice().forEach(function (s) {
+      wsSend({ time: Math.floor(Date.now() / 1000), channel: s.channel, event: 'subscribe', payload: s.payload });
+    });
+  }
+
+  /* ---- throttled emitters (DOM-friendly) ---- */
+  let bookLast = 0, bookTimer = null, bookPending = null;
+  function emitBook(sym, data) {
+    bookPending = { sym: sym, data: data };
+    const now = Date.now();
+    if (now - bookLast >= 200) {
+      bookLast = now;
+      emit('book', sym, data);
+    } else if (!bookTimer) {
+      bookTimer = setTimeout(function () {
+        bookTimer = null;
+        bookLast = Date.now();
+        if (bookPending) emit('book', bookPending.sym, bookPending.data);
+      }, 200);
+    }
+  }
+
+  let trTimer = null, trBuf = [], trSym = null;
+  function emitTrades(sym, rows) {
+    if (trSym !== sym) { trBuf = []; trSym = sym; }
+    trBuf = trBuf.concat(rows).slice(0, 40);
+    if (trTimer) return;
+    trTimer = setTimeout(function () {
+      trTimer = null;
+      const r = trBuf; trBuf = [];
+      if (r.length) emit('trades', sym, r);
+    }, 260);
+  }
+
+  function normLevels(rows) {
+    const out = [];
+    if (!Array.isArray(rows)) return out;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (Array.isArray(r)) out.push([num(r[0]), num(r[1])]);
+      else if (r && r.p !== undefined) out.push([num(r.p), num(r.s)]);
+    }
+    return out;
+  }
+
+  function trimSide(side, best60) {
+    if (side.size <= 80) return;
+    const keys = Array.from(side.keys()).sort(function (a, b) { return a - b; });
+    const keep = best60 === 'bid' ? keys.slice(-60) : keys.slice(0, 60);
+    const snap = keep.map(function (k) { return [k, side.get(k)]; });
+    side.clear();
+    snap.forEach(function (kv) { side.set(kv[0], kv[1]); });
+  }
+
+  function bookApply(update) {
+    if (!WS.book || update.s !== gateId(WS.book.sym)) return;
+    const apply = function (side, rows) {
+      normLevels(rows).forEach(function (lv) {
+        const p = lv[0], s = lv[1];
+        if (p === null || p === undefined || isNaN(p)) return;
+        if (s === null || s === undefined) return;
+        if (s <= 0) side.delete(p); else side.set(p, s);
+      });
+    };
+    if (update.b) apply(WS.book.bids, update.b);
+    if (update.a) apply(WS.book.asks, update.a);
+    trimSide(WS.book.bids, 'bid');
+    trimSide(WS.book.asks, 'ask');
+    emitBook(WS.book.sym, bookSnapshot(WS.book));
+  }
+
+  function bookSnapshot(b) {
+    const bids = [], asks = [];
+    b.bids.forEach(function (s, p) {
+      if (isFinite(p) && isFinite(s) && s > 0 && p > 0) bids.push({ p: p, s: s });
+    });
+    b.asks.forEach(function (s, p) {
+      if (isFinite(p) && isFinite(s) && s > 0 && p > 0) asks.push({ p: p, s: s });
+    });
+    bids.sort(function (x, y) { return y.p - x.p; });
+    asks.sort(function (x, y) { return x.p - y.p; });
+    return { bids: bids.slice(0, 20), asks: asks.slice(0, 20) };
+  }
+
+  function wsSeedBook(sym) {
+    bookRest(sym, 'gate').then(function (b) {
+      if (!WS.book || WS.book.sym !== sym) return;
+      const bids = new Map(), asks = new Map();
+      b.bids.forEach(function (r) { if (isFinite(r.p) && isFinite(r.s)) bids.set(r.p, r.s); });
+      b.asks.forEach(function (r) { if (isFinite(r.p) && isFinite(r.s)) asks.set(r.p, r.s); });
+      if (!bids.size || !asks.size) return;
+      WS.book.bids = bids;
+      WS.book.asks = asks;
+      emitBook(sym, bookSnapshot(WS.book));
+    }).catch(function () { /* ignore */ });
+  }
+
+  function wsRoute(msg) {
+    const ch = msg.channel, res = msg.result;
+    if (!ch || !res) return;
+    if (ch === 'futures.order_book' || ch === 'futures.order_book_update') {
+      if (Array.isArray(res)) {
+        res.forEach(function (u) { if (u && (u.b || u.a)) bookApply(u); });
+      } else if (res && (res.b || res.a)) { bookApply(res); }
+    } else if (ch === 'futures.trades') {
+      if (!Array.isArray(res) || !WS.candles) return;
+      const sym = WS.candles.sym;
+      const rows = res.map(function (r) {
+        const size = num(r.size) || 0;
+        return { p: num(r.price), s: Math.abs(size), side: size > 0 ? 'buy' : 'sell', ts: num(r.create_time_ms) || (num(r.create_time) || 0) * 1000 };
+      });
+      WS.trades = rows.concat(WS.trades).slice(0, 40);
+      emitTrades(sym, rows);
+    } else if (ch === 'futures.candlesticks') {
+      if (!WS.candles || !Array.isArray(res)) return;
+      const r = res[res.length - 1];
+      if (!r || r.t === undefined) return;
+      const c = num(r.c);
+      const t = Feed.tickers[WS.candles.sym];
+      if (t && c) t.last = c;
+      Feed.candleEvents = (Feed.candleEvents || 0) + 1;
+      emit('candle', WS.candles.sym, WS.candles.tf, {
+        time: r.t, open: num(r.o), high: num(r.h), low: num(r.l), close: c, volume: num(r.sum) || 0
+      });
+    } else if (ch === 'futures.tickers') {
+      if (!Array.isArray(res)) return;
+      res.forEach(function (r) {
+        if (!r || !r.contract) return;
+        if (r.contract.slice(-5) !== '_USDT') return;
+        const sym = r.contract.slice(0, -5);
+        const t = Feed.tickers[sym] || (Feed.tickers[sym] = { sym: sym });
+        const last = num(r.last);
+        if (last) t.last = last;
+        const chg = num(r.change_percentage);
+        if (chg !== null) t.chg = chg;
+        if (num(r.funding_rate) !== null) t.funding = num(r.funding_rate);
+        emit('tick', sym);
+      });
+    }
+  }
+
+  function wsConnect() {
+    if (!WS.started) return;
+    if (typeof WebSocket === 'undefined') return;
+    try {
+      WS.ws = new WebSocket(WS.url);
+    } catch (e) { return; }
+    WS.ws.onopen = function () {
+      WS.open = true;
+      WS.tries = 0;
+      Feed.live = true;
+      resubAll();
+      emit('live', true);
+      clearInterval(WS.ping);
+      WS.ping = setInterval(function () {
+        wsSend({ time: Math.floor(Date.now() / 1000), channel: 'futures.ping' });
+      }, 15000);
+    };
+    WS.ws.onmessage = function (ev) {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch (e) { return; }
+      if (msg.error) return;
+      wsRoute(msg);
+    };
+    WS.ws.onclose = function () {
+      WS.open = false;
+      Feed.live = false;
+      clearInterval(WS.ping);
+      emit('live', false);
+      if (!WS.started || WS.tries >= 3) return;
+      WS.tries += 1;
+      setTimeout(function () { if (WS.started && !WS.open) wsConnect(); }, 4000 * WS.tries);
+    };
+    WS.ws.onerror = function () { /* handled by onclose */ };
+  }
+
+  /* ------------------------- subscriptions ------------------------- */
+  function setActive(sym, tf) {
+    Feed.active = { sym: sym, tf: tf };
+    if (!WS.candles || WS.candles.sym !== sym || WS.candles.tf !== tf) {
+      if (WS.candles) {
+        wsUnsub('futures.candlesticks', [GATE_TF[WS.candles.tf] || WS.candles.tf, gateId(WS.candles.sym)]);
+      }
+      WS.candles = { sym: sym, tf: tf };
+      wsSub('futures.candlesticks', [GATE_TF[tf] || tf, gateId(sym)]);
+    }
+    if (!WS.book || WS.book.sym !== sym) {
+      WS.book = { sym: sym, bids: new Map(), asks: new Map() };
+      WS.trades = [];
+      wsSub('futures.trades', [gateId(sym)]);
+      bookRest(sym).then(function (b) { emitBook(sym, b); }).catch(function () {});
+      activeStats(sym);
+    }
+  }
+
+  /* ------------------------- polling loops ------------------------- */
+  let timers = {};
+  function later(name, fn, ms) {
+    clearTimeout(timers[name]);
+    timers[name] = setTimeout(function () {
+      if (document.hidden) { later(name, fn, ms); return; }
+      fn();
+      later(name, fn, ms);
+    }, ms);
+  }
+
+  function pollActive() {
+    const sym = Feed.active.sym, tf = Feed.active.tf;
+    candles(sym, tf, 3).then(function (rows) {
+      if (Feed.active.sym !== sym || Feed.active.tf !== tf) return;
+      const last = rows[rows.length - 1];
+      if (last) {
+        Feed.candleEvents = (Feed.candleEvents || 0) + 1;
+        Feed.lastCandleAt = Date.now();
+        emit('candle', sym, tf, last);
+      }
+    }).catch(function () { /* ignore */ });
+
+    if (!Feed.live) {
+      bookRest(sym).then(function (b) { emit('book', sym, b); }).catch(function () {});
+      tradesRest(sym).then(function (t) { emit('trades', sym, t); }).catch(function () {});
+    }
+  }
+
+  function start() {
+    WS.started = true;
+    wsConnect();
+
+    snapshot();
+    later('snap', snapshot, 6000);
+    loadUpbitMarkets().then(function () { loadUpbitTickers(); });
+    later('upbit', loadUpbitTickers, 7000);
+    loadFx();
+
+    // active symbol live candle keep-alive (also refreshes volume)
+    setTimeout(function () { pollActive(); }, 600);
+    later('active', pollActive, 3500);
+
+    // re-anchor the book from REST so the 20 levels stay deep and consistent
+    later('seed', function () {
+      const app = window.ZT.App;
+      if (app && app.panel !== 'book') return;
+      bookRest(Feed.active.sym).then(function (b) { emitBook(Feed.active.sym, b); }).catch(function () {});
+    }, 1500);
+
+    // stats (OI / funding) for the active symbol
+    activeStats(Feed.active.sym);
+    later('stats', function () { activeStats(Feed.active.sym); }, 15000);
+
+    // subscribe tickers for the first screenful of the watchlist
+    setTimeout(function () {
+      const contracts = (ZT.DEFAULT_WATCH.slice(0, 12)).map(gateId);
+      wsSub('futures.tickers', contracts);
+    }, 2500);
+  }
+
+  Feed.setRate = function (ms) {
+    Feed.rate = ms;
+    later('active', pollActive, Math.max(1200, ms || 3500));
+  };
+
+  function init() {
+    Feed.active = { sym: 'BTC', tf: '5m' };
+    // prime availability from whichever venue answers first
+    const bo = HTTP.get('https://www.okx.com/api/v5/market/tickers?instType=SWAP', 10000)
+      .then(function (j) {
+        if (j && j.data) { mergeTickers(buildFromOkx(j.data)); Feed.venue = 'okx'; return true; }
+        return false;
+      })
+      .catch(function () { return false; });
+    const bg = bo.then(function (ok) {
+      if (ok) return true;
+      return HTTP.get('https://api.gateio.ws/api/v4/futures/usdt/tickers', 10000)
+        .then(function (rows) { mergeTickers(buildFromGate(rows)); Feed.venue = 'gate'; return true; })
+        .catch(function () { return false; });
+    });
+    return bg.then(function () {
+      Feed.ready = true;
+      return loadUpbitMarkets();
+    });
+  }
+
+  Feed.on = on;
+  Feed.init = init;
+  Feed.start = start;
+  Feed.snapshot = snapshot;
+  Feed.candles = candles;
+  Feed.tradesRest = tradesRest;
+  Feed.bookRest = bookRest;
+  Feed.premium = premium;
+  Feed.setActive = setActive;
+  Feed.reseedBook = function () {
+    bookRest(Feed.active.sym).then(function (b) { emitBook(Feed.active.sym, b); }).catch(function () {});
+  };
+
+  Feed.refreshBook = function () {
+    const sym = Feed.active.sym;
+    bookRest(sym).then(function (b) { emitBook(sym, b); }).catch(function () {});
+  };
+
+  Feed.wsSubTickers = function (syms) {
+    if (!WS.open) return;
+    wsSub('futures.tickers', syms.map(gateId));
+  };
+  ZT.Feed = Feed;
+})();
