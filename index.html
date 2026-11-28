@@ -1,0 +1,2505 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>오늘 — 작업관리</title>
+<meta name="description" content="오늘 할 일, 프로젝트별 투두, 매일 반복 루틴을 한 곳에서. 피클(AI 비서)과 함께 쓰는 개인용 PWA.">
+<meta name="theme-color" id="themeColor" content="#F4F4F8">
+<meta name="color-scheme" content="light dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="오늘">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./icon-192.png" sizes="192x192">
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<style>
+/* ==========================================================================
+   0. Tokens
+   ========================================================================== */
+*,*::before,*::after{box-sizing:border-box}
+:root{
+  --font:'Pretendard Variable','Pretendard',-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans CJK KR','Segoe UI',Roboto,'Malgun Gothic',system-ui,sans-serif;
+  --accent:#5B5BF0;
+  --accent-2:#9B5CF6;
+  --r-card:22px;
+  --r-md:14px;
+  --ease:cubic-bezier(.32,.72,0,1);
+  --sat:env(safe-area-inset-top,0px);
+  --sab:env(safe-area-inset-bottom,0px);
+}
+[data-theme="light"]{
+  --bg:#F4F4F8; --bg-2:#ECECF3;
+  --surface:#FFFFFF; --surface-2:#F6F6FA; --track:#EBEBF2;
+  --text:#0B0B12; --text-2:#6E6E7C; --text-3:#A2A2B0;
+  --hair:rgba(18,18,40,.07); --hair-2:rgba(18,18,40,.12);
+  --shadow:0 1px 2px rgba(18,18,45,.05),0 14px 30px -18px rgba(18,18,45,.28);
+  --shadow-lg:0 30px 70px -40px rgba(18,18,45,.45);
+  --glass:rgba(250,250,253,.82);
+  --danger:#F04438; --danger-soft:rgba(240,68,56,.10);
+  --ok:#1FA971; --ok-soft:rgba(31,169,113,.11);
+  --pickle:#2F7A45; --pickle-soft:rgba(88,183,110,.14);
+  --over:#E5484D;
+}
+[data-theme="dark"]{
+  --bg:#08080B; --bg-2:#0B0B11;
+  --surface:#15151B; --surface-2:#1C1C24; --track:#26262F;
+  --text:#F3F3F7; --text-2:#9C9CA9; --text-3:#6B6B79;
+  --hair:rgba(255,255,255,.075); --hair-2:rgba(255,255,255,.14);
+  --shadow:0 1px 0 rgba(255,255,255,.03),0 18px 40px -26px rgba(0,0,0,.9);
+  --shadow-lg:0 40px 80px -50px rgba(0,0,0,.95);
+  --glass:rgba(16,16,22,.78);
+  --danger:#FF6B63; --danger-soft:rgba(255,107,99,.14);
+  --ok:#41D18C; --ok-soft:rgba(65,209,140,.14);
+  --pickle:#7ED99A; --pickle-soft:rgba(126,217,154,.16);
+  --over:#FF6B63;
+}
+
+/* ==========================================================================
+   1. Base
+   ========================================================================== */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
+body{
+  margin:0;font-family:var(--font);color:var(--text);
+  background:var(--bg);min-height:100dvh;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  letter-spacing:-.012em;overscroll-behavior-y:none;
+  -webkit-tap-highlight-color:transparent;
+}
+body::before{
+  content:'';position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(130% 55% at 50% -8%,rgba(91,91,240,.18),transparent 62%),
+    radial-gradient(80% 40% at 102% 2%,rgba(155,92,246,.13),transparent 68%),
+    linear-gradient(180deg,var(--bg) 0%,var(--bg-2) 100%);
+}
+[data-theme="dark"] body::before{
+  background:
+    radial-gradient(130% 50% at 50% -6%,rgba(91,91,240,.30),transparent 62%),
+    radial-gradient(80% 40% at 100% 0%,rgba(155,92,246,.16),transparent 70%),
+    linear-gradient(180deg,#08080B 0%,#0A0A10 60%,#08080B 100%);
+}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+input,textarea{font:inherit;color:inherit}
+ul{margin:0;padding:0;list-style:none}
+h1,h2,h3,p{margin:0}
+[hidden]{display:none!important}
+::selection{background:rgba(91,91,240,.22)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.safe-top{
+  position:fixed;top:0;left:0;right:0;height:var(--sat);z-index:36;pointer-events:none;
+  background:linear-gradient(180deg,var(--bg) 55%,rgba(244,244,248,0));
+}
+[data-theme="dark"] .safe-top{background:linear-gradient(180deg,#08080B 55%,rgba(8,8,11,0))}
+.app{
+  width:100%;max-width:480px;margin:0 auto;position:relative;
+  padding:calc(var(--sat) + 14px) 16px calc(132px + var(--sab));
+  min-height:100dvh;
+}
+
+/* ==========================================================================
+   2. Hero
+   ========================================================================== */
+.hero{position:relative;padding:2px 2px 0}
+.hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}
+.hero-date{font-size:13px;font-weight:600;color:var(--text-2);letter-spacing:-.01em}
+.hero-actions{display:flex;gap:8px}
+.icon-btn{
+  width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  background:var(--surface);border:1px solid var(--hair);box-shadow:var(--shadow);
+  color:var(--text-2);transition:transform .18s var(--ease),color .18s,background .18s;
+}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.on{color:var(--accent);border-color:rgba(91,91,240,.35);background:rgba(91,91,240,.10)}
+.icon-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+.hero-title{
+  margin:9px 0 0;font-size:26px;font-weight:800;letter-spacing:-.045em;line-height:1.16;
+}
+
+.viewswitch{
+  display:flex;gap:4px;padding:4px;margin:12px 0 0;
+  background:var(--track);border-radius:13px;
+}
+.viewswitch button{
+  flex:1;height:33px;border-radius:10px;font-size:13.5px;font-weight:650;color:var(--text-2);
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  transition:background .22s var(--ease),color .18s,box-shadow .22s;
+}
+.viewswitch button .vs-ico{width:15px;height:15px;flex:none;opacity:.9}
+.viewswitch button.on{
+  background:var(--surface);color:var(--text);
+  box-shadow:0 1px 2px rgba(18,18,45,.10),0 4px 10px -6px rgba(18,18,45,.25);
+}
+[data-theme="dark"] .viewswitch button.on{background:#2A2A34;box-shadow:0 1px 0 rgba(255,255,255,.05)}
+
+/* progress card ---------------------------------------------------------- */
+.card{
+  background:var(--surface);border:1px solid var(--hair);border-radius:var(--r-card);
+  box-shadow:var(--shadow);
+}
+.progress-card{margin-top:10px;padding:13px 15px 11px;position:relative;overflow:hidden}
+.progress-card::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(90% 120% at 100% 0%,rgba(91,91,240,.10),transparent 70%);
+}
+.pc-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.pc-label{font-size:12.5px;font-weight:650;color:var(--text-2);letter-spacing:-.01em}
+.pc-pct{font-size:20px;font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.pc-pct small{font-size:12px;font-weight:700;margin-left:1px;color:var(--text-2)}
+.pc-track{height:8px;border-radius:99px;background:var(--track);margin:8px 0 8px;overflow:hidden}
+.pc-fill{
+  height:100%;border-radius:99px;min-width:0;
+  background:linear-gradient(90deg,#5B5BF0 0%,#8B5CF6 60%,#C06BF9 100%);
+  box-shadow:0 0 12px rgba(124,92,246,.45);
+  transition:width .55s var(--ease);
+}
+.pc-bottom{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--text-2);flex-wrap:wrap}
+.pc-bottom .dot{width:3px;height:3px;border-radius:50%;background:var(--text-3)}
+.pc-over{color:var(--over);font-weight:700}
+.pc-over.hide{display:none}
+
+/* ==========================================================================
+   3. Routine mini card (inside task view)
+   ========================================================================== */
+.routine-mini{margin-top:9px;padding:11px 12px 6px;position:relative;overflow:hidden}
+.routine-mini::after{
+  content:'';position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(80% 100% at 0% 0%,rgba(65,209,140,.10),transparent 70%);
+}
+.rm-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rm-title{display:flex;align-items:center;gap:7px;font-size:14.5px;font-weight:750;letter-spacing:-.02em}
+.rm-title .rm-ico{width:15px;height:15px;flex:none;color:var(--ok)}
+.rm-more{font-size:12px;font-weight:700;color:var(--accent);padding:4px 2px 4px 6px}
+.rm-bar{height:5px;border-radius:99px;background:var(--track);margin:8px 0 6px;overflow:hidden}
+.rm-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2FBF87,#5B5BF0);transition:width .5s var(--ease)}
+.rm-meta{display:flex;align-items:center;justify-content:space-between;font-size:11.5px;font-weight:650;color:var(--text-2)}
+.rm-streak{display:inline-flex;align-items:center;gap:4px;color:#E8890C}
+[data-theme="dark"] .rm-streak{color:#FFB44D}
+.rm-list{margin:5px -4px 0}
+.rm-item{display:flex;align-items:center;gap:9px;padding:4.5px 4px;border-radius:12px}
+.rm-item + .rm-item{border-top:1px solid var(--hair)}
+.rm-emoji{font-size:15px;width:20px;text-align:center;flex:none}
+.rm-name{flex:1;font-size:13.5px;font-weight:600;letter-spacing:-.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rm-item.done .rm-name{color:var(--text-3);text-decoration:line-through}
+.rm-empty{font-size:12.5px;color:var(--text-3);padding:8px 4px 4px}
+
+/* check circle shared ---------------------------------------------------- */
+.check{
+  width:23px;height:23px;flex:none;border-radius:50%;
+  border:1.8px solid var(--hair-2);background:transparent;
+  display:grid;place-items:center;transition:background .2s,border-color .2s,transform .2s var(--ease);
+}
+.check svg{width:13px;height:13px;stroke:#fff;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.5);transition:opacity .18s,transform .24s var(--ease)}
+.check:active{transform:scale(.9)}
+.check.on{background:var(--ok);border-color:var(--ok)}
+.check.on svg{opacity:1;transform:scale(1)}
+.check.doing{border-color:var(--accent);background:rgba(91,91,240,.10)}
+.check.doing::after{content:'';width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.check.doing svg{opacity:0}
+
+/* pickle ghost button ---------------------------------------------------- */
+.pk-btn{
+  width:29px;height:29px;flex:none;border-radius:50%;display:grid;place-items:center;
+  background:var(--pickle-soft);border:1px solid rgba(88,183,110,.22);
+  transition:transform .16s var(--ease),background .18s;
+}
+.pk-btn .pk-ico{width:17px;height:17px;display:block}
+.pk-btn:active{transform:scale(.88)}
+.pk-btn:hover{background:rgba(88,183,110,.24)}
+
+/* ==========================================================================
+   4. Sticky filter bar
+   ========================================================================== */
+.stickybar{
+  position:sticky;top:var(--sat);z-index:30;display:flex;align-items:center;gap:8px;
+  margin:12px -16px 0;padding:7px 16px 7px;
+  background:transparent;
+  border-bottom:1px solid transparent;
+  transition:background .25s,border-color .25s;
+}
+.stickybar.stuck{
+  background:var(--glass);border-bottom-color:var(--hair);
+  -webkit-backdrop-filter:saturate(180%) blur(18px);backdrop-filter:saturate(180%) blur(18px);
+}
+.filters{flex:1;display:flex;gap:3px;padding:3px;background:var(--track);border-radius:11px;min-width:0}
+.filters button{
+  flex:1;min-width:0;height:30px;border-radius:8px;font-size:12.5px;font-weight:650;color:var(--text-2);
+  white-space:nowrap;transition:background .2s,color .15s,box-shadow .2s;
+}
+.filters button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(18,18,45,.10)}
+[data-theme="dark"] .filters button.on{background:#2A2A34}
+.stickybar .icon-btn{width:32px;height:32px;flex:none;box-shadow:none;background:var(--surface)}
+.stickybar .icon-btn .asg{font-size:14px;line-height:1}
+
+/* search ---------------------------------------------------------------- */
+.searchbox{display:none;flex:1;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--hair);
+  border-radius:11px;padding:0 6px 0 10px;height:36px;box-shadow:var(--shadow)}
+.searchbox svg{width:15px;height:15px;stroke:var(--text-3);fill:none;stroke-width:2;stroke-linecap:round}
+.searchbox input{flex:1;min-width:0;border:0;outline:0;background:transparent;font-size:13.5px;font-weight:550}
+.searchbox input::placeholder{color:var(--text-3)}
+.searchbox button{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--text-2);font-size:16px}
+.stickybar.searching .filters,.stickybar.searching .icon-btn{display:none}
+.stickybar.searching .searchbox{display:flex}
+
+/* ==========================================================================
+   5. Project chips
+   ========================================================================== */
+.chips{
+  display:flex;gap:7px;overflow-x:auto;padding:9px 2px 2px;margin:0 -2px;
+  scrollbar-width:none;-ms-overflow-style:none;scroll-snap-type:x proximity;
+}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;
+  border-radius:99px;font-size:12.5px;font-weight:650;letter-spacing:-.015em;
+  background:var(--surface);border:1px solid var(--hair);color:var(--text-2);
+  box-shadow:0 1px 2px rgba(18,18,45,.04);transition:transform .16s var(--ease),background .18s,color .18s,border-color .18s;
+  scroll-snap-align:start;white-space:nowrap;
+}
+.chip:active{transform:scale(.96)}
+.chip .c-dot{width:7px;height:7px;border-radius:50%;flex:none}
+.chip .c-cnt{font-size:11px;font-weight:700;color:var(--text-3);font-variant-numeric:tabular-nums}
+.chip.on{background:var(--text);color:var(--bg);border-color:transparent;box-shadow:0 6px 16px -10px rgba(18,18,45,.6)}
+.chip.on .c-cnt{color:rgba(255,255,255,.62)}
+[data-theme="dark"] .chip.on{background:#F3F3F7;color:#0B0B12;box-shadow:0 6px 18px -12px rgba(0,0,0,.9)}
+[data-theme="dark"] .chip.on .c-cnt{color:rgba(11,11,18,.55)}
+.chip.add{border-style:dashed;color:var(--text-3);background:transparent;box-shadow:none}
+
+/* ==========================================================================
+   6. Task list
+   ========================================================================== */
+.list{padding-bottom:8px;min-height:120px}
+.group{margin-top:14px}
+.group:first-child{margin-top:4px}
+.group-head{display:flex;align-items:center;gap:7px;padding:2px 4px 7px}
+.g-emoji{font-size:14px}
+.g-name{font-size:12.5px;font-weight:750;color:var(--text-2);letter-spacing:-.01em}
+.g-count{margin-left:auto;font-size:11px;font-weight:700;color:var(--text-3);font-variant-numeric:tabular-nums}
+.tasks{background:var(--surface);border:1px solid var(--hair);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+
+.task{position:relative;overflow:hidden;background:var(--surface)}
+.task + .task .task-inner::before{
+  content:'';position:absolute;left:50px;right:0;top:0;height:1px;background:var(--hair);
+}
+.task-inner{
+  position:relative;z-index:2;display:flex;align-items:flex-start;gap:11px;
+  padding:11px 10px 11px 14px;background:var(--surface);
+  transition:transform .28s var(--ease),background .15s;
+  touch-action:pan-y;
+}
+.task-inner.dragging{transition:none}
+.task:active .task-inner{background:var(--surface-2)}
+.task-body{flex:1;min-width:0;padding-top:1px;cursor:pointer}
+.task-title{font-size:14.5px;font-weight:600;line-height:1.34;letter-spacing:-.022em;word-break:keep-all;overflow-wrap:anywhere}
+.task-meta{display:flex;align-items:center;gap:7px;margin-top:5px;flex-wrap:wrap;font-size:11px;font-weight:650;color:var(--text-2)}
+.task-meta:empty{display:none}
+.m-proj{display:inline-flex;align-items:center;gap:4px;max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.m-proj i{width:6px;height:6px;border-radius:50%;flex:none}
+.m-due{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:6px;background:var(--surface-2);color:var(--text-2)}
+.m-due svg{width:10px;height:10px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.m-due.today{background:rgba(91,91,240,.10);color:var(--accent)}
+.m-due.over{background:var(--danger-soft);color:var(--over)}
+.m-pri{display:inline-flex;align-items:center;gap:4px;color:var(--text-2)}
+.m-pri::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.8}
+.m-pri.high{color:#E5484D}
+.m-pri.low{color:var(--text-3)}
+.m-asg{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:6px;background:var(--surface-2);color:var(--text-2)}
+.m-asg.pickle{background:var(--pickle-soft);color:var(--pickle)}
+.m-asg.both{background:rgba(91,91,240,.10);color:var(--accent)}
+.m-doing{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:6px;background:rgba(91,91,240,.10);color:var(--accent)}
+.task.done .task-title{color:var(--text-3);text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration-color:var(--text-3)}
+.task.done .task-meta{opacity:.55}
+
+/* swipe actions */
+.swipe-act{
+  position:absolute;top:0;bottom:0;display:flex;align-items:center;gap:5px;z-index:1;
+  font-size:11.5px;font-weight:750;color:#fff;padding:0 16px;
+}
+.act-doing{left:0;right:auto;background:var(--accent);justify-content:flex-start;padding-left:18px}
+.act-del{right:0;left:auto;background:var(--danger);justify-content:flex-end;padding-right:18px}
+
+/* done section */
+.done-head{
+  display:flex;align-items:center;gap:8px;width:100%;
+  padding:16px 6px 8px;font-size:12px;font-weight:750;color:var(--text-2);
+}
+.done-head .chev{transition:transform .25s var(--ease);display:inline-flex}
+.done-head .chev svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.done-head.open .chev{transform:rotate(90deg)}
+.done-head .d-line{flex:1;height:1px;background:var(--hair)}
+.done-list{margin-top:2px}
+
+/* empty */
+.empty{padding:34px 20px 30px;text-align:center}
+.empty svg{width:62px;height:62px;margin-bottom:12px;opacity:.9}
+.e-title{font-size:14.5px;font-weight:700;letter-spacing:-.02em}
+.e-sub{margin-top:5px;font-size:12.5px;color:var(--text-3);line-height:1.5}
+.empty .btn{margin-top:16px;display:inline-flex;width:auto;padding:0 18px}
+
+/* ==========================================================================
+   7. Composer
+   ========================================================================== */
+.composer{
+  position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(var(--sab) + 12px);width:min(448px,calc(100vw - 32px));z-index:40;
+  display:flex;align-items:center;gap:8px;
+  padding:7px 7px 7px 8px;border-radius:20px;
+  background:var(--surface);border:1px solid var(--hair);
+  box-shadow:0 12px 34px -16px rgba(18,18,45,.34),0 2px 6px rgba(18,18,45,.06);
+}
+[data-theme="dark"] .composer{background:#1B1B22;box-shadow:0 16px 40px -18px rgba(0,0,0,.9)}
+body.kb .composer{bottom:calc(var(--sab) + 12px + var(--kb,0px))}
+.cp-btn{
+  display:flex;align-items:center;gap:5px;height:36px;padding:0 9px;border-radius:12px;
+  background:var(--surface-2);font-size:11.5px;font-weight:700;color:var(--text-2);
+  max-width:118px;flex:none;
+}
+.cp-btn .cp-emoji{font-size:13px;line-height:1}
+.cp-btn .cp-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cp-btn:active{background:var(--track)}
+.composer form{flex:1;display:flex;align-items:center;gap:6px;min-width:0}
+.composer input{
+  flex:1;min-width:0;height:36px;border:0;outline:0;background:transparent;
+  font-size:14px;font-weight:550;letter-spacing:-.02em;
+}
+.composer input::placeholder{color:var(--text-3)}
+.add-btn{
+  width:36px;height:36px;flex:none;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#5B5BF0,#8B5CF6);color:#fff;
+  box-shadow:0 6px 14px -8px rgba(91,91,240,.9);
+  transition:transform .16s var(--ease),filter .18s;
+}
+.add-btn:active{transform:scale(.9)}
+.add-btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round}
+
+/* ==========================================================================
+   8. Routine view
+   ========================================================================== */
+.routine-hero{margin-top:14px;padding:18px 16px 16px;display:flex;align-items:center;gap:16px}
+.ring{position:relative;width:88px;height:88px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring .r-bg{stroke:var(--track)}
+.ring .r-fg{stroke:url(#rg);stroke-linecap:round;transition:stroke-dashoffset .6s var(--ease)}
+.ring-label{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring-label b{font-size:19px;font-weight:800;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.ring-label span{font-size:10px;font-weight:650;color:var(--text-3);margin-top:1px}
+.r-stats{flex:1;min-width:0}
+.r-stat-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.r-stat-row:last-child{margin-bottom:0}
+.r-k{font-size:11.5px;font-weight:650;color:var(--text-2)}
+.r-v{font-size:12.5px;font-weight:750;font-variant-numeric:tabular-nums}
+.r-v.streak{color:#E8890C}
+[data-theme="dark"] .r-v.streak{color:#FFB44D}
+.week{display:flex;gap:4px;margin-top:5px}
+.wd{flex:1;text-align:center;min-width:0}
+.wd i{
+  display:block;height:7px;border-radius:99px;background:var(--track);position:relative;overflow:hidden;
+}
+.wd i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--w,0);background:linear-gradient(90deg,#4ACB92,#2FBF87);border-radius:99px;transition:width .55s var(--ease)}
+.wd.full i::after{width:100%}
+.wd.today i{background:rgba(91,91,240,.16);box-shadow:0 0 0 1.5px rgba(91,91,240,.55)}
+.wd span{display:block;font-size:9.5px;font-weight:700;color:var(--text-3);margin-top:5px}
+.wd.today span{color:var(--accent);font-weight:800}
+.wd.future i{opacity:.45}
+
+.routine-list{margin-top:14px}
+.r-row{display:flex;align-items:center;gap:11px;padding:12px 12px 12px 14px}
+.r-row + .r-row .r-main::before{content:'';position:absolute;left:-11px;right:-12px;top:-12px;height:1px;background:var(--hair)}
+.r-main{flex:1;min-width:0;position:relative;display:flex;align-items:center;gap:9px;cursor:pointer}
+.r-main > span{font-size:16px!important;line-height:1}
+.r-title{font-size:14.5px;font-weight:600;letter-spacing:-.022em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r-row.done .r-title{color:var(--text-3);text-decoration:line-through}
+.r-sub{font-size:11px;color:var(--text-3);margin-top:3px;display:flex;gap:6px;align-items:center}
+.r-add{
+  display:flex;align-items:center;justify-content:center;gap:6px;width:100%;height:46px;margin-top:10px;
+  border-radius:16px;border:1px dashed var(--hair-2);color:var(--text-2);font-size:13px;font-weight:650;
+  background:transparent;
+}
+.r-add:active{background:var(--surface-2)}
+
+/* ==========================================================================
+   9. Sheets / modals / toast
+   ========================================================================== */
+.scrim{
+  position:fixed;inset:0;z-index:60;background:rgba(8,8,14,.42);
+  -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+  opacity:0;pointer-events:none;transition:opacity .3s var(--ease);
+}
+.scrim.open{opacity:1;pointer-events:auto}
+.sheet{
+  position:fixed;left:50%;bottom:0;transform:translate(-50%,102%);
+  width:min(480px,100%);max-height:92dvh;z-index:70;
+  background:var(--surface);border-radius:26px 26px 0 0;
+  box-shadow:0 -20px 60px -30px rgba(8,8,20,.55);
+  display:flex;flex-direction:column;
+  transition:transform .4s var(--ease);
+  padding-bottom:var(--sab);
+}
+.sheet.open{transform:translate(-50%,0)}
+.sheet-grab{width:38px;height:4.5px;border-radius:99px;background:var(--hair-2);margin:8px auto 2px;flex:none}
+.sheet-scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sheet-head{
+  display:flex;align-items:center;gap:8px;padding:8px 16px 10px;flex:none;
+  border-bottom:1px solid var(--hair);
+}
+.sh-x{
+  width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;
+  background:var(--surface-2);color:var(--text-2);font-size:17px;line-height:1;
+}
+.sh-title{flex:1;text-align:center;font-size:14px;font-weight:750;letter-spacing:-.02em}
+.sh-save{font-size:14px;font-weight:800;color:var(--accent);padding:6px 2px;flex:none}
+.sh-save[disabled]{opacity:.4}
+.sh-spacer{width:30px;flex:none}
+.sh-link{font-size:12.5px;font-weight:750;color:var(--accent);flex:none;padding:6px 2px}
+.sheet-form{padding:14px 16px calc(18px + var(--sab))}
+
+.field{margin-bottom:15px}
+.f-label{font-size:11px;font-weight:750;color:var(--text-3);letter-spacing:.01em;margin-bottom:7px;text-transform:uppercase}
+.title-input{
+  width:100%;border:0;outline:0;background:transparent;font-size:20px;font-weight:750;
+  letter-spacing:-.035em;line-height:1.35;padding:4px 0 12px;
+}
+.title-input::placeholder{color:var(--text-3)}
+.memo-input{
+  width:100%;border:1px solid var(--hair);background:var(--surface-2);border-radius:13px;
+  padding:11px 12px;font-size:13.5px;line-height:1.5;resize:none;outline:0;min-height:76px;
+  letter-spacing:-.01em;
+}
+.memo-input::placeholder{color:var(--text-3)}
+.seg-ctl{display:flex;gap:3px;padding:3px;background:var(--track);border-radius:11px}
+.seg-opt{
+  flex:1;height:32px;border-radius:8px;font-size:12.5px;font-weight:650;color:var(--text-2);
+  display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;
+  transition:background .18s,color .15s;
+}
+.seg-opt.on{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(18,18,45,.10)}
+[data-theme="dark"] .seg-opt.on{background:#2A2A34}
+.seg-opt .dot{width:6px;height:6px;border-radius:50%}
+.chip-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+.chip-scroll::-webkit-scrollbar{display:none}
+.chip-scroll .chip{height:30px;font-size:12px}
+.due-row{display:flex;flex-wrap:wrap;gap:6px}
+.pill{
+  height:30px;padding:0 12px;border-radius:9px;display:inline-flex;align-items:center;gap:5px;
+  background:var(--surface-2);border:1px solid var(--hair);font-size:12px;font-weight:650;color:var(--text-2);
+  position:relative;transition:background .18s,color .18s,border-color .18s;
+}
+.pill.on{background:rgba(91,91,240,.12);border-color:rgba(91,91,240,.4);color:var(--accent)}
+.pill svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.pill.date-pill input{position:absolute;inset:0;opacity:0;width:100%;height:100%;border:0;padding:0}
+.sheet-foot{display:flex;gap:8px;margin-top:18px}
+.btn{
+  flex:1;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:7px;
+  font-size:14.5px;font-weight:750;letter-spacing:-.02em;
+  background:var(--surface-2);color:var(--text);transition:transform .16s var(--ease),filter .18s;
+}
+.btn:active{transform:scale(.98)}
+.btn-primary{background:linear-gradient(135deg,#5B5BF0,#8B5CF6);color:#fff;box-shadow:0 10px 24px -14px rgba(91,91,240,.95)}
+.btn-ghost{background:transparent;border:1px solid var(--hair-2)}
+.btn-danger{color:var(--danger);background:var(--danger-soft)}
+.btn-soft{background:var(--surface);border:1px solid var(--hair);color:var(--text);height:38px;font-size:12.5px;font-weight:700;border-radius:11px;flex:1;padding:0 12px}
+.btn-pickle{
+  width:100%;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;
+  background:var(--pickle-soft);border:1px solid rgba(88,183,110,.28);color:var(--pickle);
+  font-size:13.5px;font-weight:750;
+}
+.btn-pickle:active{filter:brightness(.96)}
+.btn-pickle .e{font-size:15px}
+.pk-ico-lg{width:19px;height:19px;flex:none}
+
+/* emoji & color pickers */
+.emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-height:132px;overflow-y:auto;padding:4px;background:var(--surface-2);border-radius:12px}
+.emoji-grid button{aspect-ratio:1;border-radius:8px;font-size:18px;display:grid;place-items:center;transition:background .15s}
+.emoji-grid button.on{background:var(--surface);box-shadow:0 0 0 1.5px var(--accent) inset}
+.color-row{display:flex;gap:9px;flex-wrap:wrap;padding:2px 0}
+.color-dot{width:26px;height:26px;border-radius:50%;position:relative;transition:transform .16s var(--ease)}
+.color-dot.on::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid currentColor}
+.color-dot:active{transform:scale(.92)}
+.proj-preview{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.pv-emoji{
+  width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:22px;flex:none;
+  box-shadow:inset 0 0 0 1px var(--hair);
+}
+.pv-name{font-size:15px;font-weight:750;letter-spacing:-.02em}
+.pv-sub{font-size:11.5px;color:var(--text-3);margin-top:2px}
+
+/* project manager */
+.proj-list{padding:6px 0 0}
+.proj-row{display:flex;align-items:center;gap:11px;padding:11px 16px;width:100%;text-align:left}
+.proj-row:active{background:var(--surface-2)}
+.pj-badge{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:18px;flex:none}
+.pj-info{flex:1;min-width:0}
+.pj-name{font-size:14px;font-weight:700;letter-spacing:-.02em}
+.pj-sub{font-size:11px;color:var(--text-3);margin-top:2px}
+.pj-go{color:var(--text-3);font-size:16px}
+
+/* settings */
+.set-group{margin-bottom:14px;background:var(--surface-2);border-radius:16px;overflow:hidden}
+.set-group-title{padding:11px 14px 4px;font-size:10.5px;font-weight:800;color:var(--text-3);letter-spacing:.06em;text-transform:uppercase}
+.set-row{display:flex;align-items:center;gap:10px;padding:12px 14px;width:100%;text-align:left;background:transparent}
+.set-row + .set-row{border-top:1px solid var(--hair)}
+.set-row.col{flex-direction:column;align-items:stretch;gap:7px}
+.set-row .sr-main{flex:1;min-width:0}
+.sr-name{font-size:13.5px;font-weight:650;letter-spacing:-.02em}
+.sr-sub{font-size:11px;color:var(--text-3);margin-top:2px}
+.set-row .chev{color:var(--text-3);font-size:15px;flex:none}
+.set-row.danger .sr-name{color:var(--danger)}
+.set-row .seg-ctl{width:auto;flex:none}
+.set-row .seg-ctl .seg-opt{padding:0 9px;flex:none;font-size:11.5px;height:28px}
+.set-hint{font-size:11px;color:var(--text-3);line-height:1.5}
+.set-hint code{font-size:10.5px;background:var(--surface);padding:1px 4px;border-radius:4px}
+.inp-label{font-size:10.5px;font-weight:750;color:var(--text-3);margin-top:2px}
+.text-inp{
+  width:100%;height:38px;border-radius:10px;border:1px solid var(--hair);background:var(--surface);
+  padding:0 11px;font-size:13px;outline:0;letter-spacing:-.01em;
+}
+.text-inp:focus{border-color:rgba(91,91,240,.5)}
+.inp-wrap{position:relative;display:flex;align-items:center}
+.inp-wrap .text-inp{padding-right:52px}
+.inp-wrap button{position:absolute;right:6px;height:26px;padding:0 8px;border-radius:7px;font-size:11px;font-weight:700;color:var(--text-2);background:var(--surface-2)}
+.sync-actions{display:flex;gap:7px;margin-top:3px}
+.switch-row{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--text-2);margin-top:3px}
+.switch-row input{width:17px;height:17px;accent-color:var(--accent)}
+.sync-status{font-size:11px;color:var(--text-3);margin-top:2px;line-height:1.5;word-break:break-all}
+.sync-status.ok{color:var(--ok)}
+.sync-status.err{color:var(--danger)}
+.howto{padding:12px 14px;border-top:1px solid var(--hair)}
+.howto summary{font-size:12.5px;font-weight:650;cursor:pointer;list-style:none}
+.howto summary::-webkit-details-marker{display:none}
+.howto div{margin-top:8px;font-size:11.5px;color:var(--text-3);line-height:1.65}
+.howto b{color:var(--text-2)}
+
+/* confirm modal */
+.modal-wrap{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:24px}
+.modal-wrap[hidden]{display:none}
+.modal-scrim{position:absolute;inset:0;background:rgba(8,8,14,.46);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);opacity:0;transition:opacity .22s}
+.modal{
+  position:relative;width:min(320px,100%);background:var(--surface);border-radius:20px;
+  padding:20px 18px 16px;box-shadow:var(--shadow-lg);transform:scale(.94);opacity:0;
+  transition:transform .26s var(--ease),opacity .2s;
+}
+.modal-wrap.open .modal-scrim{opacity:1}
+.modal-wrap.open .modal{transform:scale(1);opacity:1}
+.m-title{font-size:15.5px;font-weight:750;letter-spacing:-.025em;text-align:center}
+.m-text{margin-top:7px;font-size:12.5px;color:var(--text-2);line-height:1.55;text-align:center;white-space:pre-line}
+.m-actions{display:flex;gap:8px;margin-top:16px}
+.m-actions .btn{height:42px;font-size:13.5px;border-radius:12px}
+
+/* toast */
+.toast{
+  position:fixed;left:50%;bottom:calc(var(--sab) + 76px);transform:translate(-50%,16px);
+  z-index:95;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 40px);
+  padding:10px 12px 10px 16px;border-radius:13px;
+  background:rgba(24,24,32,.94);color:#fff;font-size:12.5px;font-weight:600;
+  box-shadow:0 18px 40px -18px rgba(0,0,0,.7);
+  opacity:0;pointer-events:none;transition:opacity .22s,transform .28s var(--ease);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+}
+[data-theme="dark"] .toast{background:rgba(46,46,58,.96)}
+.toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.toast-msg{flex:1;line-height:1.35}
+.toast-act{color:#9FA6FF;font-weight:800;font-size:12.5px;padding:2px 4px;flex:none}
+
+/* misc */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.hint{padding:12px 16px 4px;font-size:11px;color:var(--text-3);line-height:1.55;text-align:center}
+
+@media (min-width:760px){
+  body{padding:26px 0 34px;display:flex;justify-content:center}
+  .app{
+    border-radius:34px;min-height:calc(100dvh - 60px);
+    border:1px solid var(--hair);
+    box-shadow:var(--shadow-lg);
+    background:linear-gradient(180deg,var(--bg),var(--bg-2));
+    overflow:hidden;
+  }
+  body::before{background:radial-gradient(90% 60% at 50% 0%,#E9E9F4,transparent 70%),#E4E4EC}
+  [data-theme="dark"] body::before{background:radial-gradient(90% 60% at 50% 0%,#1A1A26,transparent 70%),#0B0B10}
+  .composer{bottom:44px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
+</style>
+</head>
+<body>
+
+<div class="safe-top" aria-hidden="true"></div>
+<noscript><div style="padding:24px;font-family:sans-serif;text-align:center">이 앱은 자바스크립트가 필요합니다.</div></noscript>
+<div class="app" id="app">
+  <header class="hero">
+    <div class="hero-top">
+      <div class="hero-date" id="heroDate">—</div>
+      <div class="hero-actions">
+        <button class="icon-btn" id="btnTheme" data-act="theme" aria-label="테마 전환"></button>
+        <button class="icon-btn" data-act="settings" aria-label="설정">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.6.66 1.06 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
+    </div>
+    <h1 class="hero-title" id="heroTitle">오늘 할 일</h1>
+
+    <div class="viewswitch" role="tablist" aria-label="보기 전환">
+      <button id="vsTasks" data-act="view" data-view="tasks" role="tab">
+        <svg class="vs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.6" cy="6" r="1.35" fill="currentColor" stroke="none"/><circle cx="4.6" cy="12" r="1.35" fill="currentColor" stroke="none"/><circle cx="4.6" cy="18" r="1.35" fill="currentColor" stroke="none"/></svg>
+        할 일</button>
+      <button id="vsRoutine" data-act="view" data-view="routine" role="tab">
+        <svg class="vs-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 12a8.4 8.4 0 1 1-2.5-6"/><path d="M20.6 3.8v4.6h-4.6"/></svg>
+        루틴</button>
+    </div>
+
+    <div id="heroCard"></div>
+  </header>
+
+  <div id="viewTasks">
+    <div id="routineMini"></div>
+
+    <div class="stickybar" id="stickybar">
+      <div class="filters" id="filters" role="tablist" aria-label="필터">
+        <button data-act="filter" data-filter="today">오늘</button>
+        <button data-act="filter" data-filter="all">전체</button>
+        <button data-act="filter" data-filter="doing">진행 중</button>
+        <button data-act="filter" data-filter="done">완료</button>
+      </div>
+      <div class="searchbox" id="searchbox">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="searchInput" type="search" placeholder="제목·메모·프로젝트 검색" autocomplete="off" enterkeyhint="search">
+        <button data-act="closeSearch" aria-label="검색 닫기">×</button>
+      </div>
+      <button class="icon-btn" data-act="openSearch" id="btnSearch" aria-label="검색">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+      <button class="icon-btn" data-act="assignee" id="btnAssignee" aria-label="담당자 필터"><span class="asg">👥</span></button>
+    </div>
+
+    <div class="chips" id="chips"></div>
+    <main class="list" id="list" aria-live="polite"></main>
+  </div>
+
+  <div id="viewRoutine" hidden></div>
+</div>
+
+<div class="composer" id="composer">
+  <button class="cp-btn" data-act="pickComposerProject" id="cpBtn" aria-label="추가할 프로젝트 선택">
+    <span class="cp-emoji" id="cpEmoji">📥</span><span class="cp-name" id="cpName">미분류</span>
+  </button>
+  <form id="quickForm">
+    <input id="quickInput" type="text" placeholder="할 일 추가" autocomplete="off" enterkeyhint="done" aria-label="빠른 추가">
+    <button class="add-btn" type="submit" aria-label="추가">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+  </form>
+</div>
+
+<div class="scrim" id="scrim" data-act="closeSheet"></div>
+<section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="편집" hidden>
+  <div class="sheet-grab" id="sheetGrab"></div>
+  <div class="sheet-scroll" id="sheetBody"></div>
+</section>
+
+<div class="modal-wrap" id="modalWrap" hidden>
+  <div class="modal-scrim"></div>
+  <div class="modal" id="modal" role="alertdialog" aria-modal="true"></div>
+</div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="pkGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9BD98F"/><stop offset="1" stop-color="#3E9B4F"/>
+    </linearGradient>
+    <symbol id="pkIco" viewBox="0 0 24 24">
+      <g transform="rotate(-38 12 12)">
+        <rect x="8.3" y="4.2" width="7.4" height="15.2" rx="3.7" fill="url(#pkGrad)"/>
+        <circle cx="10.9" cy="8.9" r="1" fill="#2E7D32" opacity=".4"/>
+        <circle cx="13.1" cy="12.4" r=".9" fill="#2E7D32" opacity=".36"/>
+        <circle cx="11.1" cy="15.6" r=".8" fill="#2E7D32" opacity=".4"/>
+        <path d="M12 4.6c-.2-1.4.7-2.5 2.1-2.8" stroke="#2E7D32" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-msg"></span><button class="toast-act" hidden></button></div>
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script>
+'use strict';
+/* ==========================================================================
+   Constants & helpers
+   ========================================================================== */
+const APP_VERSION = '1.1.0';
+const LS_DATA = 'today.tasks.v2';
+const LS_SYNC = 'today.sync.v1';
+
+const PRI = {
+  high:   {label:'높음', w:0, color:'#E5484D'},
+  normal: {label:'보통', w:1, color:'#8E8E9A'},
+  low:    {label:'낮음', w:2, color:'#A2A2B0'}
+};
+const ASSIGN = {
+  me:     {emoji:'👤', label:'나',    order:0},
+  pickle: {emoji:'🥒', label:'피클',  order:1},
+  both:   {emoji:'🤝', label:'함께',  order:2}
+};
+const COLORS = ['#5B5BF0','#8B5CF6','#EC4899','#F04438','#F59E0B','#22C55E','#14B8A6','#0EA5E9','#64748B','#A855F7'];
+const EMOJIS = ['📌','🎬','✍️','🚀','🏠','💼','💰','📚','🧠','🎯','🛒','🍼','🧺','🏃','💧','🌙','☀️','🧹','📞','✉️','🗂️','💡','🧩','🎨','🎧','👨‍👩‍👧','🍽️','🚗','🏥','🧾','🔧','🌱','☕','🐣','🥒','⭐','🔥','✅','🕒','🎁'];
+
+const $ = (s, el=document)=>el.querySelector(s);
+const $$ = (s, el=document)=>[...el.querySelectorAll(s)];
+const uid = (p='id')=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const pad = n=>String(n).padStart(2,'0');
+const toKey = d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const todayKey = ()=>toKey(new Date());
+const keyOf = iso=> (iso||'').slice(0,10);
+function addKey(n){ const d=new Date(); d.setHours(12,0,0,0); d.setDate(d.getDate()+n); return toKey(d); }
+function parseKey(k){ const [y,m,d]=k.split('-').map(Number); return new Date(y,m-1,d,12); }
+function diffDays(k){ return Math.round((parseKey(k)-parseKey(todayKey()))/86400000); }
+const WEEK_KO = ['일','월','화','수','목','금','토'];
+function esc(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function rgba(hex,a){
+  if(!hex) return `rgba(120,120,140,${a})`;
+  let h=hex.replace('#','');
+  if(h.length===3) h=h.split('').map(x=>x+x).join('');
+  const r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function dueText(k){
+  const d=diffDays(k);
+  if(d===0) return '오늘';
+  if(d===1) return '내일';
+  if(d===-1) return '어제';
+  if(d<0) return `${-d}일 지남`;
+  if(d<7) return `${WEEK_KO[parseKey(k).getDay()]}요일`;
+  return `${parseKey(k).getMonth()+1}/${parseKey(k).getDate()}`;
+}
+function shortDate(k){ const d=parseKey(k); return `${d.getMonth()+1}/${d.getDate()}`; }
+
+/* ==========================================================================
+   State
+   ========================================================================== */
+function seedState(){
+  const now = Date.now();
+  const P = [
+    {id:'p_work',  emoji:'💼', name:'업무', color:'#F04438'},
+    {id:'p_study', emoji:'📚', name:'공부', color:'#22C55E'},
+    {id:'p_new',   emoji:'🚀', name:'새 프로젝트', color:'#5B5BF0'},
+    {id:'p_life',  emoji:'🏠', name:'생활', color:'#F59E0B'}
+  ].map((p,i)=>({...p, order:i, createdAt:now, updatedAt:now}));
+
+  const T = (title, projectId, priority, dueOff, extra={})=>({
+    id: uid('t'), title, projectId, priority,
+    status: extra.status||'todo',
+    due: dueOff===null? null : addKey(dueOff),
+    memo: extra.memo||'', assignee: extra.assignee||'me',
+    createdAt: now - (extra.age||0), updatedAt: now, completedAt: extra.completedAt||null
+  });
+  const tasks = [
+    T('오늘 일정 확인','p_work','high',0,{assignee:'pickle',memo:'시각·장소까지 확인'}),
+    T('주간 보고서 초안 작성','p_work','normal',0,{status:'doing'}),
+    T('회의록 정리해서 공유','p_work','normal',1,{assignee:'both'}),
+    T('다음 달 계획 정리','p_work','low',3,{age:5000}),
+    T('온라인 강의 3강 듣기','p_study','high',0,{status:'doing',assignee:'both'}),
+    T('단어 복습 20개','p_study','normal',0,{assignee:'pickle'}),
+    T('읽을 책 목록 정리','p_study','low',null,{age:8000}),
+    T('새 프로젝트 기획 초안','p_new','normal',2,{assignee:'both',memo:'와이어프레임 3장까지'}),
+    T('아이디어 메모 정리','p_new','low',null,{age:9000}),
+    T('생필품 구매 목록 만들기','p_life','normal',0,{memo:'필요한 것만 골라 담기'}),
+    T('정기 점검 예약하기','p_life','high',1),
+    T('안 쓰는 구독 서비스 정리','p_life','low',-1,{assignee:'pickle'}),
+    T('장보기 완료','p_work','normal',0,{status:'done',completedAt:new Date().toISOString(),age:100}),
+    T('주간 정리 완료','p_study','high',0,{status:'done',completedAt:new Date().toISOString(),age:200}),
+    T('운동 30분','p_life','normal',-1,{status:'done',completedAt:new Date(Date.now()-86400000).toISOString()})
+  ];
+
+  const routines = [
+    {title:'아침 브리핑 확인', emoji:'📋', assignee:'pickle', memo:'오늘 일정과 할 일 먼저 훑어보기'},
+    {title:'오늘 우선순위 3개 정하기', emoji:'✅', assignee:'both', memo:'가장 중요한 일부터'},
+    {title:'메일·알림 정리', emoji:'✉️', assignee:'me'},
+    {title:'물 2L 마시기', emoji:'💧', assignee:'me'},
+    {title:'20분 산책', emoji:'🏃', assignee:'me'},
+    {title:'내일 할 일 정리', emoji:'🌙', assignee:'pickle', memo:'내일 우선순위 3개'}
+  ].map((r,i)=>({id:uid('r'), ...r, order:i, archived:false, createdAt: now-(10-i)*86400000, updatedAt: now}));
+
+  const dailyLog = {};
+  // 지난 이틀은 루틴 전체 달성(연속일수 예시), 오늘은 일부만 체크된 상태
+  for(const off of [-1,-2]){
+    const k = addKey(off); dailyLog[k] = {};
+    routines.forEach(r=>{ dailyLog[k][r.id]=true; });
+  }
+  const tk = todayKey();
+  dailyLog[tk] = {};
+  [routines[0], routines[2], routines[3]].forEach(r=>{ dailyLog[tk][r.id]=true; });
+
+  return {
+    version: 2,
+    projects: P, tasks, routines, dailyLog, deleted: {},
+    prefs: {theme:'system'},
+    ui: {view:'tasks', filter:'today', project:'all', assignee:'all', doneOpen:false, query:''},
+    seededAt: now
+  };
+}
+
+function normalize(s){
+  const base = seedState();
+  const out = Object.assign(base, s||{});
+  out.projects = Array.isArray(s?.projects)? s.projects : base.projects;
+  out.tasks = Array.isArray(s?.tasks)? s.tasks : [];
+  out.routines = Array.isArray(s?.routines)? s.routines : base.routines;
+  out.dailyLog = (s && typeof s.dailyLog==='object' && s.dailyLog) || {};
+  out.deleted = (s && typeof s.deleted==='object' && s.deleted) || {};
+  out.prefs = Object.assign({theme:'system'}, s?.prefs||{});
+  out.ui = Object.assign({view:'tasks', filter:'today', project:'all', assignee:'all', doneOpen:false, query:''}, s?.ui||{});
+  out.tasks.forEach(t=>{
+    if(t.assignee!=='me'&&t.assignee!=='pickle'&&t.assignee!=='both') t.assignee='me';
+    if(!PRI[t.priority]) t.priority='normal';
+    if(t.status!=='todo'&&t.status!=='doing'&&t.status!=='done') t.status='todo';
+    if(t.memo==null) t.memo='';
+    if(t.due===undefined) t.due=null;
+    if(!t.projectId) t.projectId=null;
+    if(!t.updatedAt) t.updatedAt = t.createdAt || Date.now();
+  });
+  out.routines.forEach(r=>{
+    if(!ASSIGN[r.assignee]) r.assignee='me';
+    if(r.memo==null) r.memo='';
+    if(!r.emoji) r.emoji='✨';
+    if(!r.updatedAt) r.updatedAt = r.createdAt || Date.now();
+  });
+  return out;
+}
+
+let state;
+function load(){
+  try{
+    const raw = localStorage.getItem(LS_DATA);
+    if(!raw) return seedState();
+    return normalize(JSON.parse(raw));
+  }catch(e){ console.warn('데이터를 읽지 못했습니다', e); return seedState(); }
+}
+state = load();
+state.ui.query = '';
+
+let saveTimer=null, dirtySync=false;
+function save(){
+  dirtySync = true;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>{
+    try{ localStorage.setItem(LS_DATA, JSON.stringify(state)); }
+    catch(e){ toast('저장 공간이 부족해요'); console.warn(e); }
+  }, 120);
+}
+function saveNow(){
+  clearTimeout(saveTimer);
+  try{ localStorage.setItem(LS_DATA, JSON.stringify(state)); }catch(e){}
+}
+
+/* ==========================================================================
+   Sync settings (GitHub Gist)
+   ========================================================================== */
+function loadSync(){
+  try{ return Object.assign({gistId:'',token:'',auto:false,lastSync:null,lastError:null}, JSON.parse(localStorage.getItem(LS_SYNC)||'{}')); }
+  catch(e){ return {gistId:'',token:'',auto:false,lastSync:null,lastError:null}; }
+}
+let sync = loadSync();
+function saveSync(){ try{ localStorage.setItem(LS_SYNC, JSON.stringify(sync)); }catch(e){} }
+
+/* ==========================================================================
+   Theme
+   ========================================================================== */
+const mqDark = window.matchMedia('(prefers-color-scheme: dark)');
+function isDark(){ return state.prefs.theme==='dark' || (state.prefs.theme==='system' && mqDark.matches); }
+function applyTheme(){
+  const dark = isDark();
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const meta = $('#themeColor');
+  if(meta) meta.setAttribute('content', dark ? '#08080B' : '#F4F4F8');
+  const btn = $('#btnTheme');
+  if(btn) btn.innerHTML = dark
+    ? `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.2 5.2l1.4 1.4M17.4 17.4l1.4 1.4M18.8 5.2l-1.4 1.4M6.6 17.4l-1.4 1.4"/></svg>`
+    : `<svg viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>`;
+}
+mqDark.addEventListener?.('change', ()=>{ if(state.prefs.theme==='system') applyTheme(); });
+
+/* ==========================================================================
+   Derived data
+   ========================================================================== */
+const projectOf = id => state.projects.find(p=>p.id===id) || null;
+const routineOf = id => state.routines.find(r=>r.id===id) || null;
+const taskOf = id => state.tasks.find(t=>t.id===id) || null;
+
+function taskProgress(){
+  const tk = todayKey();
+  const today = state.tasks.filter(t=>t.due===tk);
+  const scope = today.length ? today : state.tasks;
+  const label = today.length ? '오늘 진행률' : '전체 진행률';
+  const total = scope.length;
+  const done = scope.filter(t=>t.status==='done').length;
+  const pct = total ? Math.round(done/total*100) : 0;
+  const overdue = state.tasks.filter(t=>t.status!=='done' && t.due && t.due<tk).length;
+  const doing = state.tasks.filter(t=>t.status==='doing').length;
+  return {label, total, done, pct, rest: Math.max(0,total-done), overdue, doing, hasToday: today.length>0};
+}
+
+function activeRoutines(){
+  return state.routines.filter(r=>!r.archived).sort((a,b)=>(a.order??0)-(b.order??0));
+}
+function routineDone(dayKey, r){ const d=state.dailyLog[dayKey]; return !!(d && d[r.id]); }
+function routineStats(){
+  const tk = todayKey();
+  const items = activeRoutines();
+  const log = state.dailyLog[tk]||{};
+  const done = items.filter(r=>log[r.id]).length;
+  const total = items.length;
+  const pct = total? Math.round(done/total*100):0;
+
+  // 연속 달성일: 오늘 미완료면 어제까지로 계산
+  let streak = 0;
+  const completeOn = (key)=>{
+    const day = state.dailyLog[key]||{};
+    const req = items.filter(r=>{
+      const created = keyOf(new Date(r.createdAt||0).toISOString());
+      return created <= key;
+    });
+    if(!req.length) return false;
+    return req.every(r=>day[r.id]);
+  };
+  for(let i=0;i<365;i++){
+    const key = addKey(-i);
+    if(completeOn(key)) streak++;
+    else if(i===0) continue;
+    else break;
+  }
+
+  // 이번 주 (월~일)
+  const now = new Date();
+  const mondayOffset = (now.getDay()+6)%7;
+  const week = [];
+  for(let i=0;i<7;i++){
+    const d = new Date(now); d.setHours(12,0,0,0); d.setDate(now.getDate()-mondayOffset+i);
+    const key = toKey(d);
+    const day = state.dailyLog[key]||{};
+    const req = items.filter(r=> keyOf(new Date(r.createdAt||0).toISOString()) <= key);
+    const dDone = req.filter(r=>day[r.id]).length;
+    const rate = req.length? dDone/req.length : 0;
+    week.push({key, label:WEEK_KO[d.getDay()], rate, today:key===tk, future:key>tk});
+  }
+  return {items, done, total, pct, streak, week};
+}
+
+/* ==========================================================================
+   Render — hero / switch
+   ========================================================================== */
+function render(){
+  const view = state.ui.view;
+  const now = new Date();
+  $('#heroDate').textContent = `${now.getMonth()+1}월 ${now.getDate()}일 ${WEEK_KO[now.getDay()]}요일`;
+  $('#heroTitle').textContent = view==='routine' ? '오늘의 루틴' : '오늘 할 일';
+
+  $('#vsTasks').classList.toggle('on', view==='tasks');
+  $('#vsRoutine').classList.toggle('on', view==='routine');
+  $('#vsTasks').setAttribute('aria-selected', view==='tasks');
+  $('#vsRoutine').setAttribute('aria-selected', view==='routine');
+
+  $('#viewTasks').hidden = view!=='tasks';
+  $('#viewRoutine').hidden = view!=='routine';
+
+  if(view==='tasks'){
+    renderHeroTasks();
+    renderRoutineMini();
+    renderFilters();
+    renderChips();
+    renderList();
+    renderSticky();
+  }else{
+    renderHeroRoutine();
+    renderRoutineView();
+  }
+  applyTheme();
+  updateComposer();
+}
+
+function renderHeroTasks(){
+  const p = taskProgress();
+  $('#heroCard').innerHTML = `
+    <section class="card progress-card" aria-label="${p.label}">
+      <div class="pc-top">
+        <span class="pc-label">${p.label}</span>
+        <span class="pc-pct">${p.pct}<small>%</small></span>
+      </div>
+      <div class="pc-track"><div class="pc-fill" style="width:${p.pct}%"></div></div>
+      <div class="pc-bottom">
+        <span>${p.done} / ${p.total} 완료</span>
+        <span class="dot"></span>
+        <span>${p.rest}개 남음</span>
+        ${p.overdue?`<span class="dot"></span><span class="pc-over">마감 지남 ${p.overdue}</span>`:''}
+      </div>
+    </section>`;
+}
+
+function renderHeroRoutine(){
+  const s = routineStats();
+  $('#heroCard').innerHTML = `
+    <section class="card routine-hero" aria-label="루틴 달성률">
+      <div class="ring">
+        <svg width="88" height="88" viewBox="0 0 88 88">
+          <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#5B5BF0"/><stop offset="60%" stop-color="#8B5CF6"/><stop offset="100%" stop-color="#3FD39B"/>
+          </linearGradient></defs>
+          <circle class="r-bg" cx="44" cy="44" r="37" fill="none" stroke-width="8"/>
+          <circle class="r-fg" cx="44" cy="44" r="37" fill="none" stroke-width="8"
+            stroke-dasharray="${(2*Math.PI*37).toFixed(1)}"
+            stroke-dashoffset="${(2*Math.PI*37*(1-s.pct/100)).toFixed(1)}"/>
+        </svg>
+        <div class="ring-label"><b>${s.pct}%</b><span>${s.done}/${s.total}</span></div>
+      </div>
+      <div class="r-stats">
+        <div class="r-stat-row"><span class="r-k">오늘 달성률</span><span class="r-v">${s.done} / ${s.total} 완료</span></div>
+        <div class="r-stat-row"><span class="r-k">연속 달성</span><span class="r-v streak">🔥 ${streakLabel(s)}</span></div>
+        <div class="week">
+          ${s.week.map(w=>`<div class="wd ${w.rate>=1?'full':(w.rate>0?'part':'')} ${w.today?'today':''} ${w.future?'future':''}"><i style="--w:${Math.round(w.rate*100)}%"></i><span>${w.label}</span></div>`).join('')}
+        </div>
+      </div>
+    </section>`;
+}
+function streakLabel(s){ return s.streak? `${s.streak}일 연속` : '시작해 봐요'; }
+
+/* ==========================================================================
+   Render — routine mini (tasks view)
+   ========================================================================== */
+function renderRoutineMini(){
+  const s = routineStats();
+  if(!s.total){ $('#routineMini').innerHTML=''; return; }
+  const log = state.dailyLog[todayKey()]||{};
+  const preview = [...s.items].sort((a,b)=>(log[a.id]?1:0)-(log[b.id]?1:0)).slice(0,2);
+  $('#routineMini').innerHTML = `
+    <section class="card routine-mini" aria-label="오늘의 루틴 요약">
+      <div class="rm-head">
+        <div class="rm-title">
+          <svg class="rm-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.4 12a8.4 8.4 0 1 1-2.5-6"/><path d="M20.6 3.8v4.6h-4.6"/></svg>
+          오늘의 루틴</div>
+        <button class="rm-more" data-act="view" data-view="routine">전체 ${s.total}개 ›</button>
+      </div>
+      <div class="rm-bar"><i style="width:${s.pct}%"></i></div>
+      <div class="rm-meta"><span>${s.done} / ${s.total} 완료</span><span class="rm-streak">🔥 ${streakLabel(s)}</span></div>
+      <ul class="rm-list">
+        ${preview.map(r=>`
+          <li class="rm-item ${log[r.id]?'done':''}" data-id="${r.id}">
+            <button class="check ${log[r.id]?'on':''}" data-act="routineToggle" aria-label="${esc(r.title)} 완료 전환" aria-pressed="${!!log[r.id]}">
+              <svg viewBox="0 0 16 16"><path d="M3.6 8.4 6.5 11.3 12.4 4.7"/></svg>
+            </button>
+            <span class="rm-emoji">${r.emoji||'✨'}</span>
+            <span class="rm-name" data-act="routineOpen">${esc(r.title)}</span>
+            <button class="pk-btn" data-act="pickleRoutine" aria-label="피클에게 맡기기"><svg class="pk-ico"><use href="#pkIco"/></svg></button>
+          </li>`).join('')}
+      </ul>
+    </section>`;
+}
+
+/* ==========================================================================
+   Render — filters, chips, sticky
+   ========================================================================== */
+function renderFilters(){
+  $$('#filters button').forEach(b=>{
+    const on = b.dataset.filter===state.ui.filter;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on);
+  });
+}
+function renderSticky(){
+  const a = state.ui.assignee;
+  const btn = $('#btnAssignee');
+  if(btn){
+    const map = {all:'👥', me:'👤', pickle:'🥒', both:'🤝'};
+    $('.asg', btn).textContent = map[a]||'👥';
+    btn.classList.toggle('on', a!=='all');
+    btn.setAttribute('aria-label', a==='all'?'담당자 필터: 전체':`담당자 필터: ${ASSIGN[a].label}`);
+  }
+}
+function renderChips(){
+  const counts = {};
+  state.tasks.forEach(t=>{ counts[t.projectId||'none']=(counts[t.projectId||'none']||0)+1; });
+  const allCount = state.tasks.length;
+  const chips = [`<button class="chip ${state.ui.project==='all'?'on':''}" data-act="project" data-project="all">전체 <span class="c-cnt">${allCount}</span></button>`];
+  state.projects.forEach(p=>{
+    const on = state.ui.project===p.id;
+    chips.push(`<button class="chip ${on?'on':''}" data-act="project" data-project="${p.id}" style="${on?'':`color:${p.color}`}">
+      <span class="c-dot" style="background:${p.color}"></span>${p.emoji||''} ${esc(p.name)} <span class="c-cnt">${counts[p.id]||0}</span>
+    </button>`);
+  });
+  chips.push(`<button class="chip add" data-act="manageProjects">＋ 프로젝트</button>`);
+  $('#chips').innerHTML = chips.join('');
+}
+
+/* ==========================================================================
+   Render — task list
+   ========================================================================== */
+function matchQuery(t,q){
+  if(!q) return true;
+  const p = projectOf(t.projectId);
+  return (t.title+' '+(t.memo||'')+' '+(p?p.name:'')).toLowerCase().includes(q);
+}
+function sortTasks(a,b){
+  const ad=a.due||'9999-12-31', bd=b.due||'9999-12-31';
+  if(ad!==bd) return ad<bd?-1:1;
+  const pa=PRI[a.priority]?.w??1, pb=PRI[b.priority]?.w??1;
+  if(pa!==pb) return pa-pb;
+  return (a.createdAt||0)-(b.createdAt||0);
+}
+function taskRowHTML(t, {showProject=false}={}){
+  const p = projectOf(t.projectId);
+  const today = todayKey();
+  const overdue = t.due && t.due<today && t.status!=='done';
+  const dueTxt = t.due ? dueText(t.due) : '';
+  const a = ASSIGN[t.assignee]||ASSIGN.me;
+  return `<li class="task ${t.status}" data-id="${t.id}">
+    <div class="swipe-act act-doing" data-act="doing">진행 중</div>
+    <div class="swipe-act act-del" data-act="delete">삭제</div>
+    <div class="task-inner">
+      <button class="check ${t.status==='done'?'on':(t.status==='doing'?'doing':'')}" data-act="toggle" aria-label="완료 전환" aria-pressed="${t.status==='done'}">
+        <svg viewBox="0 0 16 16"><path d="M3.6 8.4 6.5 11.3 12.4 4.7"/></svg>
+      </button>
+      <div class="task-body" data-act="open">
+        <div class="task-title">${esc(t.title)}</div>
+        <div class="task-meta">
+          <span class="m-asg ${t.assignee}">${a.emoji} ${a.label}</span>
+          ${showProject && p ? `<span class="m-proj"><i style="background:${p.color}"></i>${esc(p.name)}</span>`:''}
+          ${t.due?`<span class="m-due ${overdue?'over':(t.due===today?'today':'')}">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>${dueTxt}
+          </span>`:''}
+          ${t.priority!=='normal'?`<span class="m-pri ${t.priority}">${PRI[t.priority].label}</span>`:''}
+          ${t.memo?`<span class="m-memo" aria-label="메모 있음"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg></span>`:''}
+        </div>
+      </div>
+      <button class="pk-btn" data-act="pickleTask" aria-label="피클에게 맡기기" title="피클에게 맡기기"><svg class="pk-ico"><use href="#pkIco"/></svg></button>
+    </div>
+  </li>`;
+}
+
+function emptyHTML(kind, q){
+  const map = {
+    today:{t:'오늘 마감된 할 일이 없어요', s:'아래 입력창에서 오늘 할 일을 추가하거나, 전체 보기로 다른 작업을 확인해 보세요.'},
+    all:{t:'아직 할 일이 없어요', s:'아래 입력창에서 첫 할 일을 추가해 보세요.'},
+    doing:{t:'진행 중인 일이 없어요', s:'완료 버튼을 눌러 상태를 바꾸거나, 새 일을 시작해 보세요.'},
+    done:{t:'완료한 일이 없어요', s:'끝낸 일이 여기에 차곡차곡 쌓여요.'},
+    doneAll:{t:'모든 할 일을 끝냈어요', s:'완료한 항목은 아래에서 확인할 수 있어요.'},
+    search:{t:'검색 결과가 없어요', s:`‘${esc(q)}’와 일치하는 항목을 찾지 못했어요.`}
+  };
+  const m = map[kind]||map.all;
+  return `<div class="empty">
+    <svg viewBox="0 0 64 64" fill="none">
+      <rect x="10" y="12" width="44" height="44" rx="12" fill="currentColor" opacity=".06"/>
+      <rect x="18" y="24" width="20" height="4" rx="2" fill="currentColor" opacity=".25"/>
+      <rect x="18" y="34" width="28" height="4" rx="2" fill="currentColor" opacity=".18"/>
+      <circle cx="46" cy="24" r="5" fill="#5B5BF0" opacity=".35"/>
+      <path d="M43.4 24.2l1.8 1.8 3.2-3.4" stroke="#5B5BF0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <p class="e-title">${m.t}</p><p class="e-sub">${m.s}</p>
+    ${kind==='today'?'<button class="btn btn-primary" data-act="filter" data-filter="all" style="height:40px">전체 보기</button>':''}
+  </div>`;
+}
+
+function renderList(){
+  const q = (state.ui.query||'').trim().toLowerCase();
+  const f = state.ui.filter;
+  const today = todayKey();
+
+  let base = state.tasks.filter(t=>{
+    if(state.ui.project!=='all' && t.projectId!==state.ui.project) return false;
+    if(state.ui.assignee!=='all' && t.assignee!==state.ui.assignee) return false;
+    if(q && !matchQuery(t,q)) return false;
+    return true;
+  });
+
+  let main=[], done=[];
+  if(f==='done'){
+    done = base.filter(t=>t.status==='done').sort((a,b)=>(b.completedAt||'').localeCompare(a.completedAt||''));
+  }else{
+    main = base.filter(t=>{
+      if(t.status==='done') return false;
+      if(f==='today') return !!(t.due && t.due<=today);
+      if(f==='doing') return t.status==='doing';
+      return true;
+    }).sort(sortTasks);
+    if(f!=='doing'){
+      done = base.filter(t=>{
+        if(t.status!=='done') return false;
+        if(f==='today') return t.due===today || keyOf(t.completedAt)===today;
+        return true;
+      }).sort((a,b)=>(b.completedAt||'').localeCompare(a.completedAt||''));
+    }
+  }
+
+  const groupByProject = state.ui.project==='all' && !q && f!=='done';
+  let html='';
+
+  if(main.length){
+    if(groupByProject){
+      const order = [...state.projects.map(p=>p.id), 'none'];
+      const groups = new Map(order.map(k=>[k,[]]));
+      main.forEach(t=>{ const k = t.projectId && groups.has(t.projectId)? t.projectId : 'none'; groups.get(k).push(t); });
+      html += [...groups.entries()].filter(([,arr])=>arr.length).map(([pid,arr])=>{
+        const p = projectOf(pid);
+        const total = state.tasks.filter(t=>t.projectId===(pid==='none'?null:pid)).length;
+        const doneN = state.tasks.filter(t=>t.projectId===(pid==='none'?null:pid) && t.status==='done').length;
+        return `<section class="group">
+          <div class="group-head">
+            <span class="g-emoji">${p?esc(p.emoji||''):'📥'}</span>
+            <span class="g-name">${p?esc(p.name):'미분류'}</span>
+            <span class="g-count">${doneN}/${total}</span>
+          </div>
+          <ul class="tasks">${arr.map(t=>taskRowHTML(t)).join('')}</ul>
+        </section>`;
+      }).join('');
+    }else{
+      html += `<ul class="tasks">${main.map(t=>taskRowHTML(t,{showProject:state.ui.project==='all'})).join('')}</ul>`;
+    }
+  }else if(!done.length){
+    html = emptyHTML(q?'search':(f==='all' && state.tasks.length ? 'doneAll':'all'), state.ui.query);
+  }else{
+    html = `<div class="empty" style="padding:26px 20px 18px">
+      <p class="e-title">${f==='doing'?'진행 중인 일이 없어요':'오늘 할 일을 모두 끝냈어요 🎉'}</p>
+      <p class="e-sub">완료한 항목은 아래에서 확인할 수 있어요.</p></div>`;
+  }
+
+  if(done.length && f!=='done'){
+    const open = !!state.ui.doneOpen;
+    html += `<button class="done-head ${open?'open':''}" data-act="toggleDone">
+        <span class="chev"><svg viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></span>
+        완료 ${done.length}
+        <span class="d-line"></span>
+      </button>
+      ${open?`<ul class="tasks done-list">${done.map(t=>taskRowHTML(t,{showProject:state.ui.project==='all'})).join('')}</ul>`:''}`;
+  }else if(done.length && f==='done'){
+    html = `<ul class="tasks">${done.map(t=>taskRowHTML(t,{showProject:state.ui.project==='all'})).join('')}</ul>`;
+  }
+
+  $('#list').innerHTML = html;
+}
+
+/* ==========================================================================
+   Render — routine view
+   ========================================================================== */
+function renderRoutineView(){
+  const s = routineStats();
+  const log = state.dailyLog[todayKey()]||{};
+  const items = s.items;
+  $('#viewRoutine').innerHTML = `
+    <div class="routine-list">
+      ${items.length ? `<ul class="tasks">
+        ${items.map(r=>`
+          <li class="r-row ${log[r.id]?'done':''}" data-id="${r.id}">
+            <button class="check ${log[r.id]?'on':''}" data-act="routineToggle" aria-label="${esc(r.title)} 완료 전환" aria-pressed="${!!log[r.id]}">
+              <svg viewBox="0 0 16 16"><path d="M3.6 8.4 6.5 11.3 12.4 4.7"/></svg>
+            </button>
+            <div class="r-main" data-act="routineOpen">
+              <span style="font-size:17px;flex:none">${r.emoji||'✨'}</span>
+              <div style="min-width:0">
+                <div class="r-title">${esc(r.title)}</div>
+                <div class="r-sub">
+                  <span class="m-asg ${r.assignee}">${ASSIGN[r.assignee].emoji} ${ASSIGN[r.assignee].label}</span>
+                  ${r.memo?`<span>${esc(r.memo)}</span>`:''}
+                </div>
+              </div>
+            </div>
+            <button class="pk-btn" data-act="pickleRoutine" aria-label="피클에게 맡기기"><svg class="pk-ico"><use href="#pkIco"/></svg></button>
+          </li>`).join('')}
+      </ul>` : `<div class="empty">
+        <p class="e-title">매일 반복할 루틴을 만들어 보세요</p>
+        <p class="e-sub">아침 확인, 물 마시기처럼 매일 하는 일을<br>체크리스트로 관리하면 연속 달성일이 쌓여요.</p>
+      </div>`}
+      <button class="r-add" data-act="newRoutine">＋ 루틴 항목 추가</button>
+      <p class="hint">체크 상태는 매일 자정(날짜가 바뀔 때) 새로 시작돼요.</p>
+    </div>`;
+}
+
+/* ==========================================================================
+   Composer
+   ========================================================================== */
+function updateComposer(){
+  const inRoutine = state.ui.view==='routine';
+  const p = projectOf(state.ui.project);
+  $('#cpEmoji').textContent = inRoutine ? '🔁' : (p? p.emoji : '📥');
+  $('#cpName').textContent = inRoutine ? '루틴' : (p? p.name : '미분류');
+  $('#cpBtn').style.display = inRoutine ? 'none' : 'flex';
+  $('#quickInput').placeholder = inRoutine ? '루틴 추가' : '할 일 추가';
+  renderSticky();
+}
+
+/* ==========================================================================
+   Actions — tasks
+   ========================================================================== */
+function toast(msg, opts={}){
+  const el = $('#toast');
+  $('.toast-msg', el).textContent = msg;
+  const btn = $('.toast-act', el);
+  if(opts.action){
+    btn.hidden = false;
+    btn.textContent = opts.action;
+    btn.onclick = ()=>{ opts.onAction?.(); hideToast(); };
+  }else{
+    btn.hidden = true; btn.onclick = null;
+  }
+  el.classList.add('show');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(hideToast, opts.duration||2800);
+}
+function hideToast(){ $('#toast').classList.remove('show'); }
+
+function toggleTask(id){
+  const t = taskOf(id); if(!t) return;
+  if(t.status==='done'){ t.status='todo'; t.completedAt=null; }
+  else{ t.status='done'; t.completedAt=new Date().toISOString(); }
+  t.updatedAt=Date.now(); save(); render();
+}
+
+function setStatus(id, status){
+  const t = taskOf(id); if(!t) return;
+  t.status = status;
+  t.completedAt = status==='done'? new Date().toISOString() : null;
+  t.updatedAt = Date.now(); save(); render();
+  if(status==='doing') toast('진행 중으로 표시했어요');
+}
+
+function deleteTask(id, {confirm=false}={}){
+  const idx = state.tasks.findIndex(t=>t.id===id);
+  if(idx<0) return;
+  const doIt = ()=>{
+    const [t] = state.tasks.splice(idx,1);
+    state.deleted[t.id] = Date.now();
+    save(); render();
+    toast('할 일을 삭제했어요', {action:'실행취소', onAction:()=>{
+      state.tasks.splice(Math.min(idx,state.tasks.length),0,t);
+      delete state.deleted[t.id];
+      save(); render();
+    }});
+  };
+  if(confirm){
+    confirmDialog({title:'할 일을 삭제할까요?', message:'삭제한 항목은 실행취소로 되돌릴 수 있어요.', confirm:'삭제', danger:true})
+      .then(ok=>{ if(ok) doIt(); });
+  } else doIt();
+}
+
+async function copyText(text){
+  try{
+    if(navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(text); return true; }
+  }catch(e){}
+  try{
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.cssText='position:fixed;top:-1000px;opacity:0';
+    document.body.appendChild(ta); ta.focus(); ta.select();
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  }catch(e){ return false; }
+}
+
+function pickleRequest({title, projectName, memo}){
+  const m = (memo||'').trim();
+  return `[피클 작업 요청] ${projectName} - ${title}${m?` (${m})`:''}`;
+}
+
+async function sendToPickle(text){
+  const ok = await copyText(text);
+  const canShare = !!navigator.share;
+  if(ok){
+    toast('피클 요청을 복사했어요 · 채팅에 붙여넣으세요', canShare?{
+      action:'공유', duration:5000,
+      onAction:()=>{ navigator.share({text}).catch(()=>{}); }
+    }:{duration:3600});
+  }else if(canShare){
+    navigator.share({text}).catch(()=>{});
+  }else{
+    toast('복사에 실패했어요. 아래 내용을 직접 복사해 주세요: '+text, {duration:6000});
+  }
+}
+function requestForTask(t){
+  const p = projectOf(t.projectId);
+  return pickleRequest({title:t.title, projectName:p?p.name:'미분류', memo:t.memo});
+}
+function requestForRoutine(r){
+  return pickleRequest({title:r.title, projectName:'루틴', memo:r.memo});
+}
+
+/* ==========================================================================
+   Routine actions
+   ========================================================================== */
+function toggleRoutine(id){
+  const tk = todayKey();
+  const log = state.dailyLog[tk] || (state.dailyLog[tk]={});
+  const r = routineOf(id); if(!r) return;
+  if(log[id]) delete log[id]; else log[id]=true;
+  const s = routineStats();
+  save(); render();
+  if(s.total && s.done===s.total) toast('오늘 루틴을 모두 끝냈어요 🎉');
+}
+
+function addRoutine(title, {emoji='✨', assignee='me', memo=''}={}){
+  const r = {id:uid('r'), title, emoji, assignee, memo, order: state.routines.length, archived:false, createdAt:Date.now(), updatedAt:Date.now()};
+  state.routines.push(r); save(); render();
+  toast('루틴을 추가했어요', {action:'실행취소', onAction:()=>{
+    state.routines = state.routines.filter(x=>x.id!==r.id); save(); render();
+  }});
+  return r;
+}
+function deleteRoutine(id){
+  const idx = state.routines.findIndex(r=>r.id===id);
+  if(idx<0) return;
+  const [r] = state.routines.splice(idx,1);
+  state.deleted[r.id] = Date.now();
+  save(); render();
+  toast('루틴을 삭제했어요', {action:'실행취소', onAction:()=>{
+    state.routines.splice(idx,0,r); delete state.deleted[r.id]; save(); render();
+  }});
+}
+
+/* ==========================================================================
+   Sheet system
+   ========================================================================== */
+let sheetOpenNow = false;
+function showSheet(html, {onMount}={}){
+  const sheet = $('#sheet'), body = $('#sheetBody'), scrim = $('#scrim');
+  body.innerHTML = html;
+  sheet.hidden = false;
+  scrim.classList.add('open');
+  sheet.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  sheetOpenNow = true;
+  onMount?.(body);
+  body.scrollTop = 0;
+}
+function closeSheet(){
+  const sheet = $('#sheet'), scrim = $('#scrim');
+  sheet.classList.remove('open');
+  scrim.classList.remove('open');
+  sheetOpenNow = false;
+  document.body.style.overflow = '';
+  setTimeout(()=>{ if(!sheetOpenNow){ sheet.hidden = true; $('#sheetBody').innerHTML=''; } }, 380);
+}
+function confirmDialog({title, message='', confirm='확인', cancel='취소', danger=false}){
+  return new Promise(resolve=>{
+    const wrap = $('#modalWrap'), m = $('#modal');
+    m.innerHTML = `<div class="m-title">${esc(title)}</div>
+      ${message?`<div class="m-text">${esc(message)}</div>`:''}
+      <div class="m-actions">
+        <button class="btn btn-ghost" data-m="0">${esc(cancel)}</button>
+        <button class="btn ${danger?'btn-danger':'btn-primary'}" data-m="1">${esc(confirm)}</button>
+      </div>`;
+    wrap.hidden = false;
+    requestAnimationFrame(()=>wrap.classList.add('open'));
+    const done = val=>{
+      wrap.classList.remove('open');
+      setTimeout(()=>{ wrap.hidden=true; }, 220);
+      resolve(val);
+    };
+    m.onclick = e=>{
+      const b = e.target.closest('[data-m]');
+      if(!b) return;
+      done(b.dataset.m==='1');
+    };
+    wrap.querySelector('.modal-scrim').onclick = ()=>done(false);
+  });
+}
+
+/* ==========================================================================
+   Task sheet
+   ========================================================================== */
+function sheetHead(title, {left='close'}={}){
+  return `<div class="sheet-head">
+    <button class="sh-x" data-act="${left==='back'?'backProjects':'closeSheet'}" aria-label="${left==='back'?'뒤로':'닫기'}">${left==='back'?'‹':'×'}</button>
+    <div class="sh-title">${esc(title)}</div>
+    <span class="sh-spacer"></span>
+  </div>`;
+}
+
+function openTaskSheet(id){
+  const isNew = !id;
+  const existing = isNew ? null : taskOf(id);
+  if(!isNew && !existing) return;
+  const draft = existing ? JSON.parse(JSON.stringify(existing)) : {
+    id: uid('t'), title:'', projectId: state.ui.project!=='all'? state.ui.project : null,
+    priority:'normal', status:'todo', due: todayKey(), memo:'', assignee:'me', createdAt:Date.now()
+  };
+  sheetDraft = draft;
+
+  const projChips = [
+    `<button class="chip ${!draft.projectId?'on':''}" data-proj="none"><span class="c-dot" style="background:#9CA3AF"></span>미분류</button>`,
+    ...state.projects.map(p=>`<button class="chip ${draft.projectId===p.id?'on':''}" data-proj="${p.id}" style="${draft.projectId===p.id?'':`color:${p.color}`}"><span class="c-dot" style="background:${p.color}"></span>${p.emoji||''} ${esc(p.name)}</button>`)
+  ].join('');
+
+  showSheet(`
+    <div class="sheet-head">
+      <button class="sh-x" data-act="closeSheet" aria-label="닫기">×</button>
+      <div class="sh-title">${isNew?'새 할 일':'할 일 편집'}</div>
+      <button class="sh-save" data-act="saveTask">저장</button>
+    </div>
+    <div class="sheet-form">
+      <input class="title-input" id="dTitle" placeholder="무엇을 할까요?" value="${esc(draft.title)}" autocomplete="off" enterkeyhint="done">
+      <div class="field">
+        <div class="f-label">담당</div>
+        <div class="seg-ctl" data-seg="assignee">
+          ${Object.entries(ASSIGN).map(([k,v])=>`<button type="button" class="seg-opt ${draft.assignee===k?'on':''}" data-v="${k}">${v.emoji} ${v.label}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <div class="f-label">프로젝트</div>
+        <div class="chip-scroll" id="projPick">${projChips}</div>
+      </div>
+      <div class="field">
+        <div class="f-label">우선순위</div>
+        <div class="seg-ctl" data-seg="priority">
+          ${['low','normal','high'].map(k=>`<button type="button" class="seg-opt ${draft.priority===k?'on':''}" data-v="${k}"><span class="dot" style="background:${PRI[k].color}"></span>${PRI[k].label}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <div class="f-label">상태</div>
+        <div class="seg-ctl" data-seg="status">
+          ${[['todo','할 일'],['doing','진행 중'],['done','완료']].map(([k,l])=>`<button type="button" class="seg-opt ${draft.status===k?'on':''}" data-v="${k}">${l}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <div class="f-label">마감일</div>
+        <div class="due-row" id="dueRow">
+          <button type="button" class="pill ${draft.due===todayKey()?'on':''}" data-due="today">오늘</button>
+          <button type="button" class="pill ${draft.due===addKey(1)?'on':''}" data-due="tomorrow">내일</button>
+          <button type="button" class="pill ${draft.due===nextWeekend()?'on':''}" data-due="weekend">주말</button>
+          <label class="pill date-pill ${draft.due&&![todayKey(),addKey(1),nextWeekend()].includes(draft.due)?'on':''}" id="datePill">
+            <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+            <span id="datePillText">${draft.due?shortDate(draft.due):'날짜'}</span>
+            <input type="date" id="dueInput" value="${draft.due||''}">
+          </label>
+          <button type="button" class="pill ${!draft.due?'on':''}" data-due="none">없음</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="f-label">메모</div>
+        <textarea class="memo-input" id="dMemo" placeholder="설명, 링크, 참고사항">${esc(draft.memo)}</textarea>
+      </div>
+      <button class="btn-pickle" data-act="pickleDraft"><svg class="pk-ico-lg"><use href="#pkIco"/></svg> 피클에게 맡기기</button>
+      ${isNew?'':`<div class="sheet-foot">
+        <button class="btn btn-danger" data-act="deleteTaskFromSheet">삭제</button>
+      </div>`}
+    </div>`, {
+    onMount(body){
+      const titleEl = $('#dTitle', body);
+      if(isNew) setTimeout(()=>titleEl.focus(), 380);
+      titleEl.addEventListener('input', ()=>{ draft.title = titleEl.value; });
+      $('#dMemo', body).addEventListener('input', e=>{ draft.memo = e.target.value; });
+
+      body.querySelectorAll('[data-seg]').forEach(seg=>{
+        seg.addEventListener('click', e=>{
+          const b = e.target.closest('.seg-opt'); if(!b) return;
+          seg.querySelectorAll('.seg-opt').forEach(x=>x.classList.remove('on'));
+          b.classList.add('on');
+          draft[seg.dataset.seg] = b.dataset.v;
+        });
+      });
+      const pick = $('#projPick', body);
+      pick.addEventListener('click', e=>{
+        const b = e.target.closest('[data-proj]'); if(!b) return;
+        pick.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));
+        b.classList.add('on');
+        draft.projectId = b.dataset.proj==='none' ? null : b.dataset.proj;
+      });
+      const dueRow = $('#dueRow', body);
+      dueRow.addEventListener('click', e=>{
+        const b = e.target.closest('[data-due]'); if(!b) return;
+        const v = b.dataset.due;
+        draft.due = v==='today'? todayKey() : v==='tomorrow'? addKey(1) : v==='weekend'? nextWeekend() : null;
+        refreshDueUI(body, draft);
+      });
+      $('#dueInput', body).addEventListener('change', e=>{
+        draft.due = e.target.value || null;
+        refreshDueUI(body, draft);
+      });
+    }
+  });
+}
+
+function refreshDueUI(body, draft){
+  const row = $('#dueRow', body); if(!row) return;
+  const set = {today:todayKey(), tomorrow:addKey(1), weekend:nextWeekend()};
+  row.querySelectorAll('[data-due]').forEach(b=>{
+    b.classList.toggle('on', draft.due && draft.due===set[b.dataset.due]);
+  });
+  const pill = $('#datePill', body);
+  const isCustom = draft.due && ![set.today,set.tomorrow,set.weekend].includes(draft.due);
+  pill.classList.toggle('on', !!isCustom);
+  $('#datePillText', body).textContent = draft.due? shortDate(draft.due) : '날짜';
+  $('#dueInput', body).value = draft.due || '';
+}
+
+function nextWeekend(){
+  const d = new Date(); d.setHours(12,0,0,0);
+  let add = (6 - d.getDay() + 7) % 7;   // 다가오는 토요일
+  if(add === 0) add = 7;                // 오늘이 토요일이면 다음 주말
+  d.setDate(d.getDate() + add);
+  return toKey(d);
+}
+
+function readDraftFromSheet(){
+  const body = $('#sheetBody');
+  const d = $('#dTitle', body);
+  return d ? d.value.trim() : '';
+}
+
+/* ==========================================================================
+   Project manager
+   ========================================================================== */
+function openProjectManager(){
+  const rows = state.projects.map(p=>{
+    const n = state.tasks.filter(t=>t.projectId===p.id).length;
+    const dn = state.tasks.filter(t=>t.projectId===p.id && t.status==='done').length;
+    return `<button class="proj-row" data-act="editProject" data-id="${p.id}">
+      <span class="pj-badge" style="background:${rgba(p.color,.15)}">${esc(p.emoji||'📁')}</span>
+      <span class="pj-info">
+        <span class="pj-name">${esc(p.name)}</span>
+        <span class="pj-sub">할 일 ${n} · 완료 ${dn}</span>
+      </span>
+      <span class="pj-go">›</span>
+    </button>`;
+  }).join('');
+  showSheet(`
+    <div class="sheet-head">
+      <button class="sh-x" data-act="closeSheet" aria-label="닫기">×</button>
+      <div class="sh-title">프로젝트</div>
+      <button class="sh-link" data-act="newProject">＋ 추가</button>
+    </div>
+    <div class="proj-list">${rows || `<p class="hint">아직 프로젝트가 없어요.</p>`}</div>
+    <div style="padding:12px 16px calc(20px + var(--sab))">
+      <button class="btn btn-primary" data-act="newProject">새 프로젝트 만들기</button>
+      <p class="hint" style="padding-top:10px">프로젝트를 누르면 이름·이모지·색상을 바꿀 수 있어요.</p>
+    </div>`);
+}
+
+function openProjectEdit(id){
+  const isNew = !id;
+  const p = isNew ? {id:uid('p'), emoji:'📁', name:'', color:COLORS[0], order:state.projects.length, createdAt:Date.now()} : {...projectOf(id)};
+  if(!isNew && !p.id) return;
+  showSheet(`
+    <div class="sheet-head">
+      <button class="sh-x" data-act="backProjects" aria-label="뒤로">‹</button>
+      <div class="sh-title">${isNew?'새 프로젝트':'프로젝트 편집'}</div>
+      <button class="sh-save" data-act="saveProject">저장</button>
+    </div>
+    <div class="sheet-form">
+      <div class="proj-preview">
+        <span class="pv-emoji" id="pvEmoji" style="background:${rgba(p.color,.15)}">${esc(p.emoji||'📁')}</span>
+        <div><div class="pv-name" id="pvName">${esc(p.name||'새 프로젝트')}</div><div class="pv-sub">이모지와 색상을 골라 보세요</div></div>
+      </div>
+      <div class="field">
+        <div class="f-label">이름</div>
+        <input class="text-inp" id="pName" placeholder="예: 업무" value="${esc(p.name)}" autocomplete="off">
+      </div>
+      <div class="field">
+        <div class="f-label">이모지</div>
+        <div class="emoji-grid" id="emojiGrid">
+          ${EMOJIS.map(e=>`<button type="button" class="${p.emoji===e?'on':''}" data-e="${e}">${e}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <div class="f-label">색상</div>
+        <div class="color-row" id="colorRow">
+          ${COLORS.map(c=>`<button type="button" class="color-dot ${p.color===c?'on':''}" data-c="${c}" style="background:${c};color:${c}" aria-label="${c}"></button>`).join('')}
+        </div>
+      </div>
+      ${isNew?'':`<div class="sheet-foot"><button class="btn btn-danger" data-act="deleteProject">프로젝트 삭제</button></div>`}
+    </div>`, {
+    onMount(body){
+      const name = $('#pName', body);
+      name.addEventListener('input', ()=>{ $('#pvName').textContent = name.value || '새 프로젝트'; });
+      $('#emojiGrid', body).addEventListener('click', e=>{
+        const b = e.target.closest('[data-e]'); if(!b) return;
+        body.querySelectorAll('#emojiGrid button').forEach(x=>x.classList.remove('on'));
+        b.classList.add('on'); p.emoji = b.dataset.e;
+        $('#pvEmoji').textContent = p.emoji;
+      });
+      $('#colorRow', body).addEventListener('click', e=>{
+        const b = e.target.closest('[data-c]'); if(!b) return;
+        body.querySelectorAll('.color-dot').forEach(x=>x.classList.remove('on'));
+        b.classList.add('on'); p.color = b.dataset.c;
+        $('#pvEmoji').style.background = rgba(p.color,.15);
+      });
+      body._draft = p;
+      body._isNew = isNew;
+    }
+  });
+  showSheet._proj = {p, isNew};
+}
+
+/* ==========================================================================
+   Settings
+   ========================================================================== */
+function syncStatusText(){
+  if(!sync.gistId || !sync.token) return 'Gist를 연결하면 피클과 같은 tasks.json을 함께 읽고 씁니다.';
+  if(sync.lastError) return `<span class="err">마지막 동기화 실패: ${esc(sync.lastError)}</span>`;
+  if(sync.lastSync){
+    const d = new Date(sync.lastSync);
+    return `<span class="ok">마지막 동기화 ${pad(d.getHours())}:${pad(d.getMinutes())} · Gist ${esc(sync.gistId.slice(0,8))}…</span>`;
+  }
+  return '연결됨 · 아직 동기화하지 않았어요.';
+}
+function openSettings(){
+  const seg = (name, opts, val)=>`<div class="seg-ctl" data-setseg="${name}">
+    ${opts.map(o=>`<button type="button" class="seg-opt ${o.v===val?'on':''}" data-v="${o.v}">${o.l}</button>`).join('')}
+  </div>`;
+  showSheet(`
+    <div class="sheet-head">
+      <button class="sh-x" data-act="closeSheet" aria-label="닫기">×</button>
+      <div class="sh-title">설정</div>
+      <span class="sh-spacer"></span>
+    </div>
+    <div class="sheet-form" style="padding-top:10px">
+      <div class="set-group">
+        <div class="set-group-title">화면</div>
+        <div class="set-row">
+          <div class="sr-main"><div class="sr-name">테마</div><div class="sr-sub">라이트 / 다크 / 시스템</div></div>
+          ${seg('theme',[{v:'system',l:'시스템'},{v:'light',l:'라이트'},{v:'dark',l:'다크'}], state.prefs.theme)}
+        </div>
+        <button class="set-row" data-act="manageProjects">
+          <div class="sr-main"><div class="sr-name">프로젝트 관리</div><div class="sr-sub">${state.projects.length}개 · 추가·수정·삭제</div></div>
+          <span class="chev">›</span>
+        </button>
+      </div>
+
+      <div class="set-group">
+        <div class="set-group-title">🥒 피클 연동</div>
+        <button class="set-row" data-act="copyToday">
+          <div class="sr-main"><div class="sr-name">오늘 목록을 피클에게 보내기</div><div class="sr-sub">오늘 할 일·루틴을 텍스트로 복사</div></div>
+          <span class="chev">›</span>
+        </button>
+        <div class="set-row col">
+          <div class="sr-name">GitHub Gist 동기화</div>
+          <p class="set-hint">Gist에 <code>tasks.json</code>으로 저장돼요. 피클과 이 앱이 같은 파일을 읽고 쓸 수 있습니다.</p>
+          <label class="inp-label">Gist ID</label>
+          <input class="text-inp" id="gistId" placeholder="예: 3f2a1b9c…" value="${esc(sync.gistId)}" autocomplete="off" spellcheck="false">
+          <label class="inp-label">Personal Access Token <span style="font-weight:600">(gist 권한)</span></label>
+          <div class="inp-wrap">
+            <input class="text-inp" id="gistToken" type="password" placeholder="ghp_…" value="${esc(sync.token)}" autocomplete="off" spellcheck="false">
+            <button type="button" data-act="toggleToken">보기</button>
+          </div>
+          <div class="sync-actions">
+            <button class="btn btn-soft" data-act="createGist">새 Gist 만들기</button>
+            <button class="btn btn-soft" data-act="syncNow" style="background:rgba(91,91,240,.10);border-color:rgba(91,91,240,.30);color:var(--accent)">지금 동기화</button>
+          </div>
+          <label class="switch-row"><input type="checkbox" id="autoSync" ${sync.auto?'checked':''}> 자동 동기화 (앱을 열 때·변경 후)</label>
+          <div class="sync-status" id="syncStatus">${syncStatusText()}</div>
+          <p class="set-hint">토큰은 이 기기의 저장소에만 보관돼요. JSON 내보내기에는 포함되지 않습니다.</p>
+        </div>
+      </div>
+
+      <div class="set-group">
+        <div class="set-group-title">데이터</div>
+        <button class="set-row" data-act="export"><div class="sr-main"><div class="sr-name">JSON으로 내보내기</div><div class="sr-sub">백업 파일 저장·공유</div></div><span class="chev">›</span></button>
+        <button class="set-row" data-act="import"><div class="sr-main"><div class="sr-name">JSON 불러오기</div><div class="sr-sub">백업 파일로 복원</div></div><span class="chev">›</span></button>
+        <button class="set-row danger" data-act="reset"><div class="sr-main"><div class="sr-name">모든 데이터 초기화</div><div class="sr-sub">예시 데이터 상태로 되돌리기</div></div><span class="chev">›</span></button>
+      </div>
+
+      <div class="set-group">
+        <details class="howto"><summary>홈 화면에 추가하는 방법</summary>
+          <div>사파리에서 이 페이지를 연 뒤 <b>공유 → 홈 화면에 추가</b>를 누르면 앱처럼 전체 화면으로 열려요. 오프라인에서도 그대로 동작합니다.</div>
+        </details>
+        <div class="set-row">
+          <div class="sr-main"><div class="sr-name">버전</div><div class="sr-sub">v${APP_VERSION} · 오프라인 사용 가능</div></div>
+          <span class="chev" style="font-size:11px">PWA</span>
+        </div>
+      </div>
+    </div>`, {
+    onMount(body){
+      const gid = $('#gistId', body), tok = $('#gistToken', body);
+      gid.addEventListener('input', ()=>{ sync.gistId = gid.value.trim(); saveSync(); });
+      tok.addEventListener('input', ()=>{ sync.token = tok.value.trim(); saveSync(); });
+      $('#autoSync', body).addEventListener('change', e=>{ sync.auto = e.target.checked; saveSync(); });
+      body.querySelector('[data-setseg=theme]').addEventListener('click', e=>{
+        const b = e.target.closest('.seg-opt'); if(!b) return;
+        body.querySelectorAll('[data-setseg=theme] .seg-opt').forEach(x=>x.classList.remove('on'));
+        b.classList.add('on');
+        state.prefs.theme = b.dataset.v; save(); applyTheme();
+      });
+    }
+  });
+}
+
+/* ==========================================================================
+   GitHub Gist sync
+   ========================================================================== */
+function buildPayload(){
+  return {
+    app: 'pickle-tasks', version: 2, updatedAt: new Date().toISOString(),
+    projects: state.projects, tasks: state.tasks, routines: state.routines,
+    dailyLog: pruneLog(state.dailyLog), deleted: state.deleted
+  };
+}
+function pruneLog(log){
+  const cutoff = addKey(-180);
+  const out = {};
+  Object.keys(log||{}).forEach(k=>{ if(k>=cutoff) out[k]=log[k]; });
+  return out;
+}
+async function ghRequest(url, {method='GET', body}={}){
+  if(!sync.token) throw new Error('토큰을 입력해 주세요');
+  const res = await fetch(url, {
+    method,
+    headers: {
+      'Accept':'application/vnd.github+json',
+      'Authorization':`Bearer ${sync.token}`,
+      'X-GitHub-Api-Version':'2022-11-28',
+      ...(body?{'Content-Type':'application/json'}:{})
+    },
+    body: body? JSON.stringify(body) : undefined
+  });
+  if(!res.ok){
+    let msg = `GitHub ${res.status}`;
+    try{ const j = await res.json(); if(j.message) msg += ` · ${j.message}`; }catch(e){}
+    throw new Error(msg);
+  }
+  return res.json();
+}
+function mergeList(localArr, remoteArr, deleted){
+  const map = new Map();
+  for(const it of remoteArr||[]){ if(it && it.id) map.set(it.id, it); }
+  for(const it of localArr||[]){
+    if(!it || !it.id) continue;
+    const r = map.get(it.id);
+    if(!r || (it.updatedAt||0) >= (r.updatedAt||0)) map.set(it.id, it);
+  }
+  const out = [];
+  for(const [id,it] of map){
+    const d = deleted[id];
+    if(d && d >= (it.updatedAt||0)) continue;
+    out.push(it);
+  }
+  return out;
+}
+function mergePayload(remote){
+  const deleted = {...state.deleted};
+  Object.entries(remote.deleted||{}).forEach(([id,ts])=>{ deleted[id] = Math.max(deleted[id]||0, ts||0); });
+  state.projects = mergeList(state.projects, remote.projects, deleted);
+  state.tasks = mergeList(state.tasks, remote.tasks, deleted);
+  state.routines = mergeList(state.routines, remote.routines, deleted);
+  const log = {...state.dailyLog};
+  Object.entries(remote.dailyLog||{}).forEach(([k,v])=>{
+    log[k] = {...(log[k]||{}), ...(v||{})};
+  });
+  state.dailyLog = log;
+  state.deleted = deleted;
+  state.projects.sort((a,b)=>(a.order??0)-(b.order??0));
+  state.routines.sort((a,b)=>(a.order??0)-(b.order??0));
+}
+
+async function gistSync({push=true, silent=false}={}){
+  if(!sync.gistId || !sync.token){
+    if(!silent) toast('Gist ID와 토큰을 먼저 입력해 주세요');
+    return false;
+  }
+  const statusEl = $('#syncStatus');
+  if(statusEl) statusEl.textContent = '동기화 중…';
+  try{
+    const gist = await ghRequest(`https://api.github.com/gists/${sync.gistId}`);
+    const file = gist.files && gist.files['tasks.json'];
+    let remote = null;
+    if(file){
+      let content = file.content;
+      if(file.truncated && file.raw_url){
+        const r = await fetch(file.raw_url, {headers:{'Authorization':`Bearer ${sync.token}`}});
+        content = await r.text();
+      }
+      try{ remote = JSON.parse(content); }catch(e){ remote = null; }
+    }
+    if(remote && remote.tasks){
+      mergePayload(remote);
+      saveNow(); render();
+    }
+    if(push){
+      const payload = buildPayload();
+      await ghRequest(`https://api.github.com/gists/${sync.gistId}`, {
+        method:'PATCH',
+        body:{ files:{ 'tasks.json':{ content: JSON.stringify(payload, null, 2) } } }
+      });
+    }
+    sync.lastSync = Date.now(); sync.lastError = null; saveSync();
+    if(statusEl) statusEl.innerHTML = syncStatusText();
+    if(!silent) toast('Gist와 동기화했어요');
+    return true;
+  }catch(err){
+    sync.lastError = err.message || String(err); saveSync();
+    if(statusEl) statusEl.innerHTML = syncStatusText();
+    if(!silent) toast('동기화 실패: '+sync.lastError, {duration:4500});
+    return false;
+  }
+}
+async function createGist(){
+  if(!sync.token){ toast('먼저 토큰을 입력해 주세요'); return; }
+  const ok = await confirmDialog({title:'새 Gist를 만들까요?', message:'비공개(secret) Gist에 tasks.json을 만들어 이 앱과 연결합니다.', confirm:'만들기'});
+  if(!ok) return;
+  try{
+    const gist = await ghRequest('https://api.github.com/gists', {
+      method:'POST',
+      body:{ description:'피클 작업관리 PWA · tasks.json', public:false, files:{ 'tasks.json':{ content: JSON.stringify(buildPayload(), null, 2) } } }
+    });
+    sync.gistId = gist.id; sync.lastSync = Date.now(); sync.lastError = null; saveSync();
+    const el = $('#gistId'); if(el) el.value = gist.id;
+    const st = $('#syncStatus'); if(st) st.innerHTML = syncStatusText();
+    toast('Gist를 만들고 연결했어요');
+  }catch(err){
+    sync.lastError = err.message; saveSync();
+    const st = $('#syncStatus'); if(st) st.innerHTML = syncStatusText();
+    toast('Gist 생성 실패: '+err.message, {duration:4500});
+  }
+}
+
+/* ==========================================================================
+   Export / import / reset
+   ========================================================================== */
+function exportJSON(){
+  const data = {
+    app:'pickle-tasks', version:2, exportedAt:new Date().toISOString(),
+    projects:state.projects, tasks:state.tasks, routines:state.routines,
+    dailyLog:pruneLog(state.dailyLog), deleted:state.deleted, prefs:state.prefs
+  };
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `tasks-backup-${todayKey()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1500);
+  toast('백업 파일을 만들었어요');
+}
+async function importJSON(file){
+  try{
+    const text = await file.text();
+    const data = JSON.parse(text);
+    if(!data || !Array.isArray(data.tasks) && !Array.isArray(data.routines)) throw new Error('형식이 올바르지 않아요');
+    const ok = await confirmDialog({
+      title:'백업을 불러올까요?',
+      message:`할 일 ${(data.tasks||[]).length}개 · 루틴 ${(data.routines||[]).length}개\n현재 데이터를 대체합니다.`,
+      confirm:'불러오기'
+    });
+    if(!ok) return;
+    state = normalize(data);
+    state.prefs = Object.assign({theme:'system'}, data.prefs||{});
+    state.ui.view = 'tasks';
+    saveNow(); render();
+    toast('백업을 불러왔어요');
+  }catch(err){
+    toast('불러오기 실패: '+err.message, {duration:4200});
+  }
+}
+
+/* ==========================================================================
+   Copy today's summary for Pickle
+   ========================================================================== */
+function todaySummary(){
+  const tk = todayKey();
+  const lines = [`[오늘 작업 요청] ${parseKey(tk).getMonth()+1}월 ${parseKey(tk).getDate()}일`, ''];
+  const todayTasks = state.tasks.filter(t=>t.status!=='done' && t.due && t.due<=tk);
+  if(todayTasks.length){
+    lines.push('## 할 일');
+    state.projects.concat([{id:null,name:'미분류'}]).forEach(p=>{
+      const arr = todayTasks.filter(t=>(t.projectId||null)===(p.id||null));
+      if(!arr.length) return;
+      lines.push(`### ${p.emoji?p.emoji+' ':''}${p.name}`);
+      arr.forEach(t=>{
+        const a = ASSIGN[t.assignee];
+        lines.push(`- [ ] ${t.title} (${a.emoji} ${a.label}${t.due<tk?' · 마감 지남':''})${t.memo?` — ${t.memo}`:''}`);
+      });
+    });
+    lines.push('');
+  }
+  const s = routineStats();
+  if(s.total){
+    lines.push(`## 루틴 (${s.done}/${s.total})`);
+    s.items.forEach(r=>{
+      lines.push(`- [${routineDone(tk,r)?'x':' '}] ${r.emoji||''} ${r.title} (${ASSIGN[r.assignee].emoji})`);
+    });
+  }
+  return lines.join('\n').trim();
+}
+
+/* ==========================================================================
+   Event wiring
+   ========================================================================== */
+document.addEventListener('click', async (e)=>{
+  const t = e.target.closest('[data-act]');
+  if(!t) return;
+  const act = t.dataset.act;
+  const id = t.closest('[data-id]')?.dataset.id;
+
+  switch(act){
+    case 'view':
+      state.ui.view = t.dataset.view; save(); render();
+      window.scrollTo({top:0, behavior:'smooth'});
+      break;
+    case 'filter':
+      state.ui.filter = t.dataset.filter; save(); render();
+      break;
+    case 'project':
+      state.ui.project = t.dataset.project; save(); render();
+      break;
+    case 'toggleDone':
+      state.ui.doneOpen = !state.ui.doneOpen; save(); render();
+      break;
+    case 'toggle': {
+      if(suppressClick) { suppressClick=false; break; }
+      toggleTask(id); break;
+    }
+    case 'doing':
+      if(suppressClick){ suppressClick=false; break; }
+      setStatus(id,'doing'); break;
+    case 'delete':
+      if(suppressClick){ suppressClick=false; break; }
+      deleteTask(id); break;
+    case 'open':
+      if(suppressClick){ suppressClick=false; break; }
+      openTaskSheet(id); break;
+    case 'pickleTask': {
+      const task = taskOf(id); if(!task) break;
+      sendToPickle(requestForTask(task)); break;
+    }
+    case 'routineToggle': toggleRoutine(id); break;
+    case 'pickleRoutine': {
+      const r = routineOf(id); if(!r) break;
+      sendToPickle(requestForRoutine(r)); break;
+    }
+    case 'routineOpen': openRoutineSheet(id); break;
+    case 'newRoutine': openRoutineSheet(null); break;
+    case 'settings': openSettings(); break;
+    case 'theme': {
+      state.prefs.theme = isDark()? 'light':'dark';
+      save(); applyTheme();
+      break;
+    }
+    case 'closeSheet': closeSheet(); break;
+    case 'assignee': openAssigneePicker(); break;
+    case 'openSearch': {
+      $('#stickybar').classList.add('searching');
+      setTimeout(()=>$('#searchInput').focus(), 60);
+      break;
+    }
+    case 'closeSearch': {
+      $('#stickybar').classList.remove('searching');
+      $('#searchInput').value=''; state.ui.query=''; render();
+      break;
+    }
+    case 'manageProjects': openProjectManager(); break;
+    case 'newProject': openProjectEdit(null); break;
+    case 'backProjects': openProjectManager(); break;
+    case 'editProject': openProjectEdit(id); break;
+    case 'saveProject': saveProjectFromSheet(); break;
+    case 'deleteProject': deleteProjectFromSheet(); break;
+    case 'saveTask': saveTaskFromSheet(); break;
+    case 'deleteTaskFromSheet': {
+      const sheetTaskId = sheetDraft && sheetDraft.id;
+      const ok = await confirmDialog({title:'할 일을 삭제할까요?', message:'삭제한 항목은 실행취소로 되돌릴 수 있어요.', confirm:'삭제', danger:true});
+      if(ok && sheetTaskId){ closeSheet(); setTimeout(()=>deleteTask(sheetTaskId), 120); }
+      break;
+    }
+    case 'pickleDraft': {
+      const title = readDraftFromSheet();
+      if(!title){ toast('제목을 입력해 주세요'); break; }
+      const draft = sheetDraft;
+      const p = projectOf(draft.projectId);
+      sendToPickle(pickleRequest({title, projectName:p?p.name:'미분류', memo:draft.memo}));
+      break;
+    }
+    case 'saveRoutine': saveRoutineFromSheet(); break;
+    case 'deleteRoutineFromSheet': {
+      const rid = showSheet._routineId;
+      const ok = await confirmDialog({title:'루틴을 삭제할까요?', message:'매일 체크리스트에서 사라집니다.', confirm:'삭제', danger:true});
+      if(ok && rid){ closeSheet(); setTimeout(()=>deleteRoutine(rid), 120); }
+      break;
+    }
+    case 'copyToday': sendToPickle(todaySummary()); break;
+    case 'export': {
+      exportJSON(); break;
+    }
+    case 'import': {
+      const inp = $('#importFile'); inp.value=''; inp.click(); break;
+    }
+    case 'reset': {
+      const ok = await confirmDialog({title:'모든 데이터를 초기화할까요?', message:'할 일·루틴·프로젝트가 예시 상태로 돌아갑니다.\n동기화 설정은 그대로 남습니다.', confirm:'초기화', danger:true});
+      if(ok){ localStorage.removeItem(LS_DATA); state = seedState(); saveNow(); closeSheet(); render(); toast('초기화했어요'); }
+      break;
+    }
+    case 'syncNow': gistSync(); break;
+    case 'createGist': createGist(); break;
+    case 'toggleToken': {
+      const inp = $('#gistToken');
+      if(inp){ inp.type = inp.type==='password'?'text':'password'; t.textContent = inp.type==='password'?'보기':'숨기기'; }
+      break;
+    }
+    case 'pickComposerProject': openComposerProjectPicker(); break;
+    case 'setComposerProject': {
+      state.ui.project = t.dataset.project; save(); render();
+      break;
+    }
+  }
+});
+
+/* swipe --------------------------------------------------------------- */
+let suppressClick = false;
+(function swipe(){
+  const list = $('#list');
+  let drag = null;
+  const reset = ()=>{
+    if(!drag) return;
+    drag.el.style.transform='';
+    drag.el.classList.remove('dragging');
+    drag = null;
+  };
+  list.addEventListener('pointerdown', e=>{
+    const inner = e.target.closest('.task-inner');
+    if(!inner) return;
+    if(e.target.closest('.check') || e.target.closest('.pk-btn')) return;
+    if(e.pointerType==='mouse' && e.button!==0) return;
+    drag = {el:inner, x:e.clientX, y:e.clientY, dx:0, active:false, id:inner.closest('.task')?.dataset.id, pid:e.pointerId};
+  });
+  list.addEventListener('pointermove', e=>{
+    if(!drag || e.pointerId!==drag.pid) return;
+    const dx = e.clientX-drag.x, dy = e.clientY-drag.y;
+    if(!drag.active){
+      if(Math.abs(dx)>10 && Math.abs(dx)>Math.abs(dy)*1.3){ drag.active = true; drag.el.classList.add('dragging'); }
+      else if(Math.abs(dy)>10){ reset(); return; }
+      else return;
+    }
+    e.preventDefault?.();
+    const d = Math.max(-130, Math.min(120, dx));
+    drag.dx = d;
+    drag.el.style.transform = `translateX(${d}px)`;
+  }, {passive:false});
+  const end = ()=>{
+    if(!drag) return;
+    const {el, dx, active, id} = drag;
+    el.style.transform='';
+    el.classList.remove('dragging');
+    drag = null;
+    if(!active) return;
+    suppressClick = true;
+    setTimeout(()=>{ suppressClick=false; }, 320);
+    if(dx <= -64){ deleteTask(id); }
+    else if(dx >= 56){ setStatus(id,'doing'); }
+  };
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', ()=>{ if(drag){ drag.el.style.transform=''; drag.el.classList.remove('dragging'); drag=null; } });
+  list.addEventListener('pointerleave', ()=>{ if(drag && !drag.active) reset(); });
+})();
+
+/* search input -------------------------------------------------------- */
+$('#searchInput').addEventListener('input', e=>{
+  state.ui.query = e.target.value;
+  renderList();
+});
+$('#searchInput').addEventListener('keydown', e=>{
+  if(e.key==='Escape'){ $('#stickybar').classList.remove('searching'); e.target.value=''; state.ui.query=''; render(); }
+});
+
+/* quick add ----------------------------------------------------------- */
+$('#quickForm').addEventListener('submit', e=>{
+  e.preventDefault();
+  const input = $('#quickInput');
+  const val = input.value.trim();
+  if(!val) return;
+  input.value = '';
+  if(state.ui.view==='routine'){
+    const r = addRoutine(val);
+    toast('루틴을 추가했어요', {action:'편집', onAction:()=>openRoutineSheet(r.id)});
+    return;
+  }
+  const pid = state.ui.project!=='all'? state.ui.project : null;
+  const tk = todayKey();
+  const task = {
+    id: uid('t'), title: val, projectId: pid, priority:'normal', status:'todo',
+    due: tk, memo:'', assignee:'me', createdAt:Date.now(), updatedAt:Date.now(), completedAt:null
+  };
+  state.tasks.push(task); save(); render();
+  toast('추가했어요', {action:'실행취소', onAction:()=>{
+    state.tasks = state.tasks.filter(x=>x.id!==task.id); save(); render();
+  }});
+});
+
+/* sticky shadow ------------------------------------------------------- */
+window.addEventListener('scroll', ()=>{
+  const bar = $('#stickybar'); if(!bar) return;
+  bar.classList.toggle('stuck', window.scrollY > 8);
+}, {passive:true});
+
+/* modal esc ----------------------------------------------------------- */
+document.addEventListener('keydown', e=>{
+  if(e.key==='Escape'){
+    if(!$('#modalWrap').hidden){ $('#modalWrap').querySelector('[data-m="0"]')?.click(); return; }
+    if(sheetOpenNow) closeSheet();
+  }
+});
+
+/* import file --------------------------------------------------------- */
+$('#importFile').addEventListener('change', e=>{
+  const f = e.target.files?.[0];
+  if(f) importJSON(f);
+});
+
+/* ==========================================================================
+   Additional sheets: routine, pickers
+   ========================================================================== */
+let sheetDraft = null;
+
+function openRoutineSheet(id){
+  const isNew = !id;
+  const r = isNew ? {id:uid('r'), title:'', emoji:'✨', memo:'', assignee:'me', order:state.routines.length, createdAt:new Date().toISOString()} : {...routineOf(id)};
+  if(!isNew && !r.id) return;
+  sheetDraft = r;
+  showSheet(`
+    <div class="sheet-head">
+      <button class="sh-x" data-act="closeSheet" aria-label="닫기">×</button>
+      <div class="sh-title">${isNew?'새 루틴':'루틴 편집'}</div>
+      <button class="sh-save" data-act="saveRoutine">저장</button>
+    </div>
+    <div class="sheet-form">
+      <div class="proj-preview">
+        <span class="pv-emoji" id="pvEmoji" style="background:var(--surface-2)">${r.emoji||'✨'}</span>
+        <div><div class="pv-name">매일 반복</div><div class="pv-sub">날짜가 바뀌면 체크가 새로 시작돼요</div></div>
+      </div>
+      <div class="field">
+        <div class="f-label">루틴 이름</div>
+        <input class="text-inp" id="rTitle" placeholder="예: 아침 배치 확인" value="${esc(r.title)}" autocomplete="off">
+      </div>
+      <div class="field">
+        <div class="f-label">담당</div>
+        <div class="seg-ctl" data-rseg="assignee">
+          ${Object.entries(ASSIGN).map(([k,v])=>`<button type="button" class="seg-opt ${r.assignee===k?'on':''}" data-v="${k}">${v.emoji} ${v.label}</button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <div class="f-label">이모지</div>
+        <div class="emoji-grid" id="emojiGrid">${EMOJIS.map(e=>`<button type="button" class="${r.emoji===e?'on':''}" data-e="${e}">${e}</button>`).join('')}</div>
+      </div>
+      <div class="field">
+        <div class="f-label">메모</div>
+        <textarea class="memo-input" id="rMemo" placeholder="기준·순서 등">${esc(r.memo||'')}</textarea>
+      </div>
+      <button class="btn-pickle" data-act="pickleDraftRoutine"><svg class="pk-ico-lg"><use href="#pkIco"/></svg> 피클에게 맡기기</button>
+      ${isNew?'':`<div class="sheet-foot"><button class="btn btn-danger" data-act="deleteRoutineFromSheet">루틴 삭제</button></div>`}
+    </div>`, {
+    onMount(body){
+      const title = $('#rTitle', body);
+      if(isNew) setTimeout(()=>title.focus(), 380);
+      title.addEventListener('input', ()=>r.title = title.value);
+      $('#rMemo', body).addEventListener('input', e=>r.memo = e.target.value);
+      body.querySelector('[data-rseg=assignee]').addEventListener('click', e=>{
+        const b = e.target.closest('.seg-opt'); if(!b) return;
+        body.querySelectorAll('[data-rseg=assignee] .seg-opt').forEach(x=>x.classList.remove('on'));
+        b.classList.add('on'); r.assignee = b.dataset.v;
+      });
+      $('#emojiGrid', body).addEventListener('click', e=>{
+        const b = e.target.closest('[data-e]'); if(!b) return;
+        body.querySelectorAll('#emojiGrid button').forEach(x=>x.classList.remove('on'));
+        b.classList.add('on'); r.emoji = b.dataset.e;
+        $('#pvEmoji', body).textContent = r.emoji;
+      });
+      body._isNew = isNew;
+    }
+  });
+  showSheet._routineId = isNew ? null : r.id;
+  showSheet._routineNew = isNew ? r : null;
+}
+
+function saveRoutineFromSheet(){
+  const body = $('#sheetBody');
+  const title = $('#rTitle', body)?.value.trim();
+  if(!title){ toast('루틴 이름을 입력해 주세요'); return; }
+  const r = sheetDraft;
+  r.title = title;
+  r.emoji = r.emoji||'✨';
+  r.memo = $('#rMemo', body)?.value || '';
+  r.updatedAt = Date.now();
+  const isNew = showSheet._routineNew === r || !state.routines.find(x=>x.id===r.id);
+  if(isNew){ r.createdAt = r.createdAt||Date.now(); state.routines.push(r); }
+  else { const i = state.routines.findIndex(x=>x.id===r.id); if(i>=0) state.routines[i] = r; }
+  save(); closeSheet(); setTimeout(render, 60);
+  toast(isNew?'루틴을 추가했어요':'루틴을 저장했어요');
+}
+
+/* task save ---------------------------------------------------------- */
+function saveTaskFromSheet(){
+  const body = $('#sheetBody');
+  const title = $('#dTitle', body)?.value.trim();
+  if(!title){ toast('제목을 입력해 주세요'); $('#dTitle', body)?.focus(); return; }
+  const isNew = !state.tasks.find(t=>t.id===sheetDraft.id);
+  const task = {...sheetDraft, title, memo: $('#dMemo', body)?.value || '', updatedAt: Date.now()};
+  if(task.status==='done' && !task.completedAt) task.completedAt = new Date().toISOString();
+  if(task.status!=='done') task.completedAt = null;
+  if(isNew){ task.createdAt = task.createdAt || Date.now(); state.tasks.push(task); }
+  else { const i = state.tasks.findIndex(t=>t.id===task.id); if(i>=0) state.tasks[i] = task; }
+  save(); closeSheet(); setTimeout(render, 60);
+  toast(isNew?'할 일을 추가했어요':'저장했어요');
+}
+
+function saveProjectFromSheet(){
+  const body = $('#sheetBody');
+  const name = $('#pName', body)?.value.trim();
+  if(!name){ toast('이름을 입력해 주세요'); return; }
+  const {p, isNew} = showSheet._proj || {};
+  if(!p) return;
+  p.name = name;
+  p.updatedAt = Date.now();
+  if(isNew){
+    p.createdAt = Date.now();
+    state.projects.push(p);
+    if(state.ui.project==='all') state.ui.project = p.id;
+  } else {
+    const i = state.projects.findIndex(x=>x.id===p.id);
+    if(i>=0) state.projects[i] = p;
+  }
+  save(); closeSheet(); setTimeout(()=>{ render(); openProjectManager(); }, 80);
+  toast(isNew?'프로젝트를 만들었어요':'프로젝트를 저장했어요');
+}
+
+async function deleteProjectFromSheet(){
+  const {p} = showSheet._proj || {};
+  if(!p) return;
+  const n = state.tasks.filter(t=>t.projectId===p.id).length;
+  const ok = await confirmDialog({
+    title:'프로젝트를 삭제할까요?',
+    message: n? `이 프로젝트의 할 일 ${n}개는 ‘미분류’로 이동합니다.` : '이 프로젝트에는 할 일이 없습니다.',
+    confirm:'삭제', danger:true
+  });
+  if(!ok) return;
+  state.tasks.forEach(t=>{ if(t.projectId===p.id){ t.projectId=null; t.updatedAt=Date.now(); } });
+  state.projects = state.projects.filter(x=>x.id!==p.id);
+  state.deleted[p.id] = Date.now();
+  if(state.ui.project===p.id) state.ui.project='all';
+  save(); closeSheet(); setTimeout(()=>{ render(); openProjectManager(); }, 80);
+  toast('프로젝트를 삭제했어요');
+}
+
+/* pickers ------------------------------------------------------------ */
+function openComposerProjectPicker(){
+  openPicker({
+    title:'어디에 추가할까요?',
+    options:[{v:'none', emoji:'📥', label:'미분류', sub:'프로젝트 없이'}].concat(
+      state.projects.map(p=>({v:p.id, emoji:p.emoji, label:p.name, sub:'', color:p.color}))
+    ),
+    value: state.ui.project==='all'? null : state.ui.project,
+    onPick(v){
+      if(v==='none'){ state.ui.project='all'; }
+      else state.ui.project = v;
+      save(); render();
+    }
+  });
+}
+function openAssigneePicker(){
+  openPicker({
+    title:'누가 처리할까요?',
+    options:[
+      {v:'all', emoji:'👥', label:'전체', sub:'모든 담당'},
+      {v:'me', emoji:'👤', label:'나', sub:'내가 직접'},
+      {v:'pickle', emoji:'🥒', label:'피클', sub:'AI 비서에게'},
+      {v:'both', emoji:'🤝', label:'함께', sub:'같이 처리'}
+    ],
+    value: state.ui.assignee,
+    onPick(v){ state.ui.assignee = v; save(); render(); }
+  });
+}
+function openPicker({title, options, value, onPick}){
+  showSheet(`
+    <div class="sheet-head">
+      <button class="sh-x" data-act="closeSheet" aria-label="닫기">×</button>
+      <div class="sh-title">${esc(title)}</div>
+      <span class="sh-spacer"></span>
+    </div>
+    <div class="proj-list" id="pickerList">
+      ${options.map(o=>`<button class="proj-row" data-pick="${o.v}">
+        <span class="pj-badge" style="background:${o.color?rgba(o.color,.15):'var(--surface-2)'}">${o.emoji||'•'}</span>
+        <span class="pj-info"><span class="pj-name">${esc(o.label)}</span>${o.sub?`<span class="pj-sub">${esc(o.sub)}</span>`:''}</span>
+        <span class="pj-go">${o.v===value?'✓':''}</span>
+      </button>`).join('')}
+    </div>
+    <div style="height:calc(12px + var(--sab))"></div>`, {
+    onMount(body){
+      $('#pickerList', body).addEventListener('click', e=>{
+        const b = e.target.closest('[data-pick]'); if(!b) return;
+        onPick(b.dataset.pick); closeSheet();
+      });
+    }
+  });
+}
+
+/* pickle for routine draft (sheet) ----------------------------------- */
+document.addEventListener('click', (e)=>{
+  const b = e.target.closest('[data-act="pickleDraftRoutine"]');
+  if(!b) return;
+  const r = sheetDraft;
+  const title = $('#rTitle')?.value.trim();
+  if(!title){ toast('루틴 이름을 입력해 주세요'); return; }
+  sendToPickle(pickleRequest({title, projectName:'루틴', memo:$('#rMemo')?.value||r.memo}));
+});
+
+/* ==========================================================================
+   Midnight rollover & lifecycle
+   ========================================================================== */
+let lastDay = todayKey();
+function checkDay(){
+  const k = todayKey();
+  if(k!==lastDay){
+    lastDay = k;
+    save(); render();
+    toast('새로운 하루예요. 루틴 체크가 초기화됐어요', {duration:4000});
+  }
+}
+setInterval(checkDay, 30000);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkDay(); });
+window.addEventListener('pagehide', saveNow);
+
+/* keyboard offset (iOS) ---------------------------------------------- */
+const vv = window.visualViewport;
+if(vv){
+  const onResize = ()=>{
+    const gap = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+    document.documentElement.style.setProperty('--kb', gap+'px');
+    document.body.classList.toggle('kb', gap > 80);
+  };
+  vv.addEventListener('resize', onResize);
+  vv.addEventListener('scroll', onResize);
+  onResize();
+}
+
+/* service worker ------------------------------------------------------ */
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('./sw.js').catch(err=>console.warn('SW', err));
+  });
+}
+
+/* auto sync ----------------------------------------------------------- */
+let autoTimer = null;
+function scheduleAutoSync(){
+  clearInterval(autoTimer);
+  autoTimer = setInterval(()=>{
+    if(sync.auto && sync.gistId && sync.token && dirtySync && !document.hidden){
+      dirtySync = false;
+      gistSync({silent:true, push:true});
+    }
+  }, 45000);
+}
+scheduleAutoSync();
+if(sync.auto && sync.gistId && sync.token){
+  window.addEventListener('load', ()=>setTimeout(()=>gistSync({silent:true, push:true}), 1200));
+}
+
+/* ==========================================================================
+   Boot
+   ========================================================================== */
+function boot(){
+  const qp = new URLSearchParams(location.search).get('view');
+  if(qp==='routine'||qp==='tasks') state.ui.view = qp;
+  applyTheme();
+  render();
+  if(!localStorage.getItem(LS_DATA)) saveNow();
+  // 테스트/디버그용 훅
+  window.__app = {get state(){return state}, render, gistSync, mergePayload, buildPayload, todaySummary, sendToPickle, openTaskSheet, openSettings};
+}
+boot();
+</script>
+</body>
+</html>
