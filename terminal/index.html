@@ -5,7 +5,7 @@
 <title>Zetro Terminal — FREE</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0e14">
-<meta name="description" content="Zetro Terminal Free — 무료 풀버전 크립토 트레이딩 터미널. 실시간 차트, 커스텀 시그널 지표, 스크리너, 호가창, 김치프리미엄.">
+<meta name="description" content="Zetro Terminal Free — 무료 풀버전 크립토 트레이딩 터미널. 실시간 차트, 커스텀 지표, 스크리너, 호가창, 가격·RSI·시그널 알림.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Zetro">
@@ -54,17 +54,24 @@
       <span id="mbChg" class="chg">—</span>
     </div>
 
-    <div class="mb-stat mb-range">
-      <div class="mb-label">24h range</div>
-      <div class="range-line"><span id="mbLow">—</span><span id="mbHigh">—</span></div>
-      <div class="range-track"><div class="range-fill" id="mbRangeFill"></div><div class="range-dot" id="mbRangeDot"></div></div>
+    <div class="mb-prem-chip" id="mbPremChipWrap" title="김치프리미엄 (Upbit KRW vs USDT perp)">
+      <i>김프</i><b id="mbPremChip">—</b>
     </div>
 
-    <div class="mb-stat"><div class="mb-label">24h turnover</div><div class="mb-val" id="mbTurnover">—</div></div>
-    <div class="mb-stat"><div class="mb-label">Open interest</div><div class="mb-val" id="mbOI">—</div></div>
-    <div class="mb-stat"><div class="mb-label">Funding <span id="mbFundCd" class="cd">—:—:—</span></div><div class="mb-val" id="mbFund">—</div></div>
-    <div class="mb-stat"><div class="mb-label">KR premium</div><div class="mb-val" id="mbPrem">—</div></div>
-    <div class="mb-stat"><div class="mb-label">USD/KRW</div><div class="mb-val" id="mbFx">—</div></div>
+    <button class="mb-detail-toggle" id="btnDetail">상세 <span class="car">▾</span></button>
+
+    <div class="mb-details" id="mbDetails">
+      <div class="mb-stat mb-range">
+        <div class="mb-label">24h range</div>
+        <div class="range-line"><span id="mbLow">—</span><span id="mbHigh">—</span></div>
+        <div class="range-track"><div class="range-fill" id="mbRangeFill"></div><div class="range-dot" id="mbRangeDot"></div></div>
+      </div>
+      <div class="mb-stat"><div class="mb-label">24h 거래대금</div><div class="mb-val" id="mbTurnover">—</div></div>
+      <div class="mb-stat"><div class="mb-label">미결제약정</div><div class="mb-val" id="mbOI">—</div></div>
+      <div class="mb-stat"><div class="mb-label">펀딩 <span id="mbFundCd" class="cd">—:—:—</span></div><div class="mb-val" id="mbFund">—</div></div>
+      <div class="mb-stat"><div class="mb-label">김프</div><div class="mb-val" id="mbPrem">—</div></div>
+      <div class="mb-stat"><div class="mb-label">USD/KRW</div><div class="mb-val" id="mbFx">—</div></div>
+    </div>
 
     <div class="mb-right">
       <div class="split-group" id="splitGroup">
@@ -72,9 +79,9 @@
         <button data-split="2" title="2분할">2</button>
         <button data-split="4" title="4분할">4</button>
       </div>
-      <button class="tbtn" id="btnInd" title="ZETRO 지표 (Ctrl+I)">
+      <button class="tbtn" id="btnInd" title="지표 매니저 (Ctrl+I)">
         <svg viewBox="0 0 24 24"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5 6.1 20.6l1.2-6.5L2.5 9.5l6.6-.9 2.9-6Z"/></svg>
-        <span>ZETRO</span>
+        <span>지표</span>
       </button>
       <button class="tbtn icon-only" id="btnPanel" title="패널 접기">
         <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4V4Zm2 2v12h12V6H6Zm2 2h3v8H8V8Z"/></svg>
@@ -85,7 +92,6 @@
   <!-- ===================== WORK AREA ===================== -->
   <main class="workarea" id="workarea">
 
-    <!-- drawing tool rail -->
     <aside class="toolrail" id="toolrail">
       <button class="tool" data-tool="cross" title="크로스 (Esc)">
         <svg viewBox="0 0 24 24"><path d="M11 3h2v7h7v2h-7v7h-2v-7H4v-2h7V3Z"/></svg>
@@ -112,29 +118,27 @@
       </button>
     </aside>
 
-    <!-- charts -->
     <section class="chartarea" id="chartArea">
       <div class="panes split-1" id="panes"></div>
     </section>
 
-    <!-- right sidebar -->
     <aside class="sidebar" id="sidebar">
       <button class="sb-close" id="sbClose" title="닫기">✕</button>
       <nav class="panelrail" id="panelRail">
         <button class="prail on" data-panel="watch" title="관심종목">
-          <svg viewBox="0 0 24 24"><path d="M4 5h16v2H4V5Zm0 6h16v2H4v-2Zm0 6h10v2H4v-2Z"/></svg><span>Watch</span>
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v2H4V5Zm0 6h16v2H4v-2Zm0 6h10v2H4v-2Z"/></svg><span>종목</span>
         </button>
         <button class="prail" data-panel="scan" title="스크리너">
-          <svg viewBox="0 0 24 24"><path d="M3 20V4h2v14h16v2H3Zm4-3V9h3v8H7Zm5 0V5h3v12h-3Zm5 0v-7h3v7h-3Z"/></svg><span>Scan</span>
+          <svg viewBox="0 0 24 24"><path d="M3 20V4h2v14h16v2H3Zm4-3V9h3v8H7Zm5 0V5h3v12h-3Zm5 0v-7h3v7h-3Z"/></svg><span>스캔</span>
         </button>
         <button class="prail" data-panel="book" title="호가">
-          <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4V4Zm9 0h7v4h-7V4ZM4 13h7v7H4v-7Zm9 2h7v5h-7v-5Z"/></svg><span>Book</span>
+          <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4V4Zm9 0h7v4h-7V4ZM4 13h7v7H4v-7Zm9 2h7v5h-7v-5Z"/></svg><span>호가</span>
         </button>
         <button class="prail" data-panel="alerts" title="알림">
-          <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.5 16h15L18 12.6V9a6 6 0 0 0-6-6Zm0 18a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 21Z"/></svg><span>Alerts</span>
+          <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.5 16h15L18 12.6V9a6 6 0 0 0-6-6Zm0 18a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 21Z"/></svg><span>알림</span>
         </button>
         <div class="prail-gap"></div>
-        <button class="prail" data-panel="info" title="지표 설정">
+        <button class="prail" data-panel="info" title="설정">
           <svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z"/><path d="M10 2h4l.5 2.4 2.1 1.2 2.3-.9 2 3.4-1.8 1.6v2.6l1.8 1.6-2 3.4-2.3-.9-2.1 1.2L14 22h-4l-.5-2.4-2.1-1.2-2.3.9-2-3.4L4.9 14.3v-2.6L3.1 10.1l2-3.4 2.3.9 2.1-1.2L10 2Z" opacity=".45" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>설정</span>
         </button>
       </nav>
@@ -186,26 +190,92 @@
 
         <!-- ALERTS -->
         <section class="panel" data-panel="alerts" hidden>
-          <div class="panel-head"><div class="panel-title">가격 · 지표 알림</div><span class="venue-mini" id="notifState">—</span></div>
-          <form class="alert-form" id="alertForm">
-            <div class="af-row">
-              <button type="button" class="af-sym" id="afSym">BTC</button>
-              <select id="afType" class="af-sel">
-                <option value="price">가격</option>
-                <option value="rsi">RSI(14)</option>
-                <option value="signal">시그널</option>
-              </select>
+          <div class="panel-head">
+            <div class="panel-title">🔔 알림</div>
+            <span class="venue-mini" id="notifState">—</span>
+          </div>
+          <div class="al-scroll" id="alScroll">
+            <div class="al-compose">
+              <div class="al-row">
+                <button type="button" class="af-sym" id="afSym">BTC</button>
+                <div class="seg al-type" id="alTypeSeg">
+                  <button class="on" data-altype="price">가격</button>
+                  <button data-altype="rsi">RSI</button>
+                  <button data-altype="signal">시그널</button>
+                </div>
+              </div>
+
+              <div class="al-box" id="alPriceBox">
+                <div class="al-row">
+                  <select id="afOp" class="af-sel">
+                    <option value="above">이상 (돌파)</option>
+                    <option value="below">이하 (이탈)</option>
+                  </select>
+                  <input id="afValue" type="number" step="any" inputmode="decimal" placeholder="목표가">
+                </div>
+                <div class="quick-row" id="quickPrice">
+                  <button data-quick="-3">-3%</button>
+                  <button data-quick="-1">-1%</button>
+                  <button data-quick="cur">현재가</button>
+                  <button data-quick="1">+1%</button>
+                  <button data-quick="3">+3%</button>
+                </div>
+              </div>
+
+              <div class="al-box" id="alRsiBox" hidden>
+                <div class="al-row">
+                  <select id="afRsiOp" class="af-sel">
+                    <option value="above">이상 (과매수)</option>
+                    <option value="below">이하 (과매도)</option>
+                  </select>
+                  <input id="afRsiVal" type="number" step="1" inputmode="decimal" value="70" placeholder="RSI">
+                </div>
+                <div class="quick-row" id="quickRsi">
+                  <button data-rsi="20">20</button>
+                  <button data-rsi="30">30 과매도</button>
+                  <button data-rsi="70">70 과매수</button>
+                  <button data-rsi="80">80</button>
+                </div>
+                <div class="al-hint">5분봉 RSI(14) 기준 · 숫자는 직접 수정할 수 있습니다.</div>
+              </div>
+
+              <div class="al-box" id="alSigBox" hidden>
+                <div class="quick-row" id="quickSig">
+                  <button data-side="long" class="long">▲ 롱 시그널 발생</button>
+                  <button data-side="short" class="short">▼ 숏 시그널 발생</button>
+                </div>
+                <div class="al-hint">5분봉 기준 · 시그널이 새로 생길 때 알립니다.</div>
+              </div>
+
+              <button class="btn-primary al-add" id="alAdd">＋ 알림 추가</button>
             </div>
-            <div class="af-row" id="afCondRow">
-              <select id="afOp" class="af-sel"><option value="above">이상</option><option value="below">이하</option></select>
-              <input id="afValue" type="number" step="any" placeholder="가격" inputmode="decimal">
+
+            <div class="al-sec"><span>등록된 알림</span><em id="alCount">0</em></div>
+            <div class="alert-list" id="alertList"></div>
+
+            <div class="al-sec"><span>최근 울린 알림</span><button class="mini-btn" id="alClearHist" title="내역 지우기">지우기</button></div>
+            <div class="alert-list" id="alertHist"></div>
+
+            <details class="al-tg">
+              <summary>텔레그램 봇으로 받기 <span class="dim">(선택)</span></summary>
+              <div class="al-tg-body">
+                <input id="tgToken" type="password" placeholder="Bot Token (예: 123456:AA…)" autocomplete="off" spellcheck="false">
+                <input id="tgChat" type="text" placeholder="Chat ID (예: 123456789)" autocomplete="off" spellcheck="false">
+                <div class="al-row">
+                  <button class="btn-ghost" id="tgSave">저장</button>
+                  <button class="btn-ghost" id="tgTest">테스트 전송</button>
+                  <button class="btn-ghost" id="tgClear">해제</button>
+                </div>
+                <p class="al-hint">토큰은 이 브라우저(localStorage)에만 저장되고 텔레그램 서버로만 전송됩니다. 악성코드·키로거가 없는 내 기기에서만 입력하세요. 이 앱(탭)이 열려 있을 때만 발송되며, 화면을 꺼도 받으려면 서버가 필요합니다.</p>
+              </div>
+            </details>
+
+            <div class="al-settings">
+              <div class="set-row"><span>알림음</span><button class="switch on" id="alSound"></button></div>
+              <div class="set-row"><span>브라우저 알림</span><button class="btn-ghost" id="alNotif2">권한 요청</button></div>
+              <div class="set-row"><span>텔레그램</span><span class="set-val" id="alTgState">미연동</span></div>
             </div>
-            <div class="af-row" id="afSigRow" hidden>
-              <select id="afSide" class="af-sel"><option value="long">LONG 시그널</option><option value="short">SHORT 시그널</option></select>
-            </div>
-            <button class="btn-primary" type="submit">알림 등록</button>
-          </form>
-          <div class="alert-list" id="alertList"></div>
+          </div>
         </section>
 
         <!-- SETTINGS / INFO -->
@@ -235,24 +305,44 @@
     <span class="tk-live"><i></i>LIVE</span>
     <div class="tk-track" id="tkTrack"></div>
   </footer>
+
+  <!-- ===================== MOBILE BOTTOM TABS ===================== -->
+  <nav class="bottomnav" id="bottomNav">
+    <button data-view="chart" class="on"><span class="bn-ico">📈</span><span class="bn-txt">차트</span></button>
+    <button data-view="watch"><span class="bn-ico">📊</span><span class="bn-txt">종목</span></button>
+    <button data-view="scan"><span class="bn-ico">🔍</span><span class="bn-txt">스캐너</span></button>
+    <button data-view="book"><span class="bn-ico">📖</span><span class="bn-txt">호가</span></button>
+    <button data-view="alerts"><span class="bn-ico">🔔</span><span class="bn-txt">알림</span><i class="nav-badge" id="navAlertBadge" hidden>0</i></button>
+  </nav>
 </div>
 
-<!-- ===================== INDICATOR MODAL ===================== -->
+<!-- ===================== INDICATOR MANAGER ===================== -->
 <div class="modal" id="indModal" hidden>
-  <div class="modal-card ind-card" role="dialog" aria-modal="true" aria-label="ZETRO 지표">
+  <div class="modal-card ind-card" role="dialog" aria-modal="true" aria-label="지표 매니저">
     <header class="modal-head">
-      <div class="mh-title"><span class="star">★</span> ZETRO-FREE 지표 <span class="pill pill-green">무제한 · 무료</span></div>
+      <div class="mh-title"><span class="star">★</span> 지표 매니저 <span class="pill pill-green" id="indOnCount">0개 켜짐</span></div>
       <button class="modal-x" data-close="indModal">✕</button>
     </header>
-    <div class="preset-row" id="presetRow">
-      <button data-preset="scalp"><b>BTC 5m 스캘핑 세트</b><em>시그널 · 거래량 · 지지저항</em></button>
-      <button data-preset="swing"><b>스윙 추세 세트</b><em>구름대 · 지지저항 · 4h</em></button>
-      <button data-preset="ict"><b>ICT 구조 세트</b><em>FVG · 지지저항 · 15m</em></button>
+    <div class="ind-scroll">
+      <div class="preset-row" id="presetRow">
+        <button data-preset="scalp"><b>BTC 5m 스캘핑</b><em>시그널 · 지지저항 · 거래량</em></button>
+        <button data-preset="swing"><b>스윙 추세</b><em>구름대 · 지지저항 · EMA 200</em></button>
+        <button data-preset="ict"><b>ICT 구조</b><em>FVG · 지지저항</em></button>
+      </div>
+
+      <div class="ind-add">
+        <div class="ind-sec-title">＋ 지표 추가 <span class="dim">눌러서 차트에 추가</span></div>
+        <div class="add-grid" id="addGrid"></div>
+      </div>
+
+      <div class="ind-applied">
+        <div class="ind-sec-title">적용 중인 지표 <span class="dim" id="indAppliedNote"></span></div>
+        <div class="ind-list" id="indList"></div>
+      </div>
     </div>
-    <div class="ind-list" id="indList"></div>
-    <div class="ind-live" id="indLive">—</div>
     <footer class="modal-foot">
-      <button class="btn-ghost" id="indReset">초기화</button>
+      <button class="btn-ghost" id="indReset">기본값으로</button>
+      <button class="btn-ghost" id="indAllOff">모두 끄기</button>
       <button class="btn-primary" data-close="indModal">완료</button>
     </footer>
   </div>

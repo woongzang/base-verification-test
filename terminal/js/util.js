@@ -210,6 +210,7 @@
     if (!wrap) return;
     const t = el('div', 'toast ' + (type || ''));
     t.innerHTML = '<b>' + esc(title) + '</b>' + (msg ? '<span>' + msg + '</span>' : '');
+    while (wrap.children.length >= 3) wrap.removeChild(wrap.firstChild);
     wrap.appendChild(t);
     setTimeout(function () {
       t.style.transition = 'opacity .3s, transform .3s';

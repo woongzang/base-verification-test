@@ -1,14 +1,13 @@
 /* ============================================================
    Zetro Terminal — app.js
-   workspace tabs · panes · wiring · PWA
+   workspace tabs · panes · indicator persistence
+   mobile bottom tabs · slim header · PWA
    ============================================================ */
 (function () {
   'use strict';
   const ZT = window.ZT;
   const U = ZT.util;
   const $ = U.$;
-
-  const DEFAULT_IND = { cloud: true, signals: true, levels: true, whale: true, fvg: false };
 
   const App = {
     tabs: [],
@@ -20,21 +19,39 @@
   };
   ZT.App = App;
 
-  /* ---------------- tab model ---------------- */
+  function isMobile() { return window.innerWidth <= 880; }
   function newId() { return 't' + Math.random().toString(36).slice(2, 7); }
+
+  /* ---------- legacy (boolean flags) → indicator instances ---------- */
+  function fromLegacy(flags) {
+    const map = { cloud: 'cloud', signals: 'scalp', levels: 'sr', whale: 'whale', fvg: 'fvg' };
+    const out = [];
+    Object.keys(map).forEach(function (k) {
+      if (flags && flags[k]) out.push(ZT.newInd(map[k]));
+    });
+    return out.length ? out : ZT.defaultInds();
+  }
 
   function defaultTabs() {
     return [
-      { id: newId(), name: 'Single chart', icon: '#f7931a', split: 1,
-        panes: [{ sym: 'BTC', tf: '5m' }], ind: Object.assign({}, DEFAULT_IND) },
-      { id: newId(), name: 'Bitcoin split', icon: '#f7931a', split: 2,
-        panes: [{ sym: 'BTC', tf: '5m' }, { sym: 'BTC', tf: '1h' }], ind: Object.assign({}, DEFAULT_IND) },
-      { id: newId(), name: 'Altcoin split', icon: '#8b7bff', split: 4,
+      {
+        id: newId(), name: 'Single chart', icon: '#f7931a', split: 1,
+        panes: [{ sym: 'BTC', tf: '5m' }], inds: ZT.defaultInds()
+      },
+      {
+        id: newId(), name: 'Bitcoin split', icon: '#f7931a', split: 2,
+        panes: [{ sym: 'BTC', tf: '5m' }, { sym: 'BTC', tf: '1h' }], inds: ZT.defaultInds()
+      },
+      {
+        id: newId(), name: 'Altcoin split', icon: '#8b7bff', split: 4,
         panes: [{ sym: 'ETH', tf: '5m' }, { sym: 'SOL', tf: '5m' }, { sym: 'XRP', tf: '15m' }, { sym: 'DOGE', tf: '15m' }],
-        ind: Object.assign({}, DEFAULT_IND) },
-      { id: newId(), name: 'BTC 5m scalp', icon: '#26a69a', split: 1,
+        inds: ZT.defaultInds()
+      },
+      {
+        id: newId(), name: 'BTC 5m scalp', icon: '#26a69a', split: 1,
         panes: [{ sym: 'BTC', tf: '5m' }],
-        ind: { cloud: false, signals: true, levels: true, whale: true, fvg: false } }
+        inds: [ZT.newInd('scalp'), ZT.newInd('sr'), ZT.newInd('whale')]
+      }
     ];
   }
 
@@ -42,6 +59,7 @@
     const saved = ZT.store.get('ws', null);
     if (saved && Array.isArray(saved.tabs) && saved.tabs.length) {
       App.tabs = saved.tabs.map(function (t) {
+        const inds = t.inds ? ZT.normalizeInds(t.inds) : fromLegacy(t.ind);
         return {
           id: t.id || newId(),
           name: t.name || 'Chart',
@@ -50,7 +68,7 @@
           panes: (t.panes && t.panes.length ? t.panes : [{ sym: 'BTC', tf: '5m' }]).map(function (p) {
             return { sym: p.sym || 'BTC', tf: p.tf || '5m' };
           }),
-          ind: Object.assign({}, DEFAULT_IND, t.ind || {})
+          inds: inds
         };
       });
       App.activeTab = U.clamp(saved.active || 0, 0, App.tabs.length - 1);
@@ -63,7 +81,7 @@
   function persist() {
     ZT.store.set('ws', {
       tabs: App.tabs.map(function (t) {
-        return { id: t.id, name: t.name, icon: t.icon, split: t.split, panes: t.panes, ind: t.ind };
+        return { id: t.id, name: t.name, icon: t.icon, split: t.split, panes: t.panes, inds: t.inds };
       }),
       active: App.activeTab
     });
@@ -77,7 +95,7 @@
   /* ---------------- tabs UI ---------------- */
   App.renderTabs = function () {
     const wrap = $('#wsTabs');
-    const cur = App.tab();
+    if (!wrap) return;
     wrap.innerHTML = App.tabs.map(function (t, i) {
       return '<button class="wtab' + (i === App.activeTab ? ' on' : '') + '" data-tab="' + i + '" title="' + U.esc(t.name) + '">' +
         '<span class="wt-ico" style="background:' + (t.icon || '#3d7eff') + '"></span>' +
@@ -88,6 +106,7 @@
       b.addEventListener('click', function (e) {
         if (e.target.dataset.close !== undefined) return;
         App.mountTab(parseInt(b.dataset.tab, 10));
+        App.setView('chart');
       });
       b.addEventListener('dblclick', function () {
         const t = App.tabs[parseInt(b.dataset.tab, 10)];
@@ -101,11 +120,10 @@
         const i = parseInt(x.dataset.close, 10);
         if (App.tabs.length <= 1) { U.toast('삭제 불가', '워크스페이스는 최소 1개가 필요합니다.', 'err'); return; }
         App.tabs.splice(i, 1);
-        const next = U.clamp(App.activeTab, 0, App.tabs.length - 1);
-        App.activeTab = next;
+        App.activeTab = U.clamp(App.activeTab, 0, App.tabs.length - 1);
         persist();
         App.renderTabs();
-        App.mountTab(next);
+        App.mountTab(App.activeTab);
       });
     });
   };
@@ -126,7 +144,7 @@
         index: i,
         sym: cfg.sym,
         tf: cfg.tf,
-        indicators: tab.ind,
+        inds: tab.inds,
         onRequestSymbol: function (p) { ZT.UI.openSym(p.sym, 'pane'); },
         onTFChange: function (p) { App.syncPaneCfg(p); },
         onIndicators: function () { ZT.UI.openInd(); }
@@ -135,7 +153,6 @@
       pane.load();
       App.panes.push(pane);
     });
-    // split buttons state
     U.$$('#splitGroup button').forEach(function (b) {
       b.classList.toggle('on', parseInt(b.dataset.split, 10) === (tab.split || 1));
     });
@@ -160,7 +177,6 @@
     ZT.UI.updateMarketBar();
     ZT.UI.setAlertSymbol(p.sym);
     ZT.Feed.setActive(p.sym, p.tf);
-    // refresh the book panel for the new symbol
     const b = ZT.UI.getBook();
     if (b && b.sym !== p.sym) {
       $('#obAsks').innerHTML = '';
@@ -193,10 +209,11 @@
     ZT.UI.updateMarketBar();
     ZT.UI.setAlertSymbol(sym);
     ZT.UI.renderWatch($('#watchSearch') ? $('#watchSearch').value : '');
-    const $v = $('#afValue');
-    const t = ZT.Feed.tickers[sym];
-    if ($v && t && !$v.value) $v.placeholder = '가격 (현재 ' + U.fmtPrice(t.last) + ')';
     if ($('#symModal')) $('#symModal').hidden = true;
+    if (isMobile() && (App.panel === 'watch' || App.panel === 'scan')) {
+      App.toggleDrawer(false);
+      App.syncNav('chart');
+    }
   };
 
   App.setSplit = function (n) {
@@ -205,45 +222,55 @@
     const cur = tab.panes[App.activePaneIdx] || base;
     const next = [];
     for (let i = 0; i < n; i++) {
-      next.push(tab.panes[i] ? { sym: tab.panes[i].sym, tf: tab.panes[i].tf }
-        : { sym: cur.sym, tf: cur.tf });
+      next.push(tab.panes[i] ? { sym: tab.panes[i].sym, tf: tab.panes[i].tf } : { sym: cur.sym, tf: cur.tf });
     }
     tab.split = n;
     tab.panes = next;
     App.mountTab(App.activeTab);
   };
 
-  App.persistIndicators = function () {
+  /* ---------------- indicator persistence ---------------- */
+  function cloneInds(list) {
+    return list.map(function (i) {
+      return { id: i.id, type: i.type, on: i.on, color: i.color, params: Object.assign({}, i.params) };
+    });
+  }
+
+  App.applyPaneInds = function () {
     const tab = App.tab();
     const p = App.pane();
     if (!tab || !p) return;
-    tab.ind = Object.assign({}, p.indicators);
-    App.panes.forEach(function (x) { x.indicators = Object.assign({}, tab.ind); x.recompute(); x.scheduleDraw(); });
+    tab.inds = cloneInds(p.inds);
+    const snapshot = ZT.normalizeInds(tab.inds);
+    App.panes.forEach(function (x) { x.setInds(snapshot); });
     persist();
   };
 
-  App.applyIndicators = function (ind, tf) {
+  App.applyInds = function (list, tf) {
     const tab = App.tab();
-    tab.ind = Object.assign({}, DEFAULT_IND, ind);
+    tab.inds = ZT.normalizeInds(list);
     if (tf) {
       tab.panes = tab.panes.map(function (p) { return { sym: p.sym, tf: tf }; });
       App.mountTab(App.activeTab);
-      U.$$('.tf-row button', $('#panes')).forEach(function (b) {
-        b.classList.toggle('on', b.dataset.tf === tf);
-      });
+      App.panes.forEach(function (p) { p.setInds(tab.inds); });
     } else {
-      App.panes.forEach(function (p) {
-        p.indicators = Object.assign({}, tab.ind);
-        p.recompute();
-        p.updateMarkers();
-        p.scheduleDraw();
-      });
-      persist();
+      App.panes.forEach(function (p) { p.setInds(tab.inds); });
     }
+    persist();
     ZT.UI.updateMarketBar();
   };
 
-  /* ---------------- panels ---------------- */
+  App.presetKey = function () {
+    const tab = App.tab();
+    if (!tab) return null;
+    const on = tab.inds.filter(function (i) { return i.on; })
+      .map(function (i) { return i.type; }).sort().join(',');
+    const map = { scalp: 'scalp,sr,whale', swing: 'cloud,ema,sr', ict: 'fvg,sr' };
+    const hit = Object.keys(map).filter(function (k) { return map[k] === on; })[0];
+    return hit || null;
+  };
+
+  /* ---------------- panels & mobile chrome ---------------- */
   App.setPanel = function (name) {
     App.panel = name;
     U.$$('.prail').forEach(function (b) { b.classList.toggle('on', b.dataset.panel === name); });
@@ -258,16 +285,41 @@
       }
     }
     if (name === 'info') ZT.UI.updateMarketBar();
-    // mobile: keep the drawer open after switching
+    if (isMobile()) App.syncNav(name);
+  };
+
+  App.toggleDrawer = function (force) {
+    const sb = $('#sidebar');
+    const open = force === undefined ? !sb.classList.contains('mobile-open') : force;
+    sb.classList.toggle('mobile-open', open);
+    $('#scrim').classList.toggle('show', open && isMobile());
+    return open;
+  };
+
+  App.syncNav = function (view) {
+    U.$$('#bottomNav button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.view === view);
+    });
+    App._view = view;
+  };
+
+  App.setView = function (view) {
+    if (view === 'chart') {
+      if (isMobile()) App.toggleDrawer(false);
+      App.syncNav('chart');
+      return;
+    }
+    App.setPanel(view);
+    if (isMobile()) App.toggleDrawer(true);
+    App.syncNav(view);
   };
 
   function foldPanel(force) {
     const sb = $('#sidebar');
-    const mobile = window.innerWidth <= 880;
-    if (mobile) {
-      const open = force === undefined ? !sb.classList.contains('mobile-open') : force;
-      sb.classList.toggle('mobile-open', open);
-      $('#scrim').classList.toggle('show', open);
+    if (isMobile()) {
+      const open = App.toggleDrawer(force);
+      if (!open) App.syncNav('chart');
+      else App.syncNav(App.panel);
       return;
     }
     sb.classList.toggle('folded', force === undefined ? !sb.classList.contains('folded') : !force);
@@ -317,13 +369,13 @@
   }
 
   /* ---------------- pane → indicator modal live refresh ---------------- */
-  let indRefresh = 0;
   ZT.onPaneData = function (pane) {
     if (pane !== App.pane()) return;
     const m = $('#indModal');
     if (!m || m.hidden) return;
-    clearTimeout(indRefresh);
-    indRefresh = setTimeout(function () { ZT.UI.renderIndModal(); }, 300);
+    const n = pane.inds.filter(function (i) { return i.on; }).length;
+    const el = $('#indOnCount');
+    if (el) el.textContent = n + '개 켜짐';
   };
 
   /* ---------------- feed wiring ---------------- */
@@ -335,10 +387,7 @@
       ZT.UI.updateTicker();
       if (!$('#symModal').hidden) ZT.UI.renderSymList($('#symSearch').value);
     });
-    F.on('upbit', function () {
-      ZT.UI.updateTicker();
-      ZT.UI.updateMarketBar();
-    });
+    F.on('upbit', function () { ZT.UI.updateTicker(); ZT.UI.updateMarketBar(); });
     F.on('fx', function () { ZT.UI.updateMarketBar(); ZT.UI.updateTicker(); });
     F.on('stat', function () { ZT.UI.updateMarketBar(); });
     F.on('tick', function (sym) {
@@ -356,9 +405,7 @@
       }
     });
     F.on('book', function (sym, data) { ZT.UI.renderBook(sym, data); });
-    F.on('trades', function (sym, rows) {
-      ZT.UI.renderTrades(sym, rows, false);
-    });
+    F.on('trades', function (sym, rows) { ZT.UI.renderTrades(sym, rows, false); });
   }
 
   /* ---------------- top bar / static wiring ---------------- */
@@ -371,7 +418,7 @@
         icon: '#3d7eff',
         split: 1,
         panes: [{ sym: p ? p.sym : 'BTC', tf: p ? p.tf : '5m' }],
-        ind: Object.assign({}, App.tab().ind)
+        inds: cloneInds(App.tab().inds)
       };
       App.tabs.push(tab);
       persist();
@@ -386,8 +433,8 @@
     U.on($('#symBtn'), 'click', function () { ZT.UI.openSym(App.pane().sym, 'pane'); });
     U.on($('#btnPanel'), 'click', function () { foldPanel(); });
     U.on($('#toolPanelMobile'), 'click', function () { foldPanel(); });
-    U.on($('#scrim'), 'click', function () { foldPanel(false); });
-    U.on($('#sbClose'), 'click', function () { foldPanel(false); });
+    U.on($('#scrim'), 'click', function () { App.toggleDrawer(false); App.syncNav('chart'); });
+    U.on($('#sbClose'), 'click', function () { App.toggleDrawer(false); App.syncNav('chart'); });
     U.on($('#btnFull'), 'click', function () {
       try {
         if (!document.fullscreenElement) document.documentElement.requestFullscreen();
@@ -403,6 +450,18 @@
     });
     $('#btnSound').classList.toggle('on', ZT.state.sound);
 
+    // slim header: 상세 ▾
+    const mb = $('#marketbar');
+    U.on($('#btnDetail'), 'click', function () {
+      mb.classList.toggle('open');
+      setTimeout(function () { App.panes.forEach(function (p) { p.resize(); }); }, 240);
+    });
+
+    // mobile bottom tabs
+    U.$$('#bottomNav button').forEach(function (b) {
+      b.addEventListener('click', function () { App.setView(b.dataset.view); });
+    });
+
     U.$$('.prail').forEach(function (b) {
       b.addEventListener('click', function () { App.setPanel(b.dataset.panel); });
     });
@@ -417,16 +476,16 @@
         ZT.store.set('sound', ZT.state.sound);
         sw.classList.toggle('on', ZT.state.sound);
         $('#btnSound').classList.toggle('on', ZT.state.sound);
+        $('#alSound').classList.toggle('on', ZT.state.sound);
       });
     }
     U.on($('#setNotif'), 'click', function () {
       if (!('Notification' in window)) { U.toast('알림 미지원', '이 브라우저는 알림을 지원하지 않습니다.', 'err'); return; }
       Notification.requestPermission().then(function (p) {
-        $('#notifState').textContent = p;
+        ZT.UI.setNotifState(p);
         U.toast('브라우저 알림', p === 'granted' ? '알림이 허용되었습니다.' : '알림이 허용되지 않았습니다. 알림음과 화면 메시지만 표시됩니다.');
       });
     });
-    if ('Notification' in window) $('#notifState').textContent = Notification.permission;
     U.on($('#setRate'), 'change', function () {
       ZT.Feed.rate = parseInt(this.value, 10);
       if (ZT.Feed.setRate) ZT.Feed.setRate(ZT.Feed.rate);
@@ -437,7 +496,6 @@
       U.toast('작도 삭제', '모든 차트의 작도를 지웠습니다.');
     });
     U.on($('#setReset'), 'click', function () {
-      ['ws', 'alerts', 'stars', 'draw.BTC.5m'].forEach(function (k) { ZT.store.del(k); });
       try {
         Object.keys(localStorage).forEach(function (k) {
           if (k.indexOf('zt.') === 0) localStorage.removeItem(k);
@@ -446,21 +504,27 @@
       location.reload();
     });
 
-    // keyboard: timeframe on number keys like TradingView
     document.addEventListener('keydown', function (e) {
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
       const map = { '1': '1m', '5': '5m', '2': '15m', '3': '1h', '4': '4h', '6': '1D', '7': '1W' };
       if (map[e.key]) {
         const p = App.pane();
-        if (p) { p.setTF(map[e.key], true); }
+        if (p) p.setTF(map[e.key], true);
       }
     });
 
+    let wasMobile = isMobile();
     window.addEventListener('resize', function () {
-      if (window.innerWidth > 880) {
-        $('#sidebar').classList.remove('mobile-open');
-        $('#scrim').classList.remove('show');
+      const now = isMobile();
+      if (wasMobile !== now) {
+        wasMobile = now;
+        if (!now) {
+          $('#sidebar').classList.remove('mobile-open');
+          $('#scrim').classList.remove('show');
+          App.syncNav('chart');
+        }
       }
+      App.panes.forEach(function (p) { p.resize(); });
     });
   }
 
@@ -500,6 +564,7 @@
     bindFeed();
 
     App.mountTab(App.activeTab);
+    if (isMobile()) App.syncNav('chart');
     startTimers();
     ZT.UI.updateTicker();
     ZT.UI.setLive(false);
@@ -513,7 +578,6 @@
       ZT.Feed.setActive(App.pane().sym, App.pane().tf);
       ZT.Feed.refreshBook();
       ZT.Feed.tradesRest(App.pane().sym).then(function (tr) { ZT.UI.renderTrades(App.pane().sym, tr, true); }).catch(function () {});
-      // warm the screener once the panel is opened
       setTimeout(function () {
         if (App.panel === 'scan') ZT.UI.renderScan();
       }, 800);
@@ -521,7 +585,6 @@
       U.toast('데이터 연결 실패', '공개 시장 데이터에 연결하지 못했습니다. 네트워크를 확인하세요.', 'err', 8000);
     });
 
-    // PWA
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('sw.js').catch(function () { /* offline only */ });

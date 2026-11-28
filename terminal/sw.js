@@ -1,7 +1,7 @@
 /* Zetro Terminal — offline shell
    /terminal/ 하위 경로 전용. 캐시 이름은 'zetro-' 접두사로만 다루어
    같은 오리진의 다른 PWA(작업관리 앱 등) 캐시를 지우지 않는다. */
-const CACHE = 'zetro-v1.0.1';
+const CACHE = 'zetro-v1.1.0';
 const CACHE_PREFIX = 'zetro-';
 const SHELL = [
   './',

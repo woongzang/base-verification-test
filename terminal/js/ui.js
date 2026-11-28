@@ -1,7 +1,8 @@
 /* ============================================================
    Zetro Terminal — ui.js
-   market bar · watchlist · screener · orderbook · alerts
-   indicator modal · symbol picker · ticker bar
+   market bar · watchlist · screener · orderbook
+   alerts (price / RSI / signal · telegram) · indicator manager
+   symbol picker · ticker bar
    ============================================================ */
 (function () {
   'use strict';
@@ -13,31 +14,26 @@
   const SCAN_SYMS = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'SUI', 'ADA', 'AVAX', 'LINK',
     'TON', 'LTC', 'NEAR', 'APT', 'ARB', 'OP', 'INJ', 'PEPE', 'WIF', 'TIA'];
 
-  const IND_ICONS = {
-    cloud: '<svg viewBox="0 0 24 24"><path d="M6.5 18A3.5 3.5 0 0 1 6 11.02 5 5 0 0 1 15.6 9.4 3.7 3.7 0 0 1 18 18H6.5Z"/></svg>',
-    signals: '<svg viewBox="0 0 24 24"><path d="M12 3l6.2 7.2h-3.8V21h-4.8V10.2H5.8L12 3Z"/></svg>',
-    levels: '<svg viewBox="0 0 24 24"><path d="M3 6.2h18v2.1H3V6.2Zm0 9.5h18v2.1H3v-2.1Z"/><path d="M5 3.6h2.1v7H5v-7Zm11.9 9.5H19v7h-2.1v-7Z" opacity=".75"/></svg>',
-    whale: '<svg viewBox="0 0 24 24"><path d="M12 2.4 16.6 10 12 21.6 7.4 10 12 2.4Z"/></svg>',
-    fvg: '<svg viewBox="0 0 24 24"><path d="M3 4.6h18v3.3H3V4.6Zm0 11.5h18v3.3H3v-3.3Z"/><path d="M10.4 9.1h3.2v5.8h-3.2V9.1Z" opacity=".8"/></svg>'
+  const TYPE_BADGE = {
+    ema: 'MA', sma: 'MA', bb: 'BB', cloud: '☁', scalp: '↯',
+    sr: 'S/R', whale: '◆', fvg: 'FVG', rsi: 'RSI', macd: 'M'
   };
 
-  const IND_DEFS = [
-    { key: 'cloud', name: 'Cloud Trend', ko: '추세 구름대', icon: IND_ICONS.cloud, color: '#4fc3f7',
-      sub: 'EMA 9/21 구름대 + EMA 50 기준선. 구름 위는 상승, 아래는 하락 추세.' },
-    { key: 'signals', name: 'Scalp Signals', ko: '단타 시그널', icon: IND_ICONS.signals, color: '#2ee6c5', tag: 'CORE',
-      sub: 'RSI(14) + EMA 크로스 + 볼린저밴드 돌파 조합으로 LONG/SHORT 마커 생성.' },
-    { key: 'levels', name: 'Support / Resistance', ko: '자동 지지·저항', icon: IND_ICONS.levels, color: '#26a69a',
-      sub: '피벗 고점·저점을 클러스터링해 가장 가까운 지지 3개·저항 3개를 표시.' },
-    { key: 'whale', name: 'Whale Volume Cluster', ko: '거래량 폭발', icon: IND_ICONS.whale, color: '#ffb23f',
-      sub: '20봉 평균 대비 2.5배 이상 거래량 캔들을 하이라이트.' },
-    { key: 'fvg', name: 'ICT FVG', ko: '페어밸류갭', icon: IND_ICONS.fvg, color: '#8b7bff', tag: 'ICT',
-      sub: '3캔들 임밸런스(미체결 갭)를 레벨 박스로 표시. 미충족 갭만 유지.' }
-  ];
-
   const PRESETS = {
-    scalp: { name: 'BTC 5m 스캘핑 세트', ind: { cloud: false, signals: true, levels: true, whale: true, fvg: false }, tf: '5m' },
-    swing: { name: '스윙 추세 세트', ind: { cloud: true, signals: false, levels: true, whale: false, fvg: false }, tf: '4h' },
-    ict: { name: 'ICT 구조 세트', ind: { cloud: false, signals: false, levels: true, whale: false, fvg: true }, tf: '15m' }
+    scalp: {
+      name: 'BTC 5m 스캘핑', tf: '5m',
+      make: function () { return [ZT.newInd('scalp'), ZT.newInd('sr'), ZT.newInd('whale')]; }
+    },
+    swing: {
+      name: '스윙 추세', tf: '4h',
+      make: function () {
+        return [ZT.newInd('cloud'), ZT.newInd('ema', { params: { period: 200 }, color: '#cfd8e3' }), ZT.newInd('sr')];
+      }
+    },
+    ict: {
+      name: 'ICT 구조', tf: '15m',
+      make: function () { return [ZT.newInd('fvg'), ZT.newInd('sr')]; }
+    }
   };
 
   const UI = {};
@@ -49,6 +45,9 @@
   let watchMode = 'crypto';
   let scanTF = '5m';
   let rsiCache = {};
+  let sigCache = {};
+  let alType = 'price';
+  let alSide = 'long';
 
   /* ================= market bar ================= */
   function chgEl(node, v) {
@@ -64,17 +63,18 @@
     const t = ZT.Feed.tickers[sym] || {};
     const meta = ZT.SYMBOLS[sym] || { color: '#8b94a6', glyph: '?' };
     const ico = $('#mbIco');
-    ico.textContent = meta.glyph;
-    ico.style.background = ZT.hexA(meta.color, 0.16);
-    ico.style.color = meta.color;
+    if (ico) {
+      ico.textContent = meta.glyph;
+      ico.style.background = ZT.hexA(meta.color, 0.16);
+      ico.style.color = meta.color;
+    }
     $('#mbSym').textContent = sym;
     $('#mbVenue').textContent = ZT.Feed.venue === 'gate' ? 'GATE' : 'OKX';
 
     const price = t.last;
     $('#mbPrice').textContent = U.fmtPrice(price);
     chgEl($('#mbChg'), t.chg || 0);
-    $('#mbChg').textContent = (t.chg > 0 ? '▲ ' : t.chg < 0 ? '▼ ' : '') + U.fmtPct(t.chg || 0) +
-      (t.chg !== undefined ? '' : '');
+    $('#mbChg').textContent = (t.chg > 0 ? '▲ ' : t.chg < 0 ? '▼ ' : '') + U.fmtPct(t.chg || 0);
 
     const lo = t.low, hi = t.high;
     $('#mbLow').textContent = U.fmtPrice(lo);
@@ -92,6 +92,11 @@
     const prem = ZT.Feed.premium(sym);
     $('#mbPrem').textContent = prem === null ? '—' : U.fmtPct(prem);
     if (prem !== null) $('#mbPrem').className = 'mb-val ' + (prem >= 0 ? 'up' : 'down');
+    const chip = $('#mbPremChip');
+    if (chip) {
+      chip.textContent = prem === null ? '—' : U.fmtPct(prem);
+      chip.className = prem === null ? '' : (prem >= 0 ? 'up' : 'down');
+    }
     $('#mbFx').textContent = ZT.Feed.fx ? '₩' + U.fmtPrice(ZT.Feed.fx, 2) : '—';
     $('#setFx').textContent = ZT.Feed.fx ? '₩' + U.fmtPrice(ZT.Feed.fx, 2) + ' (' + (ZT.Feed.fxInfo || '') + ')' : '—';
     $('#setSource').textContent = (ZT.Feed.venue === 'gate' ? 'Gate.io' : 'OKX') +
@@ -99,8 +104,11 @@
   };
 
   UI.tickFundingCd = function () {
-    const t = ZT.Feed.tickers[App.pane().sym] || {};
+    const pane = App && App.pane();
+    if (!pane) return;
+    const t = ZT.Feed.tickers[pane.sym] || {};
     const el = $('#mbFundCd');
+    if (!el) return;
     if (!t.nextFunding) { el.textContent = '—:—:—'; return; }
     const ms = t.nextFunding - Date.now();
     el.textContent = ms > 0 ? U.fmtCountdown(ms) : '정산중';
@@ -172,11 +180,10 @@
     });
     U.on($('#watchStarOnly'), 'click', function () {
       this.classList.toggle('on');
-      const q = this.classList.contains('on') ? '' : '';
       if (this.classList.contains('on')) {
-        // show only starred
         const wrap2 = $('#watchList');
-        const html = stars.filter(function (s) { return ZT.Feed.tickers[s]; }).map(function (s) { return rowHtml(s); }).join('');
+        const html = stars.filter(function (s) { return ZT.Feed.tickers[s]; })
+          .map(function (s) { return rowHtml(s); }).join('');
         wrap2.innerHTML = html || '<div class="empty-note">즐겨찾기가 없습니다</div>';
       } else UI.renderWatch($('#watchSearch').value);
     });
@@ -195,10 +202,9 @@
   }
 
   /* ================= screener ================= */
-  UI.renderScan = function (force) {
+  UI.renderScan = function () {
     const list = $('#scanList');
-    if (!list) return;
-    if (scanning) return;
+    if (!list || scanning) return;
     scanning = true;
     const note = $('#scanNote');
     note.textContent = '스캔 중…';
@@ -259,13 +265,13 @@
       b.addEventListener('click', function () {
         scanTF = b.dataset.scan;
         U.$$('#scanSeg button').forEach(function (x) { x.classList.toggle('on', x === b); });
-        UI.renderScan(true);
+        UI.renderScan();
       });
     });
     U.on($('#scanRefresh'), 'click', function () {
       this.classList.add('on');
       const btn = this;
-      UI.renderScan(true);
+      UI.renderScan();
       setTimeout(function () { btn.classList.remove('on'); }, 600);
     });
   }
@@ -305,9 +311,7 @@
     $('#obAsks').innerHTML = asksHtml;
     $('#obBids').innerHTML = bidsHtml;
     const mid = asks.length && bids.length ? (asks[0].p + bids[0].p) / 2 : (asks[0] || bids[0] || {}).p;
-    if (mid) {
-      $('#obMid').textContent = U.fmtPrice(mid);
-    }
+    if (mid) $('#obMid').textContent = U.fmtPrice(mid);
     if (asks.length && bids.length) {
       const spread = asks[0].p - bids[0].p;
       $('#obSpread').textContent = spread >= 0
@@ -334,204 +338,590 @@
     }).join('');
   };
 
-  /* ================= alerts ================= */
+  /* ==================================================================
+     ALERTS
+     ================================================================== */
   function alerts() { return ZT.store.get('alerts', []); }
-  function saveAlerts(a) { ZT.store.set('alerts', a); }
+  function saveAlerts(a) { ZT.store.set('alerts', a); UI.updateAlertBadge(); }
+  function hist() { return ZT.store.get('alertHist', []); }
+  function saveHist(h) { ZT.store.set('alertHist', h.slice(0, 40)); }
+  function tgCfg() { return ZT.store.get('tg', { token: '', chat: '' }); }
+
+  function activeAlerts() {
+    return alerts().filter(function (a) { return !a.paused; });
+  }
+
+  function condLabel(a) {
+    if (a.type === 'price') return (a.op === 'above' ? '≥ ' : '≤ ') + U.fmtPrice(a.value);
+    if (a.type === 'rsi') return 'RSI ' + (a.op === 'above' ? '≥ ' : '≤ ') + a.value;
+    return (a.side === 'long' ? 'LONG' : 'SHORT') + ' 시그널';
+  }
+
+  function typeTag(a) {
+    if (a.type === 'price') return '<span class="ai-tag">가격</span>';
+    if (a.type === 'rsi') return '<span class="ai-tag">RSI</span>';
+    return '<span class="ai-tag ' + (a.side === 'long' ? 'long' : 'short') + '">시그널</span>';
+  }
+
+  UI.updateAlertBadge = function () {
+    const n = activeAlerts().length;
+    const b = $('#navAlertBadge');
+    if (b) {
+      b.textContent = n;
+      b.hidden = n === 0;
+    }
+    const c = $('#alCount');
+    if (c) c.textContent = n + (alerts().length - n ? ' / ' + alerts().length : '');
+  };
 
   UI.renderAlerts = function () {
     const list = $('#alertList');
     if (!list) return;
     const arr = alerts();
     if (!arr.length) {
-      list.innerHTML = '<div class="empty-note">등록된 알림이 없습니다.<br>가격·RSI·시그널 조건을 등록하면<br>브라우저 알림과 비프음으로 알려드립니다.</div>';
+      list.innerHTML = '<div class="empty-note">등록된 알림이 없습니다.<br>가격·RSI·시그널 조건을 추가하면<br>알림음·토스트·브라우저 알림으로 알려드립니다.</div>';
+    } else {
+      list.innerHTML = arr.slice().reverse().map(function (a) {
+        return '<div class="alert-item' + (a.paused ? ' paused' : '') + '">' +
+          '<div class="ai-main"><b>' + U.esc(a.sym) + ' ' + typeTag(a) + '</b>' +
+          '<em>' + condLabel(a) + ' · ' + (a.paused ? '일시정지' : '대기 중 · ' + U.ago(a.created) + ' 전 등록') + '</em></div>' +
+          '<button class="ai-btn' + (a.paused ? ' on' : '') + '" data-pause="' + a.id + '" title="' +
+            (a.paused ? '다시 켜기' : '일시정지') + '">' + (a.paused ? '▶' : '⏸') + '</button>' +
+          '<button class="ai-btn" data-del="' + a.id + '" title="삭제">✕</button></div>';
+      }).join('');
+    }
+    UI.updateAlertBadge();
+    UI.renderAlertHist();
+  };
+
+  UI.renderAlertHist = function () {
+    const list = $('#alertHist');
+    if (!list) return;
+    const h = hist();
+    if (!h.length) {
+      list.innerHTML = '<div class="empty-note">아직 울린 알림이 없습니다.</div>';
       return;
     }
-    list.innerHTML = arr.slice().reverse().map(function (a) {
-      const cond = a.type === 'price' ? (a.op === 'above' ? '≥ ' : '≤ ') + U.fmtPrice(a.value)
-        : a.type === 'rsi' ? 'RSI ' + (a.op === 'above' ? '≥ ' : '≤ ') + a.value
-          : (a.side === 'long' ? 'LONG 시그널' : 'SHORT 시그널');
-      return '<div class="alert-item' + (a.fired ? ' fired' : '') + '">' +
-        '<div class="ai-main"><b>' + a.sym + ' · ' + cond + '</b>' +
-        '<em>' + (a.fired ? '발동 ' + U.ago(a.firedAt) + ' 전' : '대기 중 · ' + U.ago(a.created) + ' 전 등록') + '</em></div>' +
-        '<button class="ai-x" data-del="' + a.id + '">✕</button></div>';
+    list.innerHTML = h.map(function (x) {
+      return '<div class="alert-item hist">' +
+        '<div class="ai-main"><b>' + U.esc(x.sym) + ' ' + (x.type === 'signal'
+          ? '<span class="ai-tag ' + (x.side === 'long' ? 'long' : 'short') + '">시그널</span>'
+          : '<span class="ai-tag">' + (x.type === 'rsi' ? 'RSI' : '가격') + '</span>') + '</b>' +
+        '<em>' + U.esc(x.detail) + ' · ' + U.ago(x.at) + ' 전</em></div>' +
+        '<button class="ai-btn" data-hdel="' + x.id + '" title="내역 삭제">✕</button></div>';
     }).join('');
   };
 
-  function fire(a, detail) {
-    const arr = alerts();
-    const item = arr.filter(function (x) { return x.id === a.id; })[0];
-    if (!item || item.fired) return;
-    item.fired = Date.now();
-    saveAlerts(arr);
-    UI.renderAlerts();
-    U.beep(a.type === 'signal' ? 1180 : 920, 0.3, 0.06);
-    U.toast('알림 · ' + a.sym, detail, 'fired', 6000);
+  /* ---------- alerts: audio / notification / telegram ---------- */
+  function alertSound() {
+    if (ZT.state.sound === false) return;
+    U.beep(940, 0.16, 0.06);
+    setTimeout(function () { U.beep(1320, 0.22, 0.05); }, 170);
+  }
+
+  function browserNotify(title, body, tag) {
     try {
       if ('Notification' in window && Notification.permission === 'granted') {
-        new Notification('Zetro · ' + a.sym, { body: detail, tag: a.id, silent: false });
+        new Notification(title, { body: body, tag: tag, silent: false });
       }
     } catch (e) { /* ignore */ }
+  }
+
+  function telegramSend(text) {
+    const cfg = tgCfg();
+    if (!cfg || !cfg.token || !cfg.chat) return Promise.resolve(false);
+    const url = 'https://api.telegram.org/bot' + encodeURIComponent(cfg.token).replace(/%3A/g, ':') + '/sendMessage';
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: cfg.chat, text: text, disable_web_page_preview: true })
+    }).then(function (r) { return r.json(); })
+      .then(function (j) { return !!(j && j.ok); })
+      .catch(function () { return false; });
+  }
+  UI.telegramSend = telegramSend;
+
+  function fire(a, detail) {
+    const arr = alerts().filter(function (x) { return x.id !== a.id; });
+    saveAlerts(arr);
+    const h = hist();
+    h.unshift({ id: a.id, sym: a.sym, type: a.type, side: a.side, detail: detail, at: Date.now() });
+    saveHist(h);
+    UI.renderAlerts();
+
+    alertSound();
+    U.toast('🔔 ' + a.sym + ' 알림', detail, 'fired', 9000);
+    browserNotify('Zetro · ' + a.sym, detail, a.id);
+    telegramSend('🔔 Zetro 알림\n' + a.sym + ' · ' + detail + '\n' + U.fmtClock(new Date()));
+  }
+
+  /* ---------- alerts: evaluation ---------- */
+  function refreshRsi(sym) {
+    const c = rsiCache[sym];
+    if (c && Date.now() - c.at < 30000) return;
+    if (c && c.busy) return;
+    rsiCache[sym] = { at: c ? c.at : 0, busy: true, value: c ? c.value : null };
+    ZT.Feed.candles(sym, '5m', 120).then(function (rows) {
+      const r = ZT.Ind.rsi(rows.map(function (x) { return x.close; }), 14);
+      rsiCache[sym] = { at: Date.now(), value: r[r.length - 1] };
+    }).catch(function () {
+      rsiCache[sym] = { at: Date.now() - 20000, value: c ? c.value : null };
+    });
+  }
+
+  function refreshSignals(sym) {
+    const c = sigCache[sym];
+    if (c && Date.now() - c.at < 25000) return;
+    if (c && c.busy) return;
+    sigCache[sym] = { at: c ? c.at : 0, busy: true, signals: c ? c.signals : [] };
+    ZT.Feed.candles(sym, '5m', 200).then(function (rows) {
+      sigCache[sym] = { at: Date.now(), signals: ZT.Ind.signals(rows, {}), len: rows.length };
+    }).catch(function () {
+      sigCache[sym] = { at: Date.now() - 20000, signals: c ? c.signals : [], len: c ? c.len : 0 };
+    });
   }
 
   UI.checkAlerts = function () {
     if (!App) return;
     const arr = alerts();
     if (!arr.length) return;
-    const sym = App.pane().sym;
-    let changed = false;
+    let dirty = false;
+
     arr.forEach(function (a) {
-      if (a.fired) return;
+      if (a.paused) return;
       if (a.type === 'price') {
-        if (a.sym !== sym) return;
         const t = ZT.Feed.tickers[a.sym];
-        if (!t || !t.last) return;
-        if (a.op === 'above' && t.last >= a.value) fire(a, '가격 ' + U.fmtPrice(t.last) + ' 도달 (≥ ' + U.fmtPrice(a.value) + ')');
-        else if (a.op === 'below' && t.last <= a.value) fire(a, '가격 ' + U.fmtPrice(t.last) + ' 도달 (≤ ' + U.fmtPrice(a.value) + ')');
+        if (!t || !isFinite(t.last)) return;
+        if (a.op === 'above' && t.last >= a.value) {
+          fire(a, '가격 ' + U.fmtPrice(t.last) + ' 도달 (' + condLabel(a) + ')');
+        } else if (a.op === 'below' && t.last <= a.value) {
+          fire(a, '가격 ' + U.fmtPrice(t.last) + ' 도달 (' + condLabel(a) + ')');
+        }
       } else if (a.type === 'rsi') {
-        const pane = App.pane();
-        const v = (pane.sym === a.sym && pane.ind) ? pane.ind.last.rsi : rsiCache[a.sym];
+        refreshRsi(a.sym);
+        const v = rsiCache[a.sym] && rsiCache[a.sym].value;
         if (v === null || v === undefined) return;
-        if (a.op === 'above' && v >= a.value) fire(a, 'RSI ' + v.toFixed(1) + ' (≥ ' + a.value + ')');
-        else if (a.op === 'below' && v <= a.value) fire(a, 'RSI ' + v.toFixed(1) + ' (≤ ' + a.value + ')');
+        if (a.op === 'above' && v >= a.value) fire(a, 'RSI ' + v.toFixed(1) + ' (' + condLabel(a) + ')');
+        else if (a.op === 'below' && v <= a.value) fire(a, 'RSI ' + v.toFixed(1) + ' (' + condLabel(a) + ')');
       } else if (a.type === 'signal') {
-        const pane = App.pane();
-        if (pane.sym !== a.sym || !pane.ind || !pane.ind.last.signal) return;
-        if (pane.ind.last.signal.side === a.side) fire(a, (a.side === 'long' ? 'LONG' : 'SHORT') + ' 시그널 발생 · ' + U.fmtPrice(pane.ind.last.signal.price));
+        refreshSignals(a.sym);
+        const c = sigCache[a.sym];
+        if (!c || !c.signals) return;
+        const last = c.signals.length ? c.signals[c.signals.length - 1] : null;
+        const latest = last ? last.time : 0;
+        if (a.baseline === undefined || a.baseline === null) {
+          a.baseline = latest;
+          dirty = true;
+          return;
+        }
+        if (last && last.time > a.baseline && last.side === a.side) {
+          a.baseline = latest;
+          dirty = true;
+          fire(a, (a.side === 'long' ? 'LONG' : 'SHORT') + ' 시그널 발생 · ' + U.fmtPrice(last.price));
+        }
       }
     });
-    // keep RSI cache warm for alert symbols
-    arr.forEach(function (a) {
-      if (a.fired || a.type !== 'rsi' || rsiCache[a.sym + ':t'] > Date.now() - 40000) return;
-      rsiCache[a.sym + ':t'] = Date.now();
-      ZT.Feed.candles(a.sym, '5m', 60).then(function (rows) {
-        const r = ZT.Ind.rsi(rows.map(function (c) { return c.close; }), 14);
-        rsiCache[a.sym] = r[r.length - 1];
-      }).catch(function () { /* ignore */ });
-    });
+
+    if (dirty) saveAlerts(alerts());
   };
 
-  function bindAlerts() {
-    const typeSel = $('#afType');
-    U.on(typeSel, 'change', function () {
-      const v = typeSel.value;
-      $('#afCondRow').hidden = v === 'signal';
-      $('#afSigRow').hidden = v !== 'signal';
-      $('#afValue').placeholder = v === 'rsi' ? 'RSI 값 (예: 70)' : '가격';
-    });
-    U.on($('#afSym'), 'click', function () { UI.openSym(App.pane().sym, 'alert'); });
-    U.on($('#alertForm'), 'submit', function (e) {
-      e.preventDefault();
-      const a = {
-        id: 'a' + Date.now().toString(36),
-        sym: $('#afSym').textContent.trim().split(' ')[0] || App.pane().sym,
-        type: typeSel.value,
-        op: $('#afOp').value,
-        value: parseFloat($('#afValue').value),
-        side: $('#afSide').value,
-        created: Date.now(),
-        fired: 0
-      };
-      if (a.type !== 'signal' && !isFinite(a.value)) {
-        U.toast('알림 등록 실패', '가격 또는 RSI 값을 입력하세요.', 'err');
+  /* ---------- alerts: compose ---------- */
+  function currentAlertSym() {
+    const t = ($('#afSym').textContent || '').trim();
+    return t || (App.pane() ? App.pane().sym : 'BTC');
+  }
+
+  function setAlertType(type) {
+    alType = type;
+    U.$$('#alTypeSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.altype === type); });
+    $('#alPriceBox').hidden = type !== 'price';
+    $('#alRsiBox').hidden = type !== 'rsi';
+    $('#alSigBox').hidden = type !== 'signal';
+  }
+
+  function setSide(side) {
+    alSide = side;
+    U.$$('#quickSig button').forEach(function (b) { b.classList.toggle('on', b.dataset.side === side); });
+  }
+
+  function fillPrice(pct) {
+    const t = ZT.Feed.tickers[currentAlertSym()];
+    if (!t || !isFinite(t.last)) { U.toast('가격 없음', '시세를 기다린 뒤 다시 시도하세요.', 'err'); return; }
+    const v = pct === 0 ? t.last : t.last * (1 + pct / 100);
+    const prec = ZT.precisionFor(t.last);
+    $('#afValue').value = Number(v.toFixed(prec));
+    $('#afOp').value = pct > 0 ? 'above' : pct < 0 ? 'below' : (v >= t.last ? 'above' : 'below');
+    if (pct === 0) $('#afOp').value = 'above';
+  }
+
+  function addAlert() {
+    const sym = currentAlertSym();
+    const t = ZT.Feed.tickers[sym];
+    const a = {
+      id: 'a' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      sym: sym,
+      type: alType,
+      created: Date.now(),
+      paused: false
+    };
+    if (alType === 'price') {
+      const v = parseFloat($('#afValue').value);
+      if (!isFinite(v) || v <= 0) { U.toast('알림 등록 실패', '목표가를 입력하세요.', 'err'); return; }
+      if (t && isFinite(t.last)) {
+        const already = a.op = $('#afOp').value;
+        if ((already === 'above' && t.last >= v) || (already === 'below' && t.last <= v)) {
+          U.toast('이미 조건 충족', '현재가 ' + U.fmtPrice(t.last) + ' 기준으로 이미 ' +
+            (already === 'above' ? '위' : '아래') + '입니다. 다른 목표가를 넣어주세요.', 'err', 6000);
+          return;
+        }
+      }
+      a.op = $('#afOp').value;
+      a.value = v;
+    } else if (alType === 'rsi') {
+      const v = parseFloat($('#afRsiVal').value);
+      if (!isFinite(v) || v < 1 || v > 99) { U.toast('알림 등록 실패', 'RSI 값을 1~99로 입력하세요.', 'err'); return; }
+      a.op = $('#afRsiOp').value;
+      a.value = v;
+      const cached = rsiCache[sym] && rsiCache[sym].value;
+      if (cached !== null && cached !== undefined &&
+        ((a.op === 'above' && cached >= v) || (a.op === 'below' && cached <= v))) {
+        U.toast('이미 조건 충족', '현재 RSI ' + cached.toFixed(1) + ' — 기준을 바꿔보세요.', 'err', 6000);
         return;
       }
-      const arr = alerts();
-      arr.push(a);
-      saveAlerts(arr);
-      UI.renderAlerts();
-      U.toast('알림 등록', a.sym + ' · ' + (a.type === 'signal' ? a.side.toUpperCase() + ' 시그널' : a.type === 'rsi' ? 'RSI ' + a.value : U.fmtPrice(a.value)));
-      $('#afValue').value = '';
+    } else {
+      a.side = alSide;
+      const c = sigCache[sym];
+      // no cached signal yet -> learn the current baseline on the first check
+      // (otherwise an old signal would fire the alert the moment it is created)
+      a.baseline = c && c.signals && c.signals.length ? c.signals[c.signals.length - 1].time : null;
+      refreshSignals(sym);
+    }
+    const arr = alerts();
+    arr.push(a);
+    saveAlerts(arr);
+    UI.renderAlerts();
+    U.toast('알림 등록', sym + ' · ' + (alType === 'price' ? (a.op === 'above' ? '≥ ' : '≤ ') + U.fmtPrice(a.value)
+      : alType === 'rsi' ? 'RSI ' + (a.op === 'above' ? '≥ ' : '≤ ') + a.value
+        : (a.side === 'long' ? 'LONG' : 'SHORT') + ' 시그널'), '', 2200);
+    U.beep(760, 0.08, 0.03);
+  }
+
+  function bindAlerts() {
+    U.$$('#alTypeSeg button').forEach(function (b) {
+      b.addEventListener('click', function () { setAlertType(b.dataset.altype); });
     });
+    U.on($('#afSym'), 'click', function () { UI.openSym(currentAlertSym(), 'alert'); });
+    U.on($('#quickPrice'), 'click', function (e) {
+      const b = e.target.closest('[data-quick]');
+      if (!b) return;
+      fillPrice(b.dataset.quick === 'cur' ? 0 : parseFloat(b.dataset.quick));
+    });
+    U.on($('#quickRsi'), 'click', function (e) {
+      const b = e.target.closest('[data-rsi]');
+      if (!b) return;
+      $('#afRsiVal').value = b.dataset.rsi;
+      $('#afRsiOp').value = parseFloat(b.dataset.rsi) >= 50 ? 'above' : 'below';
+    });
+    U.on($('#quickSig'), 'click', function (e) {
+      const b = e.target.closest('[data-side]');
+      if (!b) return;
+      setSide(b.dataset.side);
+    });
+    U.on($('#alAdd'), 'click', addAlert);
     U.on($('#alertList'), 'click', function (e) {
       const del = e.target.closest('[data-del]');
-      if (!del) return;
-      const arr = alerts().filter(function (x) { return x.id !== del.dataset.del; });
-      saveAlerts(arr);
-      UI.renderAlerts();
+      if (del) {
+        saveAlerts(alerts().filter(function (x) { return x.id !== del.dataset.del; }));
+        UI.renderAlerts();
+        return;
+      }
+      const p = e.target.closest('[data-pause]');
+      if (p) {
+        const arr = alerts();
+        const a = arr.filter(function (x) { return x.id === p.dataset.pause; })[0];
+        if (a) { a.paused = !a.paused; saveAlerts(arr); UI.renderAlerts(); }
+      }
     });
+    U.on($('#alertHist'), 'click', function (e) {
+      const del = e.target.closest('[data-hdel]');
+      if (!del) return;
+      saveHist(hist().filter(function (x) { return x.id !== del.dataset.hdel; }));
+      UI.renderAlertHist();
+    });
+    U.on($('#alClearHist'), 'click', function () {
+      saveHist([]);
+      UI.renderAlertHist();
+      U.toast('내역 삭제', '최근 울린 알림 내역을 비웠습니다.');
+    });
+
+    /* telegram */
+    const cfg = tgCfg();
+    if ($('#tgToken')) $('#tgToken').value = cfg.token || '';
+    if ($('#tgChat')) $('#tgChat').value = cfg.chat || '';
+    function tgState() {
+      const c = tgCfg();
+      const on = !!(c.token && c.chat);
+      $('#alTgState').textContent = on ? '연동됨' : '미연동';
+      return on;
+    }
+    tgState();
+    U.on($('#tgSave'), 'click', function () {
+      const token = $('#tgToken').value.trim();
+      const chat = $('#tgChat').value.trim();
+      if (!token || !chat) { U.toast('저장 실패', 'Bot Token과 Chat ID를 모두 입력하세요.', 'err'); return; }
+      if (!/^\d+:[A-Za-z0-9_-]{20,}$/.test(token)) {
+        U.toast('형식 확인', 'Bot Token은 123456789:AA… 형태입니다.', 'err');
+        return;
+      }
+      ZT.store.set('tg', { token: token, chat: chat });
+      tgState();
+      U.toast('텔레그램 저장', '이 브라우저에만 저장했습니다. 테스트 전송으로 확인하세요.');
+    });
+    U.on($('#tgClear'), 'click', function () {
+      ZT.store.del('tg');
+      if ($('#tgToken')) $('#tgToken').value = '';
+      if ($('#tgChat')) $('#tgChat').value = '';
+      tgState();
+      U.toast('텔레그램 해제', '저장된 토큰을 지웠습니다.');
+    });
+    U.on($('#tgTest'), 'click', function () {
+      if (!(tgCfg().token && tgCfg().chat)) { U.toast('연동 필요', '먼저 저장을 눌러 토큰과 Chat ID를 저장하세요.', 'err'); return; }
+      U.toast('테스트 전송', '텔레그램으로 보내는 중…');
+      telegramSend('🔔 Zetro 테스트 알림\n연동이 정상입니다.').then(function (ok) {
+        U.toast(ok ? '전송 성공' : '전송 실패',
+          ok ? '텔레그램으로 테스트 메시지를 보냈습니다.' : '토큰·Chat ID 또는 네트워크를 확인하세요.', ok ? '' : 'err');
+      });
+    });
+
+    U.on($('#alSound'), 'click', function () {
+      ZT.state.sound = ZT.state.sound === false;
+      ZT.store.set('sound', ZT.state.sound);
+      this.classList.toggle('on', ZT.state.sound);
+      $('#setSound').classList.toggle('on', ZT.state.sound);
+      $('#btnSound').classList.toggle('on', ZT.state.sound);
+      if (ZT.state.sound) U.beep(880, 0.12, 0.04);
+    });
+    const askNotif = function () {
+      if (!('Notification' in window)) { U.toast('알림 미지원', '이 브라우저는 알림을 지원하지 않습니다.', 'err'); return; }
+      Notification.requestPermission().then(function (p) {
+        UI.setNotifState(p);
+        U.toast('브라우저 알림', p === 'granted' ? '알림이 허용되었습니다.' : '허용되지 않았습니다. 알림음과 토스트만 표시됩니다.');
+      });
+    };
+    U.on($('#alNotif2'), 'click', askNotif);
+    UI.setNotifState('Notification' in window ? Notification.permission : 'unsupported');
   }
+
+  UI.setNotifState = function (p) {
+    const st = $('#notifState');
+    if (!st) return;
+    st.textContent = p === 'granted' ? '알림 허용' : p === 'denied' ? '알림 차단'
+      : p === 'unsupported' ? '알림 미지원' : '권한 필요';
+  };
 
   UI.setAlertSymbol = function (sym) {
     const b = $('#afSym');
     if (b) b.textContent = sym;
+    const v = $('#afValue');
+    const t = ZT.Feed.tickers[sym];
+    if (v && t && t.last) v.placeholder = '현재 ' + U.fmtPrice(t.last);
   };
 
-  /* ================= indicator modal ================= */
+  /* ==================================================================
+     INDICATOR MANAGER
+     ================================================================== */
+  function paneFor() { return App && App.pane(); }
+
+  function summary(inst) {
+    const p = inst.params || {};
+    switch (inst.type) {
+      case 'ema': return 'EMA ' + p.period;
+      case 'sma': return 'SMA ' + p.period;
+      case 'bb': return 'BB ' + p.period + ' · ' + p.mult + 'σ';
+      case 'cloud': return 'Cloud ' + p.fast + '/' + p.slow;
+      case 'scalp': return 'Scalp · 민감도 ' + p.sens;
+      case 'sr': return '자동 지지·저항';
+      case 'whale': return 'Whale ×' + p.mult;
+      case 'fvg': return 'ICT FVG';
+      case 'rsi': return 'RSI ' + p.period;
+      case 'macd': return 'MACD ' + p.fast + '/' + p.slow + '/' + p.signal;
+      default: return inst.type;
+    }
+  }
+
   UI.openInd = function () {
     UI.renderIndModal();
     $('#indModal').hidden = false;
   };
 
   UI.renderIndModal = function () {
-    const pane = App.pane();
+    const pane = paneFor();
     if (!pane) return;
-    const ind = pane.indicators;
-    const live = pane.ind ? pane.ind.last : null;
-    const list = $('#indList');
-    list.innerHTML = IND_DEFS.map(function (d) {
-      const on = !!ind[d.key];
-      let val = '—';
-      if (pane.ind) {
-        if (d.key === 'cloud') val = { up: '상승', 'weak-up': '상승약', down: '하락', 'weak-down': '하락약', flat: '횡보' }[live.trend] || '—';
-        else if (d.key === 'signals') val = live.signal ? (live.signal.side === 'long' ? 'LONG' : 'SHORT') : 'RSI ' + (live.rsi === null ? '—' : live.rsi.toFixed(1));
-        else if (d.key === 'levels') val = pane.ind.levels.length + '개';
-        else if (d.key === 'whale') val = pane.ind.whales.length + '개';
-        else if (d.key === 'fvg') val = pane.ind.fvgs.length + '개';
-      }
-      return '<div class="ind-row" data-ind="' + d.key + '">' +
-        '<div class="ir-ico" style="background:' + ZT.hexA(d.color, .15) + ';color:' + d.color + '">' + d.icon + '</div>' +
-        '<div class="ir-txt"><b>' + d.name + ' <span class="dim" style="font-weight:500">' + d.ko + '</span>' +
-          (d.tag ? ' <span class="tag-new">' + d.tag + '</span>' : '') + '</b><span>' + d.sub + '</span></div>' +
-        '<div class="ir-val">' + val + '</div>' +
-        '<button class="switch' + (on ? ' on' : '') + '" data-toggle="' + d.key + '"></button>' +
-        '</div>';
+    const onN = pane.inds.filter(function (i) { return i.on; }).length;
+    $('#indOnCount').textContent = onN + '개 켜짐';
+
+    /* add grid */
+    const grid = $('#addGrid');
+    grid.innerHTML = Object.keys(ZT.IND_TYPES).map(function (k) {
+      const d = ZT.IND_TYPES[k];
+      return '<button class="add-chip" data-add="' + k + '">' +
+        '<span class="ac-dot" style="background:' + d.color + '"></span>' +
+        '<span>' + U.esc(d.name) + '</span>' +
+        '<span class="ac-kind">' + (d.kind === 'sub' ? '보조창' : '오버레이') + '</span></button>';
     }).join('');
-    const p = pane.ind;
-    $('#indLive').innerHTML = p ?
-      ('<span><b>' + pane.sym + ' ' + pane.tf + '</b></span>' +
-        '<span>RSI ' + (p.last.rsi === null ? '—' : p.last.rsi.toFixed(1)) + '</span>' +
-        '<span>추세 ' + ({ up: '상승', 'weak-up': '상승약', down: '하락', 'weak-down': '하락약', flat: '횡보' }[p.last.trend]) + '</span>' +
-        '<span>스코어 <b class="' + (p.last.score >= 0 ? 'up' : 'down') + '">' + U.fmtSigned(p.last.score, 1) + '</b></span>' +
-        '<span>거래량 ' + p.last.volMult.toFixed(1) + '×</span>' +
-        '<span>S/R ' + p.levels.length + '</span>' +
-        '<span>FVG ' + p.fvgs.length + '</span>') : '데이터 로딩 중…';
-    // preset highlight
-    const key = Object.keys(PRESETS).filter(function (k) {
-      const pi = PRESETS[k].ind;
-      return Object.keys(pi).every(function (x) { return pi[x] === ind[x]; });
-    })[0];
+
+    /* applied list */
+    const list = $('#indList');
+    $('#indAppliedNote').textContent = pane.inds.length ? pane.inds.length + '개' : '없음 — 위에서 추가하세요';
+    if (!pane.inds.length) {
+      list.innerHTML = '<div class="empty-note">적용 중인 지표가 없습니다.<br>차트가 가장 깔끔한 상태입니다.</div>';
+    } else {
+      list.innerHTML = pane.inds.map(function (inst) {
+        const def = ZT.IND_TYPES[inst.type] || { name: inst.type, color: '#8b94a6', params: [] };
+        const params = def.params.map(function (p) {
+          const v = inst.params[p.key];
+          return '<span class="ir-param"><label>' + U.esc(p.label) + '</label>' +
+            '<input type="number" data-param="' + p.key + '" value="' + v + '" min="' + p.min +
+            '" max="' + p.max + '" step="' + p.step + '" inputmode="decimal"></span>';
+        }).join('');
+        return '<div class="ind-row' + (inst.on ? '' : ' off') + '" data-id="' + inst.id + '">' +
+          '<div class="ir-ico" style="background:' + ZT.hexA(inst.color, .15) + ';color:' + inst.color + '">' +
+            U.esc(TYPE_BADGE[inst.type] || '') + '</div>' +
+          '<div class="ir-main">' +
+            '<div class="ir-name"><span class="ir-tt">' + U.esc(summary(inst)) +
+              (def.kind === 'sub' ? ' <span class="ir-kind">보조창</span>' : '') + '</span>' +
+              '<input type="color" data-param="color" value="' + inst.color + '" title="색상"></div>' +
+            '<div class="ir-params">' + params + '</div>' +
+          '</div>' +
+          '<button class="switch' + (inst.on ? ' on' : '') + '" data-toggle="' + inst.id + '" title="켜기/끄기"></button>' +
+          '<button class="ir-del" data-del="' + inst.id + '" title="삭제(해제)">✕</button>' +
+          '</div>';
+      }).join('');
+    }
+
+    /* preset highlight */
     U.$$('#presetRow button').forEach(function (b) {
-      b.classList.toggle('on', key === b.dataset.preset);
+      b.classList.toggle('on', App.presetKey && App.presetKey() === b.dataset.preset);
     });
   };
 
+  function applyToChart(refreshModal) {
+    App.applyPaneInds();
+    if (refreshModal !== false) {
+      const pane = paneFor();
+      if (pane) {
+        const n = pane.inds.filter(function (i) { return i.on; }).length;
+        $('#indOnCount').textContent = n + '개 켜짐';
+        $('#indAppliedNote').textContent = pane.inds.length ? pane.inds.length + '개' : '없음 — 위에서 추가하세요';
+      }
+    }
+  }
+
   function bindIndModal() {
-    U.on($('#indList'), 'click', function (e) {
-      const t = e.target.closest('[data-toggle]');
-      if (!t) return;
-      const key = t.dataset.toggle;
-      const pane = App.pane();
+    U.on($('#addGrid'), 'click', function (e) {
+      const b = e.target.closest('[data-add]');
+      if (!b) return;
+      const type = b.dataset.add;
+      const def = ZT.IND_TYPES[type];
+      const pane = paneFor();
       if (!pane) return;
-      pane.indicators[key] = !pane.indicators[key];
-      App.persistIndicators();
-      pane.recompute();
-      pane.scheduleDraw();
+      if (!def.multi) {
+        const exist = pane.inds.filter(function (i) { return i.type === type; })[0];
+        if (exist) {
+          exist.on = true;
+          applyToChart();
+          UI.renderIndModal();
+          U.toast('이미 추가됨', def.name + '은(는) 한 개만 추가됩니다. 설정에서 조절하세요.', '', 3000);
+          return;
+        }
+      }
+      pane.inds.push(ZT.newInd(type));
+      applyToChart();
       UI.renderIndModal();
-      U.beep(660, 0.06, 0.02);
+      U.toast('지표 추가', def.name + ' — ' + summary(pane.inds[pane.inds.length - 1]) + ' · 설정에서 기간·색상 조절', '', 2400);
+      U.beep(920, 0.1, 0.03);
     });
+
+    U.on($('#indList'), 'click', function (e) {
+      const tg = e.target.closest('[data-toggle]');
+      if (tg) {
+        const inst = paneFor().inds.filter(function (i) { return i.id === tg.dataset.toggle; })[0];
+        if (!inst) return;
+        inst.on = !inst.on;
+        applyToChart(false);
+        UI.renderIndModal();
+        U.beep(inst.on ? 880 : 520, 0.06, 0.02);
+        return;
+      }
+      const del = e.target.closest('[data-del]');
+      if (del) {
+        const pane = paneFor();
+        const inst = pane.inds.filter(function (i) { return i.id === del.dataset.del; })[0];
+        if (!inst) return;
+        pane.inds = pane.inds.filter(function (i) { return i.id !== inst.id; });
+        applyToChart(false);
+        UI.renderIndModal();
+        U.toast('지표 해제', (ZT.IND_TYPES[inst.type] || {}).name + '을(를) 차트에서 제거했습니다.', '', 2600);
+      }
+    });
+
+    function commitParam(input) {
+      const row = input.closest('.ind-row');
+      if (!row) return;
+      const inst = paneFor().inds.filter(function (i) { return i.id === row.dataset.id; })[0];
+      if (!inst) return;
+      const key = input.dataset.param;
+      if (key === 'color') {
+        inst.color = input.value;
+      } else {
+        const def = ZT.IND_TYPES[inst.type];
+        const meta = (def.params || []).filter(function (p) { return p.key === key; })[0];
+        let v = parseFloat(input.value);
+        if (!isFinite(v)) v = meta ? meta.def : 1;
+        if (meta) v = U.clamp(v, meta.min, meta.max);
+        if (meta && meta.step >= 1) v = Math.round(v);
+        else if (meta) v = Math.round(v / meta.step) * meta.step;
+        inst.params[key] = v;
+        input.value = v;
+      }
+      applyToChart(false);
+      const nameEl = row.querySelector('.ir-tt');
+      if (nameEl) {
+        nameEl.innerHTML = U.esc(summary(inst)) +
+          ((ZT.IND_TYPES[inst.type] || {}).kind === 'sub' ? ' <span class="ir-kind">보조창</span>' : '');
+      }
+      row.querySelector('.ir-ico').style.color = inst.color;
+      row.querySelector('.ir-ico').style.background = ZT.hexA(inst.color, .15);
+    }
+    U.on($('#indList'), 'change', function (e) {
+      const input = e.target;
+      if (input && input.dataset && input.dataset.param) commitParam(input);
+    });
+    U.on($('#indList'), 'input', function (e) {
+      const input = e.target;
+      if (input && input.type === 'color' && input.dataset.param === 'color') commitParam(input);
+    });
+
     U.$$('#presetRow button').forEach(function (b) {
       b.addEventListener('click', function () {
         const p = PRESETS[b.dataset.preset];
         if (!p) return;
-        App.applyIndicators(p.ind, p.tf);
+        App.applyInds(p.make(), p.tf);
         UI.renderIndModal();
-        U.toast('프리셋 적용', p.name + ' · ' + p.tf);
+        U.toast('프리셋 적용', p.name + ' · ' + p.tf, '', 3000);
         U.beep(980, 0.14, 0.04);
       });
     });
     U.on($('#indReset'), 'click', function () {
-      App.applyIndicators(ZT.DEFAULT_IND, null);
+      App.applyInds(ZT.defaultInds(), null);
       UI.renderIndModal();
+      U.toast('기본값', '깔끔한 기본 지표로 돌렸습니다.');
+    });
+    U.on($('#indAllOff'), 'click', function () {
+      paneFor().inds.forEach(function (i) { i.on = false; });
+      applyToChart();
+      UI.renderIndModal();
+      U.toast('모두 끄기', '차트를 깨끗한 캔들만 남겼습니다. 목록은 유지됩니다.');
     });
   }
 
@@ -548,8 +938,7 @@
 
   UI.renderSymList = function (q) {
     const query = (q || '').trim().toLowerCase();
-    let syms = Object.keys(ZT.Feed.tickers);
-    syms = syms.filter(function (s) { return ZT.SYMBOLS[s]; });
+    let syms = Object.keys(ZT.Feed.tickers).filter(function (s) { return ZT.SYMBOLS[s]; });
     if (query) {
       syms = syms.filter(function (s) {
         const m = ZT.SYMBOLS[s] || {};
@@ -565,7 +954,8 @@
       const m = ZT.SYMBOLS[s] || { name: s, color: '#8b94a6', glyph: s[0] };
       const t = ZT.Feed.tickers[s] || {};
       return '<div class="sym-item' + (s === cur ? ' sel' : '') + '" data-sym="' + s + '">' +
-        '<div class="si-s"><span class="ws-ico" style="background:' + ZT.hexA(m.color, .16) + ';color:' + m.color + ';width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700">' +
+        '<div class="si-s"><span class="ws-ico" style="background:' + ZT.hexA(m.color, .16) + ';color:' + m.color +
+          ';width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700">' +
           U.esc(m.glyph) + '</span><div class="si-t"><b>' + s + '</b><em>' + U.esc(m.name) + '</em></div></div>' +
         '<div class="si-p">' + U.fmtPrice(t.last) + '</div>' +
         '<div class="si-c ' + (t.chg > 0 ? 'up' : t.chg < 0 ? 'down' : '') + '">' + U.fmtPct(t.chg) + '</div></div>';
@@ -595,7 +985,7 @@
     TICKER_KRW.forEach(function (s) {
       if (s === 'USDT') {
         if (!ZT.Feed.fx) return;
-      html += '<span class="tk"><span class="tk-krw">FX</span><b>USD/KRW</b> ' +
+        html += '<span class="tk"><span class="tk-krw">FX</span><b>USD/KRW</b> ' +
           U.fmtPrice(ZT.Feed.fx, 2) + '</span>';
         return;
       }
@@ -624,9 +1014,8 @@
 
   /* ================= clock + live dot ================= */
   UI.tickClock = function () {
-    const d = new Date();
     const el = $('#kstClock');
-    if (el) el.textContent = U.fmtClock(d);
+    if (el) el.textContent = U.fmtClock(new Date());
   };
 
   UI.setLive = function (ok) {
@@ -634,7 +1023,8 @@
     if (!c) return;
     c.classList.toggle('off', !ok);
     c.querySelector('span').textContent = ok ? 'LIVE' : 'POLL';
-    $('#bookVenue').textContent = ok ? 'ws' : 'rest';
+    const bv = $('#bookVenue');
+    if (bv) bv.textContent = ok ? 'ws' : 'rest';
     UI.updateMarketBar();
   };
 
@@ -646,6 +1036,8 @@
     bindAlerts();
     bindIndModal();
     bindSymModal();
+    setAlertType('price');
+    setSide('long');
     U.$$('.modal').forEach(function (m) {
       m.addEventListener('click', function (e) {
         if (e.target === m) m.hidden = true;
@@ -666,7 +1058,6 @@
     UI.renderAlerts();
   };
 
-  UI.IND_DEFS = IND_DEFS;
   UI.PRESETS = PRESETS;
   UI.SCAN_SYMS = SCAN_SYMS;
   UI.getBook = function () { return book; };
