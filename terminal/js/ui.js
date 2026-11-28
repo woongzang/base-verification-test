@@ -125,6 +125,9 @@
     if (!wrap) return;
     const query = (q || '').trim().toLowerCase();
     let syms = ZT.DEFAULT_WATCH.filter(function (s) { return ZT.Feed.available[s] || ZT.Feed.tickers[s]; });
+    // nothing has arrived yet (REST + websocket both cold or rate-limited): show the
+    // list with blank prices instead of an empty panel, so tabs stay usable
+    if (!syms.length && !query && watchMode !== 'krw') syms = ZT.DEFAULT_WATCH.slice(0, 36);
     if (watchMode === 'krw') syms = syms.filter(function (s) { return ZT.Feed.upbit[s]; });
     if (query) {
       syms = syms.filter(function (s) {
