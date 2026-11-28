@@ -839,7 +839,16 @@
           return;
         }
       }
-      pane.inds.push(ZT.newInd(type));
+      // give repeated EMA/SMA a sensible, non-duplicated period
+      let over = null;
+      if (type === 'ema' || type === 'sma') {
+        const used = pane.inds.filter(function (i) { return i.type === type; })
+          .map(function (i) { return i.params.period; });
+        const order = [20, 50, 200, 9, 21, 100];
+        const pick = order.filter(function (p) { return used.indexOf(p) < 0; })[0] || 20;
+        over = { params: { period: pick } };
+      }
+      pane.inds.push(ZT.newInd(type, over));
       applyToChart();
       UI.renderIndModal();
       U.toast('지표 추가', def.name + ' — ' + summary(pane.inds[pane.inds.length - 1]) + ' · 설정에서 기간·색상 조절', '', 2400);
