@@ -1,0 +1,18 @@
+{
+  "name": "베베프라이스 · 기저귀·분유 최저가",
+  "short_name": "베베프라이스",
+  "description": "기저귀는 장당, 분유는 100g당으로 환산해 오늘의 최저가를 비교합니다.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F5F8FA",
+  "theme_color": "#0FB3A0",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
