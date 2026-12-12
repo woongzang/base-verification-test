@@ -1491,7 +1491,9 @@
     var rows = byKind(state.kind);
     var tokens = queryTokens();
     if (tokens.length) rows = rows.filter(function (i) { return matchesQuery(i, tokens); });
-    var allBrands = brandCounts(byKind(state.kind));
+    var allRows = byKind(state.kind);
+    var rows = tokens.length ? allRows.filter(function (i) { return matchesQuery(i, tokens); }) : allRows;
+    var allBrands = brandCounts(rows.length ? rows : allRows);
     var brands = state.brandAll ? allBrands : allBrands.slice(0, 10);
     if (!state.brandAll && state.brand !== "all" && brands.indexOf(state.brand) < 0) brands.push(state.brand);
     var stages = unique(rows.map(function (i) { return String(i.stage); }))
