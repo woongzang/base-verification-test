@@ -2,7 +2,7 @@
   "service": "베베프라이스",
   "locale": "ko-KR",
   "currency": "KRW",
-  "updated_at": "2026-12-12T09:04:45+09:00",
+  "updated_at": "2026-12-12T09:16:47+09:00",
   "source": {
     "name": "에누리 가격비교",
     "url": "https://www.enuri.com",
@@ -1191,7 +1191,7 @@
       "pack_label": "900g × 4",
       "unit_price": 4025.0,
       "total_price": 144900,
-      "seller": "홈&amp;쇼핑",
+      "seller": "홈&쇼핑",
       "delivery": "무료배송",
       "offer_count": 3,
       "description": "분유/1단계/최소연령:0개월~",
@@ -1245,7 +1245,7 @@
       "pack_label": "900g × 4",
       "unit_price": 3722.2,
       "total_price": 134000,
-      "seller": "홈&amp;쇼핑",
+      "seller": "홈&쇼핑",
       "delivery": "무료배송",
       "offer_count": 3,
       "description": "분유/3단계/최소연령:12개월~",
@@ -1907,5 +1907,5 @@
     }
   ],
   "errors": [],
-  "duration_sec": 10.2
+  "duration_sec": 6.6
 }
