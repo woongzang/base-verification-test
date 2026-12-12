@@ -2144,6 +2144,24 @@
       "exclude": []
     },
     {
+      "id": "formula-148148007",
+      "kind": "formula",
+      "brand": "남양유업",
+      "lineup": "아이엠마더",
+      "line": "아이엠마더",
+      "stage": 0.6,
+      "type": null,
+      "queries": [
+        "남양유업 아이엠마더 첫100일"
+      ],
+      "must": [
+        "남양유업",
+        "아이엠마더",
+        "첫100일"
+      ],
+      "exclude": []
+    },
+    {
       "id": "formula-101820893",
       "kind": "formula",
       "brand": "남양유업",
@@ -2217,25 +2235,6 @@
       "exclude": []
     },
     {
-      "id": "formula-101821449",
-      "kind": "formula",
-      "brand": "남양유업",
-      "lineup": "유기농 산양분유",
-      "line": "유기농 산양분유",
-      "stage": 1,
-      "type": null,
-      "queries": [
-        "남양유업 유기농 산양분유 1단계"
-      ],
-      "must": [
-        "남양유업",
-        "유기농",
-        "산양분유",
-        "1단계"
-      ],
-      "exclude": []
-    },
-    {
       "id": "formula-101821494",
       "kind": "formula",
       "brand": "남양유업",
@@ -2251,6 +2250,25 @@
         "유기농",
         "산양유아식",
         "3단계"
+      ],
+      "exclude": []
+    },
+    {
+      "id": "formula-148148131",
+      "kind": "formula",
+      "brand": "남양유업",
+      "lineup": "임페리얼 XO",
+      "line": "임페리얼 XO",
+      "stage": 0.6,
+      "type": null,
+      "queries": [
+        "남양유업 임페리얼 XO 첫100일"
+      ],
+      "must": [
+        "남양유업",
+        "임페리얼",
+        "XO",
+        "첫100일"
       ],
       "exclude": []
     },
@@ -2619,25 +2637,6 @@
         "뢰벤짠",
         "산양유",
         "프레"
-      ],
-      "exclude": []
-    },
-    {
-      "id": "formula-131903208",
-      "kind": "formula",
-      "brand": "뢰벤짠",
-      "lineup": "오가닉스 프리미어",
-      "line": "오가닉스 프리미어",
-      "stage": 1,
-      "type": null,
-      "queries": [
-        "뢰벤짠 오가닉스 프리미어 1단계"
-      ],
-      "must": [
-        "뢰벤짠",
-        "오가닉스",
-        "프리미어",
-        "1단계"
       ],
       "exclude": []
     },
@@ -3272,26 +3271,6 @@
       "exclude": []
     },
     {
-      "id": "formula-76885823",
-      "kind": "formula",
-      "brand": "압타밀",
-      "lineup": "프로푸트라 듀오 어드밴스",
-      "line": "프로푸트라 듀오 어드밴스",
-      "stage": 3,
-      "type": null,
-      "queries": [
-        "압타밀 프로푸트라 듀오 어드밴스 3단계"
-      ],
-      "must": [
-        "압타밀",
-        "프로푸트라",
-        "듀오",
-        "어드밴스",
-        "3단계"
-      ],
-      "exclude": []
-    },
-    {
       "id": "formula-121097558",
       "kind": "formula",
       "brand": "압타밀",
@@ -3599,6 +3578,23 @@
       "exclude": []
     },
     {
+      "id": "formula-24937067",
+      "kind": "formula",
+      "brand": "파스퇴르",
+      "lineup": "위드맘",
+      "line": "위드맘",
+      "stage": 0.6,
+      "type": null,
+      "queries": [
+        "파스퇴르 위드맘 첫100일"
+      ],
+      "must": [
+        "파스퇴르",
+        "위드맘"
+      ],
+      "exclude": []
+    },
+    {
       "id": "formula-101854072",
       "kind": "formula",
       "brand": "파스퇴르",
@@ -3675,18 +3671,17 @@
       "id": "formula-63523482",
       "kind": "formula",
       "brand": "파스퇴르",
-      "lineup": "위드맘 산양 100일 제왕",
-      "line": "위드맘 산양 100일 제왕",
+      "lineup": "위드맘 산양 제왕",
+      "line": "위드맘 산양 제왕",
       "stage": 0.6,
       "type": null,
       "queries": [
-        "파스퇴르 위드맘 산양 100일 제왕 첫100일"
+        "파스퇴르 위드맘 산양 제왕 첫100일"
       ],
       "must": [
         "파스퇴르",
         "위드맘",
         "산양",
-        "100일",
         "제왕"
       ],
       "exclude": []
@@ -3748,6 +3743,24 @@
         "산양",
         "제왕",
         "3단계"
+      ],
+      "exclude": []
+    },
+    {
+      "id": "formula-101854150",
+      "kind": "formula",
+      "brand": "파스퇴르",
+      "lineup": "위드맘 제왕",
+      "line": "위드맘 제왕",
+      "stage": 0.6,
+      "type": null,
+      "queries": [
+        "파스퇴르 위드맘 제왕 첫100일"
+      ],
+      "must": [
+        "파스퇴르",
+        "위드맘",
+        "제왕"
       ],
       "exclude": []
     },
@@ -3953,24 +3966,6 @@
         "힙",
         "콤비오틱",
         "프레"
-      ],
-      "exclude": []
-    },
-    {
-      "id": "formula-31752244",
-      "kind": "formula",
-      "brand": "힙",
-      "lineup": "콤비오틱",
-      "line": "콤비오틱",
-      "stage": 1,
-      "type": null,
-      "queries": [
-        "힙 콤비오틱 1단계"
-      ],
-      "must": [
-        "힙",
-        "콤비오틱",
-        "1단계"
       ],
       "exclude": []
     },

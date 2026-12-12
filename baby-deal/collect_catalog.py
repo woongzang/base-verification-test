@@ -116,7 +116,7 @@ KEY_LINEUPS = {
     "diaper": [
         "네이처메이드", "매직컴포트", "맥스드라이", "썸머", "통잠", "터치 오브 네이처", "에어차차",
         "베이비드라이", "오슬림", "리얼코튼", "씬씬씬", "미라클", "퍼스트클래스", "모모래빗", "리베로",
-        "마미포코", "군", "나비잠", "밤보", "엘프레리",
+        "마미포코", "군", "슈퍼빅", "나비잠", "밤보", "엘프레리",
     ],
 }
 
@@ -230,6 +230,7 @@ def collect(kinds: list[str], delay: float) -> dict[str, list[dict]]:
 def tidy(lineup: str) -> str:
     """라인업 문자열에서 남은 수량·성별 조각을 정리한다."""
     s = re.sub(r"\d+\s*(?:개(?!월)|캔|팩|매)(?=\s|$)", " ", lineup)
+    s = re.sub(r"\(\s*\)", " ", s)
     s = re.sub(r"(?:^|\s)(?:용|개월|개|캔|팩|매)(?=\s|$)", " ", s)
     s = re.sub(r"\s{2,}", " ", s)
     return s.strip(" -·,/")
@@ -298,6 +299,7 @@ def parse_diaper(name: str, brands: list[str]) -> dict | None:
             lineup = re.sub(rf"(?:^|\s){token}(?=\s|$)", " ", lineup)
     if stage_label:
         lineup = lineup.replace(stage_label, " ")
+    lineup = re.sub(r"첫\s*100일|100일", " ", lineup)
     lineup = re.sub(r"\d+\s*[-~]\s*\d+\s*단계|\d+\s*단계", " ", lineup)
     lineup = YEAR_TOKEN.sub(" ", lineup)
     lineup = NEW_TOKEN.sub("", lineup)
@@ -321,7 +323,7 @@ def parse_formula(name: str, brands: list[str]) -> dict | None:
     if any(x in low for x in EXCLUDE):
         return None
     # 분유·단계·프레 같은 표기가 없는 상품(브랜드 검색에 섞여 들어온 다른 카테고리)은 뺀다.
-    if not re.search(r"분유|\d+\s*단계|프레|킨더밀쉬|포뮬라|밀크|신생아|산양|토들러"
+    if not re.search(r"분유|\d+\s*단계|프레|킨더밀쉬|포뮬라|밀크|신생아|산양|토들러|100일"
                      r"|(?<![A-Za-z])(?:AC|AR|IT|HA|BK)(?![A-Za-z])", name, re.I):
         return None
     pack, pack_label = up.parse_formula_grams(name)
@@ -337,6 +339,7 @@ def parse_formula(name: str, brands: list[str]) -> dict | None:
     lineup = re.sub(r"\d+\s*(?:개|캔|팩)", " ", lineup)
     if stage_label:
         lineup = lineup.replace(stage_label, " ")
+    lineup = re.sub(r"첫\s*100일|100일", " ", lineup)
     lineup = re.sub(r"\d+\s*[-~]\s*\d+\s*단계|\d+\s*단계", " ", lineup)
     lineup = YEAR_TOKEN.sub(" ", lineup)
     lineup = NEW_TOKEN.sub("", lineup)
@@ -412,23 +415,27 @@ def group_candidates(kind: str, entries: list[dict], brands: list[str]) -> dict[
 
 def select_groups(groups: dict[tuple, list[dict]], limit: int, guarantee_min_offers: int = 5,
                   key_lineups: list[str] | None = None) -> dict[tuple, list[dict]]:
-    """주요 라인업·브랜드 대표 상품을 우선 보장하고, 나머지는 판매처 수(인기) 순으로 채운다."""
+    """주요 라인업·브랜드 대표를 보장하고, 나머지는 판매처 수(인기) 순으로 채운다."""
     if not limit or len(groups) <= limit:
         return groups
     score = {k: max(c["offer_count"] for c in v) for k, v in groups.items()}
 
-    # 1) 주요 라인업(브랜드+라인업) 단계별 대표
-    key_pick: dict[tuple, tuple] = {}
-    if key_lineups:
-        for k in groups:
-            name = up.normalize(f"{k[0]} {k[1]}")
-            if not any(up.normalize(kw) in name for kw in key_lineups):
-                continue
+    # 1) 주요 라인업(브랜드+라인업)별 단계 상품
+    key_stage: dict[tuple, tuple] = {}
+    for k in groups:
+        stage_label = groups[k][0]["parsed"].get("stage_label", "")
+        name = up.normalize(f"{k[0]} {k[1]} {stage_label}")
+        if key_lineups and any(up.normalize(kw) in name for kw in key_lineups):
             lk = (k[0], k[1], k[2])
-            if lk not in key_pick or score[k] > score[key_pick[lk]]:
-                key_pick[lk] = k
-
-    # 2) 브랜드별 대표
+            if lk not in key_stage or score[k] > score[key_stage[lk]]:
+                key_stage[lk] = k
+    # 2) 라인업마다 최소 1개 (브랜드·라인업 단위)
+    key_once: dict[tuple, tuple] = {}
+    for lk, k in key_stage.items():
+        key = (k[0], k[1])
+        if key not in key_once or score[k] > score[key_once[key]]:
+            key_once[key] = k
+    # 3) 브랜드별 대표
     brand_pick: dict[str, tuple] = {}
     for k in groups:
         if score[k] < guarantee_min_offers:
@@ -438,16 +445,20 @@ def select_groups(groups: dict[tuple, list[dict]], limit: int, guarantee_min_off
             brand_pick[b] = k
 
     chosen: dict[tuple, list[dict]] = {}
-    key_cap = max(int(limit * 0.5), 1)    # 주요 라인업에 줄 자리
-    brand_cap = max(int(limit * 0.85), 1) # 브랜드 대표까지 포함한 상한
-    for k in sorted(key_pick.values(), key=lambda k: -score[k])[:key_cap]:
+    key_cap = max(int(limit * 0.6), 1)    # 주요 라인업에 줄 자리
+    brand_cap = max(int(limit * 0.9), 1)  # 브랜드 대표까지 포함한 상한
+    for k in sorted(key_once.values(), key=lambda k: -score[k]):
+        if len(chosen) >= key_cap:
+            break
         chosen[k] = groups[k]
+    for k in sorted(key_stage.values(), key=lambda k: -score[k]):
+        if len(chosen) >= key_cap:
+            break
+        chosen.setdefault(k, groups[k])
     for k in sorted(brand_pick.values(), key=lambda k: -score[k]):
         if len(chosen) >= brand_cap:
             break
         chosen.setdefault(k, groups[k])
-
-    # 3) 인기(판매처 수) 순으로 채우기
     for k in sorted(groups, key=lambda k: -score[k]):
         if len(chosen) >= limit:
             break
