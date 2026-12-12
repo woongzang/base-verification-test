@@ -6,301 +6,1994 @@
   },
   "products": [
     {
-      "id": "diaper-pampers-active-band-3",
+      "id": "diaper-huggies-naturemade-s1-band",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "네이처메이드",
+      "line": "네이처메이드",
+      "stage": 1,
+      "type": "밴드",
+      "queries": [
+        "하기스 네이처메이드 밴드 1단계",
+        "하기스 네이처메이드 밴드형 1단계"
+      ],
+      "must": [
+        "하기스",
+        "네이처메이드",
+        "밴드",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "밤부",
+        "썸머",
+        "에어"
+      ]
+    },
+    {
+      "id": "diaper-huggies-naturemade-s2-band",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "네이처메이드",
+      "line": "네이처메이드",
+      "stage": 2,
+      "type": "밴드",
+      "queries": [
+        "하기스 네이처메이드 밴드 2단계",
+        "하기스 네이처메이드 밴드형 2단계"
+      ],
+      "must": [
+        "하기스",
+        "네이처메이드",
+        "밴드",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "밤부",
+        "썸머",
+        "에어"
+      ]
+    },
+    {
+      "id": "diaper-huggies-naturemade-s3-band",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "네이처메이드",
+      "line": "네이처메이드",
+      "stage": 3,
+      "type": "밴드",
+      "queries": [
+        "하기스 네이처메이드 밴드 3단계",
+        "하기스 네이처메이드 밴드형 3단계"
+      ],
+      "must": [
+        "하기스",
+        "네이처메이드",
+        "밴드",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "밤부",
+        "썸머",
+        "에어"
+      ]
+    },
+    {
+      "id": "diaper-huggies-naturemade-s4-panty",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "네이처메이드",
+      "line": "네이처메이드",
+      "stage": 4,
+      "type": "팬티",
+      "queries": [
+        "하기스 네이처메이드 팬티 4단계",
+        "하기스 네이처메이드 팬티형 4단계"
+      ],
+      "must": [
+        "하기스",
+        "네이처메이드",
+        "팬티",
+        "4단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "밤부",
+        "썸머",
+        "에어"
+      ]
+    },
+    {
+      "id": "diaper-huggies-naturemade-s5-panty",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "네이처메이드",
+      "line": "네이처메이드",
+      "stage": 5,
+      "type": "팬티",
+      "queries": [
+        "하기스 네이처메이드 팬티 5단계",
+        "하기스 네이처메이드 팬티형 5단계"
+      ],
+      "must": [
+        "하기스",
+        "네이처메이드",
+        "팬티",
+        "5단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "밤부",
+        "썸머",
+        "에어"
+      ]
+    },
+    {
+      "id": "diaper-huggies-magic-s2-band",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "매직컴포트",
+      "line": "매직컴포트",
+      "stage": 2,
+      "type": "밴드",
+      "queries": [
+        "하기스 매직컴포트 밴드 2단계",
+        "하기스 매직 컴포트 밴드형 2단계"
+      ],
+      "must": [
+        "하기스",
+        "매직",
+        "밴드",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "썸머",
+        "에어"
+      ]
+    },
+    {
+      "id": "diaper-huggies-magic-s3-band",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "매직컴포트",
+      "line": "매직컴포트",
+      "stage": 3,
+      "type": "밴드",
+      "queries": [
+        "하기스 매직컴포트 밴드 3단계",
+        "하기스 매직 컴포트 밴드형 3단계"
+      ],
+      "must": [
+        "하기스",
+        "매직",
+        "밴드",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "썸머",
+        "에어"
+      ]
+    },
+    {
+      "id": "diaper-huggies-magic-s4-band",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "매직컴포트",
+      "line": "매직컴포트",
+      "stage": 4,
+      "type": "밴드",
+      "queries": [
+        "하기스 매직컴포트 밴드 4단계",
+        "하기스 매직 컴포트 밴드형 4단계"
+      ],
+      "must": [
+        "하기스",
+        "매직",
+        "밴드",
+        "4단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "썸머",
+        "에어"
+      ]
+    },
+    {
+      "id": "diaper-huggies-magic-s4-panty",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "매직컴포트",
+      "line": "매직컴포트",
+      "stage": 4,
+      "type": "팬티",
+      "queries": [
+        "하기스 매직컴포트 팬티 4단계",
+        "하기스 매직 컴포트 팬티형 4단계"
+      ],
+      "must": [
+        "하기스",
+        "매직",
+        "팬티",
+        "4단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "썸머",
+        "에어"
+      ]
+    },
+    {
+      "id": "diaper-huggies-magic-s5-panty",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "매직컴포트",
+      "line": "매직컴포트",
+      "stage": 5,
+      "type": "팬티",
+      "queries": [
+        "하기스 매직컴포트 팬티 5단계",
+        "하기스 매직 컴포트 팬티형 5단계"
+      ],
+      "must": [
+        "하기스",
+        "매직",
+        "팬티",
+        "5단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "썸머",
+        "에어"
+      ]
+    },
+    {
+      "id": "diaper-huggies-maxdry-s3-band",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "맥스드라이",
+      "line": "맥스드라이",
+      "stage": 3,
+      "type": "밴드",
+      "queries": [
+        "하기스 맥스드라이 밴드 3단계"
+      ],
+      "must": [
+        "하기스",
+        "맥스드라이",
+        "밴드",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "에어",
+        "썸머"
+      ]
+    },
+    {
+      "id": "diaper-huggies-maxdry-s4-band",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "맥스드라이",
+      "line": "맥스드라이",
+      "stage": 4,
+      "type": "밴드",
+      "queries": [
+        "하기스 맥스드라이 밴드 4단계"
+      ],
+      "must": [
+        "하기스",
+        "맥스드라이",
+        "밴드",
+        "4단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "에어",
+        "썸머"
+      ]
+    },
+    {
+      "id": "diaper-huggies-maxdry-s5-panty",
+      "kind": "diaper",
+      "brand": "하기스",
+      "lineup": "맥스드라이",
+      "line": "맥스드라이",
+      "stage": 5,
+      "type": "팬티",
+      "queries": [
+        "하기스 맥스드라이 팬티 5단계"
+      ],
+      "must": [
+        "하기스",
+        "맥스드라이",
+        "팬티",
+        "5단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "에어",
+        "썸머"
+      ]
+    },
+    {
+      "id": "diaper-pampers-active-s2-band",
       "kind": "diaper",
       "brand": "팸퍼스",
+      "lineup": "액티브 베이비",
+      "line": "액티브 베이비",
+      "stage": 2,
+      "type": "밴드",
+      "queries": [
+        "팸퍼스 베이비드라이 밴드 2단계",
+        "팸퍼스 액티브 베이비 밴드형 2단계"
+      ],
+      "must": [
+        "팸퍼스",
+        "액티브",
+        "베이비",
+        "밴드",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
+    },
+    {
+      "id": "diaper-pampers-active-s3-band",
+      "kind": "diaper",
+      "brand": "팸퍼스",
+      "lineup": "액티브 베이비",
       "line": "액티브 베이비",
       "stage": 3,
       "type": "밴드",
-      "queries": ["팸퍼스 베이비드라이 밴드 3단계", "팸퍼스 액티브 베이비 3단계"],
-      "must": ["팸퍼스", "3단계"],
-      "exclude": ["해외", "2매"]
+      "queries": [
+        "팸퍼스 베이비드라이 밴드 3단계",
+        "팸퍼스 액티브 베이비 밴드형 3단계"
+      ],
+      "must": [
+        "팸퍼스",
+        "액티브",
+        "베이비",
+        "밴드",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
     },
     {
-      "id": "diaper-pampers-night-panty-4",
+      "id": "diaper-pampers-active-s4-panty",
       "kind": "diaper",
       "brand": "팸퍼스",
-      "line": "통잠팬티",
+      "lineup": "액티브 베이비",
+      "line": "액티브 베이비",
       "stage": 4,
       "type": "팬티",
-      "queries": ["팸퍼스 통잠팬티 4단계"],
-      "must": ["팸퍼스", "통잠", "4단계"],
-      "exclude": ["해외"]
+      "queries": [
+        "팸퍼스 베이비드라이 팬티 4단계",
+        "팸퍼스 베이비 드라이 팬티형 4단계"
+      ],
+      "must": [
+        "팸퍼스",
+        "베이비",
+        "팬티",
+        "4단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "유럽산",
+        "엑스트라"
+      ]
     },
     {
-      "id": "diaper-pampers-night-panty-5",
+      "id": "diaper-pampers-touch-s3-band",
       "kind": "diaper",
       "brand": "팸퍼스",
-      "line": "통잠팬티",
-      "stage": 5,
+      "lineup": "터치오브네이처",
+      "line": "터치 오브 네이처",
+      "stage": 3,
+      "type": "밴드",
+      "queries": [
+        "팸퍼스 터치오브네이처 밴드 3단계"
+      ],
+      "must": [
+        "팸퍼스",
+        "터치",
+        "네이처",
+        "밴드",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "썸머"
+      ]
+    },
+    {
+      "id": "diaper-pampers-touch-s4-panty",
+      "kind": "diaper",
+      "brand": "팸퍼스",
+      "lineup": "터치오브네이처",
+      "line": "터치 오브 네이처",
+      "stage": 4,
       "type": "팬티",
-      "queries": ["팸퍼스 통잠팬티 5단계"],
-      "must": ["팸퍼스", "통잠", "5단계"],
-      "exclude": ["해외"]
+      "queries": [
+        "팸퍼스 터치오브네이처 팬티 4단계"
+      ],
+      "must": [
+        "팸퍼스",
+        "터치",
+        "네이처",
+        "팬티",
+        "4단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "썸머"
+      ]
     },
     {
-      "id": "diaper-pampers-touch-panty-5",
+      "id": "diaper-pampers-touch-s5-panty",
       "kind": "diaper",
       "brand": "팸퍼스",
+      "lineup": "터치오브네이처",
       "line": "터치 오브 네이처",
       "stage": 5,
       "type": "팬티",
-      "queries": ["팸퍼스 터치 오브 네이처 팬티 5단계", "팸퍼스 터치오브네이처 5단계"],
-      "must": ["팸퍼스", "5단계", "팬티"],
-      "exclude": ["해외", "세트"]
+      "queries": [
+        "팸퍼스 터치오브네이처 팬티 5단계"
+      ],
+      "must": [
+        "팸퍼스",
+        "터치",
+        "네이처",
+        "팬티",
+        "5단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "썸머"
+      ]
     },
     {
-      "id": "diaper-huggies-magic-band-3",
+      "id": "diaper-pampers-airchacha-s5-panty",
       "kind": "diaper",
-      "brand": "하기스",
-      "line": "매직컴포트",
-      "stage": 3,
-      "type": "밴드",
-      "queries": ["하기스 매직컴포트 밴드 3단계"],
-      "must": ["하기스", "매직", "3단계", "밴드"],
-      "exclude": ["해외"]
+      "brand": "팸퍼스",
+      "lineup": "에어차차",
+      "line": "에어차차",
+      "stage": 5,
+      "type": "팬티",
+      "queries": [
+        "팸퍼스 에어차차 팬티 5단계"
+      ],
+      "must": [
+        "팸퍼스",
+        "에어차차",
+        "5단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
     },
     {
-      "id": "diaper-huggies-magic-panty-4",
+      "id": "diaper-pampers-night-s4-panty",
       "kind": "diaper",
-      "brand": "하기스",
-      "line": "매직컴포트",
+      "brand": "팸퍼스",
+      "lineup": "통잠팬티",
+      "line": "통잠팬티",
       "stage": 4,
       "type": "팬티",
-      "queries": ["하기스 매직컴포트 팬티 4단계"],
-      "must": ["하기스", "매직", "4단계", "팬티"],
-      "exclude": ["해외"]
+      "queries": [
+        "팸퍼스 통잠팬티 4단계"
+      ],
+      "must": [
+        "팸퍼스",
+        "통잠",
+        "4단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
     },
     {
-      "id": "diaper-huggies-nature-band-2",
+      "id": "diaper-pampers-night-s5-panty",
       "kind": "diaper",
-      "brand": "하기스",
-      "line": "네이처메이드",
-      "stage": 2,
-      "type": "밴드",
-      "queries": ["하기스 네이처메이드 밴드 2단계"],
-      "must": ["하기스", "네이처메이드", "2단계", "밴드"],
-      "exclude": ["해외"]
-    },
-    {
-      "id": "diaper-huggies-nature-band-1",
-      "kind": "diaper",
-      "brand": "하기스",
-      "line": "네이처메이드",
-      "stage": 1,
-      "type": "밴드",
-      "queries": ["하기스 네이처메이드 1단계", "하기스 네이처메이드 밴드 1단계"],
-      "must": ["하기스", "네이처메이드", "1단계", "밴드"],
-      "exclude": ["해외", "이른둥이", "밤부"]
-    },
-    {
-      "id": "diaper-penelope-thin-band-3",
-      "kind": "diaper",
-      "brand": "페넬로페",
-      "line": "씬씬씬 플러스",
-      "stage": 3,
-      "type": "밴드",
-      "queries": ["페넬로페 기저귀 3단계", "페넬로페 씬씬씬 밴드 3단계"],
-      "must": ["페넬로페", "3단계"],
-      "exclude": ["해외", "스위밍"]
-    },
-    {
-      "id": "diaper-penelope-ice-panty-4",
-      "kind": "diaper",
-      "brand": "페넬로페",
-      "line": "씬씬씬 아이스",
-      "stage": 4,
+      "brand": "팸퍼스",
+      "lineup": "통잠팬티",
+      "line": "통잠팬티",
+      "stage": 5,
       "type": "팬티",
-      "queries": ["페넬로페 기저귀 4단계"],
-      "must": ["페넬로페", "4단계"],
-      "exclude": ["해외", "스위밍"]
+      "queries": [
+        "팸퍼스 통잠팬티 5단계"
+      ],
+      "must": [
+        "팸퍼스",
+        "통잠",
+        "5단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
     },
     {
-      "id": "diaper-penelope-first-newborn",
+      "id": "diaper-pampers-night-s6-panty",
+      "kind": "diaper",
+      "brand": "팸퍼스",
+      "lineup": "통잠팬티",
+      "line": "통잠팬티",
+      "stage": 6,
+      "type": "팬티",
+      "queries": [
+        "팸퍼스 통잠팬티 6단계"
+      ],
+      "must": [
+        "팸퍼스",
+        "통잠",
+        "6단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
+    },
+    {
+      "id": "diaper-penelope-firstclass-newborn-band",
       "kind": "diaper",
       "brand": "페넬로페",
+      "lineup": "퍼스트클래스",
       "line": "퍼스트 클래스",
       "stage": 0,
       "type": "밴드",
-      "queries": ["페넬로페 신생아 기저귀"],
-      "must": ["페넬로페", "신생아"],
-      "exclude": ["해외"]
+      "queries": [
+        "페넬로페 퍼스트클래스 밴드 신생아",
+        "페넬로페 퍼스트 클래스 신생아"
+      ],
+      "must": [
+        "페넬로페",
+        "퍼스트",
+        "클래스",
+        "신생아"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "중형",
+        "대형"
+      ]
     },
     {
-      "id": "diaper-kindo-oslim-band-3",
+      "id": "diaper-penelope-firstclass-s3-band",
+      "kind": "diaper",
+      "brand": "페넬로페",
+      "lineup": "퍼스트클래스",
+      "line": "퍼스트 클래스",
+      "stage": 3,
+      "type": "밴드",
+      "queries": [
+        "페넬로페 퍼스트 클래스 3단계",
+        "페넬로페 퍼스트 클래스 밴드 중형"
+      ],
+      "must": [
+        "페넬로페",
+        "퍼스트",
+        "클래스",
+        "중형"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
+    },
+    {
+      "id": "diaper-penelope-thinshin-s3-band",
+      "kind": "diaper",
+      "brand": "페넬로페",
+      "lineup": "씬씬씬",
+      "line": "씬씬씬 플러스",
+      "stage": 3,
+      "type": "밴드",
+      "queries": [
+        "페넬로페 씬씬씬 밴드 3단계",
+        "페넬로페 씬씬씬 플러스 밴드 중형"
+      ],
+      "must": [
+        "페넬로페",
+        "씬씬씬",
+        "중형"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "아이스",
+        "썸머"
+      ]
+    },
+    {
+      "id": "diaper-penelope-miracle-s3-band",
+      "kind": "diaper",
+      "brand": "페넬로페",
+      "lineup": "미라클 올데이",
+      "line": "뉴 미라클 올데이",
+      "stage": 3,
+      "type": "밴드",
+      "queries": [
+        "페넬로페 미라클 올데이 밴드 3단계"
+      ],
+      "must": [
+        "페넬로페",
+        "미라클",
+        "올데이",
+        "밴드",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
+    },
+    {
+      "id": "diaper-penelope-miracle-s4-panty",
+      "kind": "diaper",
+      "brand": "페넬로페",
+      "lineup": "미라클 올데이",
+      "line": "뉴 미라클 올데이",
+      "stage": 4,
+      "type": "팬티",
+      "queries": [
+        "페넬로페 미라클 올데이 팬티 4단계"
+      ],
+      "must": [
+        "페넬로페",
+        "미라클",
+        "올데이",
+        "팬티",
+        "4단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
+    },
+    {
+      "id": "diaper-kindo-oslim-s2-band",
       "kind": "diaper",
       "brand": "킨도",
+      "lineup": "오슬림",
+      "line": "오슬림",
+      "stage": 2,
+      "type": "밴드",
+      "queries": [
+        "킨도 오슬림 밴드 2단계",
+        "킨도 올데이 밴드 2단계"
+      ],
+      "must": [
+        "킨도",
+        "오슬림",
+        "밴드",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "에어",
+        "베베가드",
+        "썸머"
+      ]
+    },
+    {
+      "id": "diaper-kindo-oslim-s3-band",
+      "kind": "diaper",
+      "brand": "킨도",
+      "lineup": "오슬림",
       "line": "오슬림",
       "stage": 3,
       "type": "밴드",
-      "queries": ["킨도 기저귀 3단계", "킨도 오슬림 밴드 3단계"],
-      "must": ["킨도", "3단계", "밴드"],
-      "exclude": ["해외"]
+      "queries": [
+        "킨도 오슬림 밴드 3단계",
+        "킨도 올데이 밴드 3단계"
+      ],
+      "must": [
+        "킨도",
+        "오슬림",
+        "밴드",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "에어",
+        "베베가드",
+        "썸머"
+      ]
     },
     {
-      "id": "diaper-kindo-oslim-panty-4",
+      "id": "diaper-kindo-oslim-s4-band",
       "kind": "diaper",
       "brand": "킨도",
-      "line": "오슬림 에어",
-      "stage": 4,
-      "type": "팬티",
-      "queries": ["킨도 오슬림 4단계"],
-      "must": ["킨도", "4단계", "팬티"],
-      "exclude": ["해외"]
-    },
-    {
-      "id": "diaper-kindo-oslim-band-4",
-      "kind": "diaper",
-      "brand": "킨도",
+      "lineup": "오슬림",
       "line": "오슬림",
       "stage": 4,
       "type": "밴드",
-      "queries": ["킨도 오슬림 4단계"],
-      "must": ["킨도", "4단계", "밴드"],
-      "exclude": ["해외"]
+      "queries": [
+        "킨도 오슬림 밴드 4단계",
+        "킨도 올데이 밴드 4단계"
+      ],
+      "must": [
+        "킨도",
+        "오슬림",
+        "밴드",
+        "4단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "에어",
+        "베베가드",
+        "썸머"
+      ]
     },
     {
-      "id": "diaper-bosomi-real-band-3",
+      "id": "diaper-kindo-oslim-s4-panty",
       "kind": "diaper",
-      "brand": "보솜이",
-      "line": "리얼코튼 오가니크",
-      "stage": 3,
-      "type": "밴드",
-      "queries": ["보솜이 리얼코튼 밴드 3단계", "보솜이 리얼코튼 밴드"],
-      "must": ["보솜이", "밴드"],
-      "exclude": ["해외"]
-    },
-    {
-      "id": "diaper-bosomi-real-panty-4",
-      "kind": "diaper",
-      "brand": "보솜이",
-      "line": "리얼코튼 오가니크",
+      "brand": "킨도",
+      "lineup": "오슬림",
+      "line": "오슬림",
       "stage": 4,
       "type": "팬티",
-      "queries": ["보솜이 리얼코튼 팬티 4단계", "보솜이 리얼코튼 팬티"],
-      "must": ["보솜이", "팬티"],
-      "exclude": ["해외"]
+      "queries": [
+        "킨도 오슬림 팬티 4단계",
+        "킨도 올데이 팬티 4단계"
+      ],
+      "must": [
+        "킨도",
+        "오슬림",
+        "팬티",
+        "4단계"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "에어",
+        "베베가드",
+        "썸머"
+      ]
     },
     {
-      "id": "diaper-bosomi-real-newborn",
+      "id": "diaper-bosomi-realcotton-newborn-band",
       "kind": "diaper",
       "brand": "보솜이",
+      "lineup": "리얼코튼",
       "line": "리얼코튼 오가니크",
       "stage": 0,
       "type": "밴드",
-      "queries": ["보솜이 리얼코튼 신생아", "보솜이 신생아 기저귀"],
-      "must": ["보솜이", "신생아"],
-      "exclude": ["해외"]
+      "queries": [
+        "보솜이 리얼코튼 밴드 신생아"
+      ],
+      "must": [
+        "보솜이",
+        "리얼코튼",
+        "밴드",
+        "신생아"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
     },
     {
-      "id": "formula-aptamil-1",
+      "id": "diaper-bosomi-realcotton-s3-band",
+      "kind": "diaper",
+      "brand": "보솜이",
+      "lineup": "리얼코튼",
+      "line": "리얼코튼 오가니크",
+      "stage": 3,
+      "type": "밴드",
+      "queries": [
+        "보솜이 리얼코튼 밴드 중형"
+      ],
+      "must": [
+        "보솜이",
+        "리얼코튼",
+        "밴드",
+        "중형"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
+    },
+    {
+      "id": "diaper-bosomi-realcotton-s4-band",
+      "kind": "diaper",
+      "brand": "보솜이",
+      "lineup": "리얼코튼",
+      "line": "리얼코튼 오가니크",
+      "stage": 4,
+      "type": "밴드",
+      "queries": [
+        "보솜이 리얼코튼 밴드 4단계"
+      ],
+      "must": [
+        "보솜이",
+        "리얼코튼",
+        "밴드",
+        "대형"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험"
+      ]
+    },
+    {
+      "id": "diaper-bosomi-realcotton-s4-panty",
+      "kind": "diaper",
+      "brand": "보솜이",
+      "lineup": "리얼코튼",
+      "line": "리얼코튼 오가니크",
+      "stage": 4,
+      "type": "팬티",
+      "queries": [
+        "보솜이 리얼코튼 팬티 4단계"
+      ],
+      "must": [
+        "보솜이",
+        "리얼코튼",
+        "팬티",
+        "대형"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "원더",
+        "여아",
+        "남아"
+      ]
+    },
+    {
+      "id": "diaper-bosomi-realcotton-s5-panty",
+      "kind": "diaper",
+      "brand": "보솜이",
+      "lineup": "리얼코튼",
+      "line": "리얼코튼 오가니크",
+      "stage": 5,
+      "type": "팬티",
+      "queries": [
+        "보솜이 리얼코튼 팬티 5단계"
+      ],
+      "must": [
+        "보솜이",
+        "리얼코튼",
+        "팬티",
+        "특대형"
+      ],
+      "exclude": [
+        "해외",
+        "[2매]",
+        "[3매]",
+        "휴대용",
+        "샘플",
+        "체험",
+        "원더",
+        "여아",
+        "남아"
+      ]
+    },
+    {
+      "id": "formula-aptamil-putura-s1",
       "kind": "formula",
       "brand": "압타밀",
+      "lineup": "프로푸투라",
+      "line": "프로푸투라 듀오어드밴스",
+      "stage": 1,
+      "type": null,
+      "queries": [
+        "압타밀 프로푸투라 듀오어드밴스 1단계",
+        "압타밀 프로푸트라 듀오 어드밴스 1단계"
+      ],
+      "must": [
+        "압타밀",
+        "프로푸트라",
+        "듀오",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "킨더밀쉬",
+        "프레",
+        "신바이오틱"
+      ]
+    },
+    {
+      "id": "formula-aptamil-putura-s2",
+      "kind": "formula",
+      "brand": "압타밀",
+      "lineup": "프로푸투라",
+      "line": "프로푸투라 듀오어드밴스",
+      "stage": 2,
+      "type": null,
+      "queries": [
+        "압타밀 프로푸투라 듀오어드밴스 2단계",
+        "압타밀 프로푸트라 듀오 어드밴스 2단계"
+      ],
+      "must": [
+        "압타밀",
+        "프로푸트라",
+        "듀오",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "킨더밀쉬",
+        "프레",
+        "신바이오틱"
+      ]
+    },
+    {
+      "id": "formula-aptamil-putura-s3",
+      "kind": "formula",
+      "brand": "압타밀",
+      "lineup": "프로푸투라",
+      "line": "프로푸투라 듀오어드밴스",
+      "stage": 3,
+      "type": null,
+      "queries": [
+        "압타밀 프로푸투라 듀오어드밴스 3단계",
+        "압타밀 프로푸트라 듀오 어드밴스 3단계"
+      ],
+      "must": [
+        "압타밀",
+        "프로푸트라",
+        "듀오",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "킨더밀쉬",
+        "프레",
+        "신바이오틱"
+      ]
+    },
+    {
+      "id": "formula-aptamil-pronutra-s1",
+      "kind": "formula",
+      "brand": "압타밀",
+      "lineup": "프로누트라",
       "line": "프로누트라 어드밴스",
       "stage": 1,
       "type": null,
-      "queries": ["압타밀 프로누트라 어드밴스 HMO 1단계", "압타밀 프로누트라 1단계"],
-      "must": ["압타밀", "1단계"],
-      "exclude": ["해외", "액상", "스틱"]
+      "queries": [
+        "압타밀 프로누트라 어드밴스 1단계",
+        "압타밀 프로누트라 1단계"
+      ],
+      "must": [
+        "압타밀",
+        "프로누트라",
+        "어드밴스",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "골드"
+      ]
     },
     {
-      "id": "formula-aptamil-2",
+      "id": "formula-aptamil-pronutra-s2",
       "kind": "formula",
       "brand": "압타밀",
+      "lineup": "프로누트라",
       "line": "프로누트라 어드밴스",
       "stage": 2,
       "type": null,
-      "queries": ["압타밀 프로누트라 2단계"],
-      "must": ["압타밀", "2단계"],
-      "exclude": ["해외", "액상", "스틱"]
+      "queries": [
+        "압타밀 프로누트라 어드밴스 2단계",
+        "압타밀 프로누트라 2단계"
+      ],
+      "must": [
+        "압타밀",
+        "프로누트라",
+        "어드밴스",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "골드"
+      ]
     },
     {
-      "id": "formula-hipp-1",
+      "id": "formula-aptamil-pronutra-s3",
+      "kind": "formula",
+      "brand": "압타밀",
+      "lineup": "프로누트라",
+      "line": "프로누트라 어드밴스",
+      "stage": 3,
+      "type": null,
+      "queries": [
+        "압타밀 프로누트라 어드밴스 3단계",
+        "압타밀 프로누트라 3단계"
+      ],
+      "must": [
+        "압타밀",
+        "프로누트라",
+        "어드밴스",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "골드"
+      ]
+    },
+    {
+      "id": "formula-aptamil-pronutra-gold-s1",
+      "kind": "formula",
+      "brand": "압타밀",
+      "lineup": "프로누트라 골드",
+      "line": "골드 프로누트라",
+      "stage": 1,
+      "type": null,
+      "queries": [
+        "압타밀 골드 프로누트라 1단계"
+      ],
+      "must": [
+        "압타밀",
+        "골드",
+        "프로누트라",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml"
+      ]
+    },
+    {
+      "id": "formula-aptamil-pronutra-gold-s2",
+      "kind": "formula",
+      "brand": "압타밀",
+      "lineup": "프로누트라 골드",
+      "line": "골드 프로누트라",
+      "stage": 2,
+      "type": null,
+      "queries": [
+        "압타밀 골드 프로누트라 2단계"
+      ],
+      "must": [
+        "압타밀",
+        "골드",
+        "프로누트라",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml"
+      ]
+    },
+    {
+      "id": "formula-aptamil-pronutra-gold-s3",
+      "kind": "formula",
+      "brand": "압타밀",
+      "lineup": "프로누트라 골드",
+      "line": "골드 프로누트라",
+      "stage": 3,
+      "type": null,
+      "queries": [
+        "압타밀 골드 프로누트라 3단계"
+      ],
+      "must": [
+        "압타밀",
+        "골드",
+        "프로누트라",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml"
+      ]
+    },
+    {
+      "id": "formula-hipp-combiotic-s1",
       "kind": "formula",
       "brand": "힙",
+      "lineup": "콤비오틱",
       "line": "콤비오틱 유기농",
       "stage": 1,
       "type": null,
-      "queries": ["힙 콤비오틱 1단계 800g", "힙 콤비오틱 1단계"],
-      "must": ["콤비오틱", "1단계"],
-      "exclude": ["해외", "액상", "스틱", "HA"]
+      "queries": [
+        "힙 콤비오틱 1단계"
+      ],
+      "must": [
+        "힙",
+        "콤비오틱",
+        "유기농",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "킨더밀쉬",
+        "프레",
+        "무전분",
+        "600g",
+        "ha"
+      ]
     },
     {
-      "id": "formula-hipp-2",
+      "id": "formula-hipp-combiotic-s2",
       "kind": "formula",
       "brand": "힙",
+      "lineup": "콤비오틱",
       "line": "콤비오틱 유기농",
       "stage": 2,
       "type": null,
-      "queries": ["힙 콤비오틱 2단계 800g", "힙 콤비오틱 2단계"],
-      "must": ["콤비오틱", "2단계"],
-      "exclude": ["해외", "액상", "스틱", "HA"]
+      "queries": [
+        "힙 콤비오틱 2단계"
+      ],
+      "must": [
+        "힙",
+        "콤비오틱",
+        "유기농",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "킨더밀쉬",
+        "프레",
+        "무전분",
+        "600g",
+        "ha"
+      ]
     },
     {
-      "id": "formula-absolute-1",
+      "id": "formula-hipp-combiotic-s3",
+      "kind": "formula",
+      "brand": "힙",
+      "lineup": "콤비오틱",
+      "line": "콤비오틱 유기농",
+      "stage": 3,
+      "type": null,
+      "queries": [
+        "힙 콤비오틱 3단계"
+      ],
+      "must": [
+        "힙",
+        "콤비오틱",
+        "유기농",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "킨더밀쉬",
+        "프레",
+        "무전분",
+        "600g",
+        "ha"
+      ]
+    },
+    {
+      "id": "formula-absolute-myeongjak-s1",
       "kind": "formula",
       "brand": "앱솔루트",
+      "lineup": "명작",
       "line": "명작 2FL",
       "stage": 1,
       "type": null,
-      "queries": ["매일 앱솔루트 명작 1단계"],
-      "must": ["앱솔루트", "명작", "1단계"],
-      "exclude": ["액상", "스틱", "해외", "프리미엄"]
+      "queries": [
+        "앱솔루트 명작 1단계"
+      ],
+      "must": [
+        "앱솔루트",
+        "명작",
+        "2fl",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "프리미엄"
+      ]
     },
     {
-      "id": "formula-absolute-2",
+      "id": "formula-absolute-myeongjak-s2",
       "kind": "formula",
       "brand": "앱솔루트",
+      "lineup": "명작",
       "line": "명작 2FL",
       "stage": 2,
       "type": null,
-      "queries": ["매일 앱솔루트 명작 2단계"],
-      "must": ["앱솔루트", "명작", "2단계"],
-      "exclude": ["액상", "스틱", "해외", "프리미엄"]
+      "queries": [
+        "앱솔루트 명작 2단계"
+      ],
+      "must": [
+        "앱솔루트",
+        "명작",
+        "2fl",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "프리미엄"
+      ]
     },
     {
-      "id": "formula-imperial-1",
+      "id": "formula-absolute-myeongjak-s3",
       "kind": "formula",
-      "brand": "임페리얼XO",
-      "line": "드림 XO",
+      "brand": "앱솔루트",
+      "lineup": "명작",
+      "line": "명작 2FL",
+      "stage": 3,
+      "type": null,
+      "queries": [
+        "앱솔루트 명작 3단계"
+      ],
+      "must": [
+        "앱솔루트",
+        "명작",
+        "2fl",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "프리미엄"
+      ]
+    },
+    {
+      "id": "formula-absolute-organicgung-s1",
+      "kind": "formula",
+      "brand": "앱솔루트",
+      "lineup": "유기농 궁",
+      "line": "유기농 궁",
       "stage": 1,
       "type": null,
-      "queries": ["임페리얼XO 1단계"],
-      "must": ["임페리얼", "1단계"],
-      "exclude": ["액상", "스틱", "해외"]
+      "queries": [
+        "앱솔루트 유기농 궁 1단계"
+      ],
+      "must": [
+        "앱솔루트",
+        "유기농",
+        "궁",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml"
+      ]
     },
     {
-      "id": "formula-imperial-2",
+      "id": "formula-absolute-organicgung-s2",
+      "kind": "formula",
+      "brand": "앱솔루트",
+      "lineup": "유기농 궁",
+      "line": "유기농 궁",
+      "stage": 2,
+      "type": null,
+      "queries": [
+        "앱솔루트 유기농 궁 2단계"
+      ],
+      "must": [
+        "앱솔루트",
+        "유기농",
+        "궁",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml"
+      ]
+    },
+    {
+      "id": "formula-absolute-organicgung-s3",
+      "kind": "formula",
+      "brand": "앱솔루트",
+      "lineup": "유기농 궁",
+      "line": "유기농 궁",
+      "stage": 3,
+      "type": null,
+      "queries": [
+        "앱솔루트 유기농 궁 3단계"
+      ],
+      "must": [
+        "앱솔루트",
+        "유기농",
+        "궁",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml"
+      ]
+    },
+    {
+      "id": "formula-imperialxo-dreamxo-s1",
       "kind": "formula",
       "brand": "임페리얼XO",
-      "line": "드림 XO",
-      "stage": 2,
-      "type": null,
-      "queries": ["임페리얼XO 2단계"],
-      "must": ["임페리얼", "2단계"],
-      "exclude": ["액상", "스틱", "해외"]
-    },
-    {
-      "id": "formula-goat-1",
-      "kind": "formula",
-      "brand": "산양분유",
-      "line": "일동후디스 산양",
+      "lineup": "드림 XO",
+      "line": "임페리얼 드림 XO",
       "stage": 1,
       "type": null,
-      "queries": ["일동후디스 산양분유 1단계", "산양분유 1단계"],
-      "must": ["산양", "1단계"],
-      "exclude": ["액상", "스틱", "해외", "유아식"]
+      "queries": [
+        "임페리얼 드림 XO 1단계"
+      ],
+      "must": [
+        "임페리얼",
+        "임페리얼",
+        "드림",
+        "xo",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml"
+      ]
     },
     {
-      "id": "formula-goat-2",
+      "id": "formula-imperialxo-dreamxo-s2",
       "kind": "formula",
-      "brand": "산양분유",
-      "line": "일동후디스 산양",
+      "brand": "임페리얼XO",
+      "lineup": "드림 XO",
+      "line": "임페리얼 드림 XO",
       "stage": 2,
       "type": null,
-      "queries": ["산양분유 2단계"],
-      "must": ["산양", "2단계"],
-      "exclude": ["액상", "스틱", "해외", "유아식"]
+      "queries": [
+        "임페리얼 드림 XO 2단계"
+      ],
+      "must": [
+        "임페리얼",
+        "임페리얼",
+        "드림",
+        "xo",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml"
+      ]
+    },
+    {
+      "id": "formula-imperialxo-dreamxo-s3",
+      "kind": "formula",
+      "brand": "임페리얼XO",
+      "lineup": "드림 XO",
+      "line": "임페리얼 드림 XO",
+      "stage": 3,
+      "type": null,
+      "queries": [
+        "임페리얼 드림 XO 3단계"
+      ],
+      "must": [
+        "임페리얼",
+        "임페리얼",
+        "드림",
+        "xo",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml"
+      ]
+    },
+    {
+      "id": "formula-iammother-iammother-s1",
+      "kind": "formula",
+      "brand": "아이엠마더",
+      "lineup": "아이엠마더",
+      "line": "아이엠마더",
+      "stage": 1,
+      "type": null,
+      "queries": [
+        "아이엠마더 1단계"
+      ],
+      "must": [
+        "아이엠마더",
+        "아이엠마더",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "컴포트케어"
+      ]
+    },
+    {
+      "id": "formula-iammother-iammother-s2",
+      "kind": "formula",
+      "brand": "아이엠마더",
+      "lineup": "아이엠마더",
+      "line": "아이엠마더",
+      "stage": 2,
+      "type": null,
+      "queries": [
+        "아이엠마더 2단계"
+      ],
+      "must": [
+        "아이엠마더",
+        "아이엠마더",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "컴포트케어"
+      ]
+    },
+    {
+      "id": "formula-iammother-iammother-s3",
+      "kind": "formula",
+      "brand": "아이엠마더",
+      "lineup": "아이엠마더",
+      "line": "아이엠마더",
+      "stage": 3,
+      "type": null,
+      "queries": [
+        "아이엠마더 3단계"
+      ],
+      "must": [
+        "아이엠마더",
+        "아이엠마더",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "컴포트케어"
+      ]
+    },
+    {
+      "id": "formula-ildong-goat-s1",
+      "kind": "formula",
+      "brand": "일동후디스",
+      "lineup": "산양분유",
+      "line": "산양분유 시그니처",
+      "stage": 1,
+      "type": null,
+      "queries": [
+        "일동후디스 산양분유 1단계"
+      ],
+      "must": [
+        "일동후디스",
+        "산양",
+        "시그니처",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "뉴본"
+      ]
+    },
+    {
+      "id": "formula-ildong-goat-s2",
+      "kind": "formula",
+      "brand": "일동후디스",
+      "lineup": "산양분유",
+      "line": "산양분유 시그니처",
+      "stage": 2,
+      "type": null,
+      "queries": [
+        "일동후디스 산양분유 2단계"
+      ],
+      "must": [
+        "일동후디스",
+        "산양",
+        "시그니처",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "뉴본"
+      ]
+    },
+    {
+      "id": "formula-ildong-goat-s3",
+      "kind": "formula",
+      "brand": "일동후디스",
+      "lineup": "산양분유",
+      "line": "산양분유 시그니처",
+      "stage": 3,
+      "type": null,
+      "queries": [
+        "일동후디스 산양분유 3단계"
+      ],
+      "must": [
+        "일동후디스",
+        "산양",
+        "시그니처",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "뉴본"
+      ]
+    },
+    {
+      "id": "formula-pasteur-withmom-s1",
+      "kind": "formula",
+      "brand": "파스퇴르",
+      "lineup": "위드맘",
+      "line": "위드맘 제왕",
+      "stage": 1,
+      "type": null,
+      "queries": [
+        "파스퇴르 위드맘 1단계"
+      ],
+      "must": [
+        "파스퇴르",
+        "위드맘",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "산양",
+        "100일",
+        "올곧게",
+        "무항생제",
+        "엄마의마음"
+      ]
+    },
+    {
+      "id": "formula-pasteur-withmom-s2",
+      "kind": "formula",
+      "brand": "파스퇴르",
+      "lineup": "위드맘",
+      "line": "위드맘 제왕",
+      "stage": 2,
+      "type": null,
+      "queries": [
+        "파스퇴르 위드맘 2단계"
+      ],
+      "must": [
+        "파스퇴르",
+        "위드맘",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "산양",
+        "100일",
+        "올곧게",
+        "무항생제",
+        "엄마의마음"
+      ]
+    },
+    {
+      "id": "formula-pasteur-withmom-s3",
+      "kind": "formula",
+      "brand": "파스퇴르",
+      "lineup": "위드맘",
+      "line": "위드맘 제왕",
+      "stage": 3,
+      "type": null,
+      "queries": [
+        "파스퇴르 위드맘 3단계"
+      ],
+      "must": [
+        "파스퇴르",
+        "위드맘",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "산양",
+        "100일",
+        "올곧게",
+        "무항생제",
+        "엄마의마음"
+      ]
+    },
+    {
+      "id": "formula-pasteur-withmom-goat-s1",
+      "kind": "formula",
+      "brand": "파스퇴르",
+      "lineup": "위드맘 산양",
+      "line": "위드맘 산양 제왕",
+      "stage": 1,
+      "type": null,
+      "queries": [
+        "파스퇴르 위드맘 산양 1단계"
+      ],
+      "must": [
+        "파스퇴르",
+        "위드맘",
+        "산양",
+        "1단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "100일"
+      ]
+    },
+    {
+      "id": "formula-pasteur-withmom-goat-s2",
+      "kind": "formula",
+      "brand": "파스퇴르",
+      "lineup": "위드맘 산양",
+      "line": "위드맘 산양 제왕",
+      "stage": 2,
+      "type": null,
+      "queries": [
+        "파스퇴르 위드맘 산양 2단계"
+      ],
+      "must": [
+        "파스퇴르",
+        "위드맘",
+        "산양",
+        "2단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "100일"
+      ]
+    },
+    {
+      "id": "formula-pasteur-withmom-goat-s3",
+      "kind": "formula",
+      "brand": "파스퇴르",
+      "lineup": "위드맘 산양",
+      "line": "위드맘 산양 제왕",
+      "stage": 3,
+      "type": null,
+      "queries": [
+        "파스퇴르 위드맘 산양 3단계"
+      ],
+      "must": [
+        "파스퇴르",
+        "위드맘",
+        "산양",
+        "3단계"
+      ],
+      "exclude": [
+        "해외",
+        "액상",
+        "스틱",
+        "이지탭스",
+        "니플",
+        "200ml",
+        "240ml",
+        "100일"
+      ]
     }
   ]
 }
