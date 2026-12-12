@@ -1090,6 +1090,8 @@
     -webkit-appearance:none;appearance:none;
   }
   .search-box input::placeholder{color:#9AAAB8;font-weight:500}
+  .search-box input::-webkit-search-cancel-button,
+  .search-box input::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
   .search-box input:focus{outline:none;border-color:var(--brand);background:#fff;box-shadow:0 0 0 3px var(--brand-soft)}
   .search-clear{
     position:absolute;right:6px;width:24px;height:24px;display:none;align-items:center;justify-content:center;
@@ -1628,7 +1630,7 @@
     el.empty.hidden = list.length > 0 || !DATA.items.length;
     if (!el.empty.hidden) renderEmpty(list, queryTokens());
     el.result.innerHTML = "<b class=\"num\">" + list.length + "</b>개 상품" +
-      (state.q ? " · '" + esc(state.q) + "' 검색" : "") + " · " + (state.sort === "total" ? "총액" : unitShort(state.kind)) + " 낮은 순" +
+      (state.q ? " · '" + esc(state.q) + "' 검색" : "") +
       ' <button type="button" class="reset-link" id="resetFilters"' + (state.brand === "all" && state.stage === "all" && state.type === "all" && !state.q ? " hidden" : "") + ">필터 초기화</button>";
     el.sortUnit.textContent = (state.kind === "formula" ? "100g당" : "단가") + " 낮은 순";
     renderHero();
