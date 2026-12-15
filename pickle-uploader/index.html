@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pickle Uploader</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Malgun Gothic", sans-serif;
+         line-height:1.7; background:#0f1115; color:#e8eaf0; }
+  main { max-width: 680px; margin: 0 auto; padding: 56px 22px 80px; }
+  h1 { font-size: 1.7rem; margin: 0 0 6px; }
+  .sub { color:#9aa3b2; margin: 0 0 32px; }
+  h2 { font-size: 1.05rem; margin: 32px 0 8px; }
+  ul { padding-left: 20px; }
+  a { color:#8ab4ff; }
+  footer { margin-top: 48px; font-size: .85rem; color:#7c8494; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pickle Uploader</h1>
+  <p class="sub">A private desktop utility for publishing videos to the operator's own YouTube channels.</p>
+
+  <h2>What it does</h2>
+  <ul>
+    <li>Uploads video files the operator prepared to the operator's own YouTube channels.</li>
+    <li>Reads the operator's own channel and video comment data to post replies and pinned comments.</li>
+    <li>Runs locally on the operator's machine; there is no public web interface and no sign-up.</li>
+  </ul>
+
+  <h2>Who can use it</h2>
+  <p>The application is limited to the operator's own Google Account and the brand channels it manages.
+     It is not offered to the general public.</p>
+
+  <h2>Google account access</h2>
+  <p>The app uses Google OAuth with the YouTube Data API scopes
+     <code>youtube.upload</code> and <code>youtube.force-ssl</code>. Access is used only for the channel
+     operations above and is never used for advertising or profiling. See the
+     <a href="./privacy.html">privacy policy</a> for details.</p>
+
+  <footer>Pickle Uploader &middot; <a href="./privacy.html">Privacy Policy</a></footer>
+</main>
+</body>
+</html>
