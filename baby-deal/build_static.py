@@ -25,6 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "data" / "prices.json"
 CONFIG_PATH = ROOT / "config" / "products.json"
+PARTNER_PATH = ROOT / "config" / "partner_links.json"
 HTML_PATH = ROOT / "index.html"
 LLMS_PATH = ROOT / "llms.txt"
 ROBOTS_PATH = ROOT / "robots.txt"
@@ -183,7 +184,7 @@ def build_jsonld(data: dict, config: dict) -> str:
                         "price": item["total_price"],
                         "priceCurrency": "KRW",
                         "availability": "https://schema.org/InStock",
-                        "url": item.get("partner_url") or item["source_url"],
+                        "url": item["source_url"],
                         "seller": {"@type": "Organization", "name": item.get("seller") or "최저가 판매처"},
                     },
                     "additionalProperty": [
@@ -482,7 +483,8 @@ def build_llms(data: dict, config: dict) -> str:
         "",
         "## 운영 원칙",
         "- 개인정보를 수집하지 않으며 회원가입·로그인이 없습니다.",
-        "- 제휴 링크(쿠팡 파트너스 등)를 포함할 수 있으며, 제휴 여부는 상품 순위·단가 계산에 영향을 주지 않습니다.",
+        "- 이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        "- 제휴 여부는 상품 순위·단가 계산에 영향을 주지 않으며, 표시 가격은 에누리 가격비교 기준입니다.",
         "",
     ]
     return "\n".join(lines)
@@ -548,10 +550,35 @@ def replace_inner(text: str, elem_id: str, value: str, tag: str) -> str:
     return pattern.sub(lambda m: m.group(1) + value + m.group(3), text, count=1)
 
 
+def apply_partner_links(data: dict) -> int:
+    """브랜드별 쿠팡 파트너스 단축 링크를 상품의 partner_url 에 채운다.
+
+    partner_url 은 카드의 '쿠팡에서 보기' 버튼에만 쓰이고,
+    '최저가 보러가기'와 구조화 데이터의 offer url 은 계속 source_url(관측 최저가)이다.
+    """
+    if not PARTNER_PATH.exists():
+        return 0
+    try:
+        links = json.loads(PARTNER_PATH.read_text(encoding="utf-8")).get("links", {})
+    except (OSError, ValueError):
+        return 0
+    changed = 0
+    for item in data.get("items", []):
+        target = links.get(item.get("brand"))
+        if target and item.get("partner_url") != target:
+            item["partner_url"] = target
+            changed += 1
+    return changed
+
+
 def build(data_path: Path = DATA_PATH, html_path: Path = HTML_PATH, llms_path: Path = LLMS_PATH) -> dict:
     data = json.loads(data_path.read_text(encoding="utf-8"))
     config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     doc = html_path.read_text(encoding="utf-8")
+
+    # 제휴 링크를 데이터에 반영하고, 바뀌었으면 파일도 함께 갱신한다(화면 JS가 이 파일을 읽는다).
+    if apply_partner_links(data):
+        data_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     doc = replace_block(doc, LD_START, LD_END, build_jsonld(data, config))
     doc = replace_block(doc, STATIC_START, STATIC_END, build_summary(data, config))
@@ -572,7 +599,7 @@ def build(data_path: Path = DATA_PATH, html_path: Path = HTML_PATH, llms_path: P
         doc = replace_inner(doc, "heroDate", esc(short_date(item["checked_at"])) + " 수집", "span")
         doc = re.sub(
             r'(<a class="hero-cta" id="heroCta" href=")[^"]*(")',
-            lambda m: m.group(1) + esc(item.get("partner_url") or item["source_url"]) + m.group(2),
+            lambda m: m.group(1) + esc(item["source_url"]) + m.group(2),
             doc,
             count=1,
         )

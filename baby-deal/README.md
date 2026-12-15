@@ -110,8 +110,11 @@ python3 tests/verify_links.py --live     # 배포된 prices.json
 - `unit_price`: 기저귀는 원/장, 분유는 원/100g.
 - `lineup`: 화면에서 `브랜드 · 라인업`으로 보여 주는 세부 라인업(예: 압타밀 · 프로푸투라).
 - `link_verified`: 수집 시점에 상품 상세 페이지 응답을 직접 확인한 링크라는 표시.
-- `partner_url`: 제휴 단축 URL(`link.coupang.com`)을 넣을 자리. 값이 있으면 카드의
-  '최저가 보러가기'가 그 링크로 바뀌고, 없으면 `source_url`(관측된 최저가 페이지)로 연결됩니다.
+- `partner_url`: 제휴 단축 URL(`link.coupang.com`)이 들어가는 자리. `config/partner_links.json`의
+  **브랜드별 링크**가 빌드 시 자동으로 채워지고, 카드의 '쿠팡에서 보기' 버튼이 이 링크로 연결됩니다.
+  '최저가 보러가기'와 구조화 데이터의 offer URL은 계속 `source_url`(관측 최저가)입니다.
+- 제휴 고지: 이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
+  (목록 상단·푸터·`llms.txt`에 표기, 가격·순위에는 영향 없음)
 
 ## 화면 기능
 

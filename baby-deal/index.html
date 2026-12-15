@@ -1106,6 +1106,7 @@
 
   /* ---------- list head ---------- */
   .list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 2px 0}
+  .aff-note{margin:8px 2px 0;font-size:11.5px;line-height:1.5;color:var(--muted)}
   .result{font-size:12.5px;color:var(--muted)}
   .result b{color:var(--ink);font-weight:800}
   .reset-link{margin-left:6px;font-size:11px;font-weight:700;color:var(--brand-deep);text-decoration:underline;text-underline-offset:2px}
@@ -1346,6 +1347,8 @@
     </div>
   </div>
 
+  <p class="aff-note">‘쿠팡에서 보기’는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다. 가격·순위에는 영향을 주지 않습니다.</p>
+
   <main id="listPanel" role="tabpanel" aria-labelledby="tab-diaper">
     <!-- STATIC_GEO_START -->
 <section class="static" id="staticSummary" aria-labelledby="staticTitle">
@@ -1378,7 +1381,7 @@
 
   <footer class="foot">
     <div class="notice">
-      <strong>제휴 안내</strong> · 이 서비스는 쿠팡 파트너스 등 제휴 프로그램의 일환으로 일정액의 수수료를 제공받을 수 있습니다.
+      <strong>제휴 안내</strong> · 이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
       상품 가격·순위에는 영향을 주지 않습니다.
     </div>
     <div class="foot-row">
@@ -1566,7 +1569,7 @@
       "<span>" + fmtDate(item.checked_at) + " 기준</span>"
     ].join("");
     if (item.stale) meta += '<span class="stale">지난 수집가</span>';
-    var href = item.partner_url || item.source_url;
+    var href = item.source_url;
     var offers = item.offer_count ? '<span class="offers num">판매처 ' + item.offer_count + "곳</span>" : "";
     var lineup = item.lineup && item.lineup !== item.brand ? item.brand + " · " + item.lineup : item.brand;
 
@@ -1587,7 +1590,7 @@
           "최저가 보러가기" +
           '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>' +
         "</a>" +
-        '<a class="alt" href="' + esc(item.coupang_url) + '" target="_blank" rel="noopener sponsored nofollow" aria-label="쿠팡에서 ' + esc(item.brand) + " 검색\">쿠팡 검색</a>" +
+        '<a class="alt" href="' + esc(item.partner_url || item.coupang_url) + '" target="_blank" rel="noopener sponsored nofollow" aria-label="쿠팡에서 ' + esc(item.brand) + " 검색\">쿠팡에서 보기</a>" +
       "</div>" +
     "</li>";
   }
@@ -1604,7 +1607,7 @@
     el.heroMeta.innerHTML = "<span><b>" + won.format(top.total_price) + "원</b> / " + esc(top.pack_label) + "</span>" +
       "<span>" + esc(top.seller || "최저가 판매처") + "</span>" +
       "<span>" + esc(top.delivery || "") + "</span>";
-    el.heroCta.href = top.partner_url || top.source_url;
+    el.heroCta.href = top.source_url;
     el.heroCta.setAttribute("aria-label", top.title + " 최저가 보러가기");
     el.heroDate.textContent = fmtDate(top.checked_at) + " 수집";
   }
