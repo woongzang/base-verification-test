@@ -3144,23 +3144,6 @@
       "exclude": []
     },
     {
-      "id": "formula-31778627",
-      "kind": "formula",
-      "brand": "메이지유업",
-      "lineup": "호호에미 분유",
-      "line": "호호에미 분유",
-      "stage": -1,
-      "type": null,
-      "queries": [
-        "메이지유업 호호에미 분유 특수"
-      ],
-      "must": [
-        "메이지유업",
-        "호호에미"
-      ],
-      "exclude": []
-    },
-    {
       "id": "formula-53079189",
       "kind": "formula",
       "brand": "법스",
