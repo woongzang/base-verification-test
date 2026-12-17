@@ -360,6 +360,20 @@
   .buybar-actions{display:flex;flex-wrap:wrap;gap:10px}
   @media (max-width:640px){.buybar{padding:18px 16px}.buybar-actions{width:100%}.buybar-actions .btn{width:100%}}
 
+  /* ---------- english edition ---------- */
+  .eng{
+    margin-top:18px;display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;
+    padding:20px 22px;border-radius:18px;background:var(--surface-2);border:1px solid var(--line);
+  }
+  .eng-txt{flex:1 1 320px;min-width:0}
+  .eng-txt .eyebrow2{font-size:11.5px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--accent-ink)}
+  .eng-txt b{display:block;margin-top:7px;font-size:15px;line-height:1.4;letter-spacing:-.02em}
+  .eng-txt p{margin-top:6px;font-size:13.2px;color:var(--ink-2);line-height:1.62;overflow-wrap:anywhere}
+  .eng-txt p.ko{margin-top:4px;font-size:12.6px;color:var(--ink-3)}
+  .eng-actions{display:flex;flex-wrap:wrap;gap:10px}
+  @media (max-width:640px){.eng{padding:18px 16px}.eng-actions{width:100%}.eng-actions .btn{width:100%}}
+  .final-card .fine a{color:var(--accent-ink);font-weight:700;text-decoration:underline;text-underline-offset:2px}
+
   .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
   @media (max-width:980px){.plans{grid-template-columns:1fr}}
   @media (max-width:980px){.plan .desc{min-height:0}}
@@ -833,7 +847,7 @@
       <div class="buybar">
         <div class="buybar-txt">
           <b>지금 바로 받는 방법</b>
-          <p>해외·즉시 구매는 검로드에서 $7로 결제하면 PDF 13쪽을 바로 내려받습니다. 국내 원화 구매(10,000원~)는 크몽 심사가 끝나면 이 페이지에서 열립니다.</p>
+          <p>즉시 구매는 검로드에서 $7로 결제하면 한국어판 PDF 13쪽을 바로 내려받습니다. 영어판(English Edition)도 검로드에서 $7로 따로 받습니다. 국내 원화 구매(10,000원~)는 크몽 심사가 끝나면 이 페이지에서 열립니다.</p>
         </div>
         <div class="buybar-actions">
           <!-- 크몽 심사 승인(서비스 941320) 후 이 파일의 크몽 버튼 3곳을 아래처럼 바꿉니다.
@@ -894,6 +908,19 @@
           <span class="btn btn-ghost" aria-disabled="true">크몽(국내 · 10,000원~) 오픈 심사 중</span>
           <p class="fine">승인되면 이 버튼이 크몽 구매 페이지로 연결됩니다.</p>
         </article>
+      </div>
+
+      <!-- ENGLISH EDITION -->
+      <div class="eng" id="english">
+        <div class="eng-txt">
+          <span class="eyebrow2">English Edition</span>
+          <b>60 Practical Prompts for Your AI Assistant</b>
+          <p>The same 60 prompts in plain English, as a 13-page PDF. If you write in English — or a friend outside Korea needs the pack — this is the edition to send them.</p>
+          <p class="ko">같은 60개 프롬프트를 영어로 옮긴 영어판 PDF입니다. 국내판과는 별도 상품이며, 검로드에서 $7로 바로 받습니다.</p>
+        </div>
+        <div class="eng-actions">
+          <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">Get the English edition (Gumroad · $7)</a>
+        </div>
       </div>
 
       <div class="cmp-wrap">
@@ -1075,7 +1102,7 @@
           <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/rwgoyj" target="_blank" rel="noopener">지금 바로 구매하기 (Gumroad · $7)</a>
           <a class="btn btn-ghost" href="#preview">10개 분야 미리보기</a>
         </div>
-        <p class="fine">STANDARD 10,000원 · DELUXE 15,000원 · PREMIUM 20,000원 · 검로드 $7 즉시 구매</p>
+        <p class="fine">STANDARD 10,000원 · DELUXE 15,000원 · PREMIUM 20,000원 · 검로드 $7 즉시 구매<br>영어판(English Edition)은 <a href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">Gumroad · $7</a>에서 따로 받습니다</p>
       </div>
     </div>
   </section>
