@@ -1,6 +1,6 @@
 /* 베베프라이스 서비스워커 — 캐시 이름을 baby-deal- 로 격리해
    같은 도메인의 다른 앱(루트 등) 캐시를 건드리지 않습니다. */
-const CACHE = "baby-deal-v3";
+const CACHE = "baby-deal-v4";
 const ASSETS = ["./", "./index.html", "./manifest.json", "./icon.svg", "./data/prices.json"];
 
 self.addEventListener("install", (event) => {

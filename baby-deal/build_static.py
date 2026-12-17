@@ -5,7 +5,7 @@ data/prices.json 을 읽어 다음을 다시 씁니다.
   1) index.html <head> 의 Schema.org JSON-LD
      (WebApplication + Dataset + ItemList + FAQPage, dateModified 반영)
   2) index.html 본문의 <!-- STATIC_GEO_START --> ~ <!-- STATIC_GEO_END --> 영역
-     — 오늘자 기저귀/분유 최저가 표, 브랜드별 최저 단가 표, 날짜·수치형 FAQ.
+     — 오늘자 기저귀/분유/물티슈 최저가 표, 브랜드별 최저 단가 표, 날짜·수치형 FAQ.
        자바스크립트를 실행하지 않는 AI 크롤러도 그대로 읽는 정적 HTML.
   3) llms.txt — AI 검색·크롤러용 사이트 요약(마크다운)
   4) robots.txt / sitemap.xml — 주요 AI 크롤러 허용 + lastmod 오늘 날짜
@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "data" / "prices.json"
 CONFIG_PATH = ROOT / "config" / "products.json"
 PARTNER_PATH = ROOT / "config" / "partner_links.json"
+# 브랜드 단축 링크가 아직 없는 브랜드는 상품 검색 URL에 파트너스 태그를 붙여 내보낸다.
+PARTNER_LPTAG = "AF5077756"
 HTML_PATH = ROOT / "index.html"
 LLMS_PATH = ROOT / "llms.txt"
 ROBOTS_PATH = ROOT / "robots.txt"
@@ -37,6 +39,15 @@ LD_START = "<!-- GEO-LD:START (build_static.py가 갱신합니다) -->"
 LD_END = "<!-- GEO-LD:END -->"
 
 DEFAULT_SITE = "https://woongzang.github.io/base-verification-test/baby-deal/"
+
+# 화면·표·JSON-LD에서 함께 쓰는 카테고리 순서와 이름
+KINDS = ("diaper", "formula", "wipes")
+KIND_KO = {"diaper": "기저귀", "formula": "분유", "wipes": "물티슈"}
+UNIT_LABEL = {"diaper": "1장당", "formula": "100g당", "wipes": "1장당"}
+UNIT_TEXT = {"diaper": "원/장", "formula": "원/100g", "wipes": "원/장"}
+UNIT_PROP = {"diaper": "1장당 가격", "formula": "100g당 가격", "wipes": "물티슈 1장당 가격"}
+UNIT_UNITTEXT = {"diaper": "KRW/장", "formula": "KRW/100g", "wipes": "KRW/장"}
+
 AI_BOTS = [
     "GPTBot", "OAI-SearchBot", "ChatGPT-User",
     "PerplexityBot", "Perplexity-User",
@@ -50,6 +61,13 @@ AI_BOTS = [
 
 def won(value) -> str:
     return f"{int(round(float(value))):,}"
+
+
+def unit_won(kind: str, value) -> str:
+    """단가 표기 — 물티슈는 6.2원/장처럼 소수 첫째 자리까지(반올림 오차로 순위가 뒤집히지 않게)."""
+    if kind == "wipes":
+        return f"{float(value):,.1f}"
+    return won(value)
 
 
 def display_date(iso: str) -> str:
@@ -91,14 +109,26 @@ def top_items(data: dict, kind: str, limit: int) -> list[dict]:
     return rows[:limit]
 
 
+def stage_text(item: dict) -> str:
+    """표에 넣을 단계·형태 문구. 물티슈는 단계 대신 포장 형태만 쓴다."""
+    if item["kind"] == "wipes":
+        return item.get("type") or "-"
+    label = item.get("stage_display") or item.get("stage_label") or ""
+    if item.get("type"):
+        return f"{label} · {item['type']}" if label else item["type"]
+    return label or "-"
+
+
 def brand_minima(data: dict) -> list[dict]:
-    """브랜드별 최저 단가(기저귀 원/장, 분유 원/100g)를 한 표로 만든다."""
+    """브랜드별 최저 단가(기저귀·물티슈 원/장, 분유 원/100g)를 한 표로 만든다."""
     out: dict[str, dict] = {}
     for item in data.get("items", []):
         if item.get("stale"):
             continue
-        row = out.setdefault(item["brand"], {"brand": item["brand"], "diaper": None, "formula": None})
-        slot = "diaper" if item["kind"] == "diaper" else "formula"
+        row = out.setdefault(item["brand"], {"brand": item["brand"], "diaper": None, "formula": None, "wipes": None})
+        slot = item["kind"] if item["kind"] in row else None
+        if not slot:
+            continue
         if row[slot] is None or item["unit_price"] < row[slot]["unit_price"]:
             row[slot] = item
     return list(out.values())
@@ -108,10 +138,9 @@ def faq_pairs(data: dict) -> list[tuple[str, str]]:
     """날짜·수치가 들어간 FAQ. 정적 HTML과 FAQPage JSON-LD가 같은 문장을 쓴다."""
     upd_iso = data.get("updated_at", "")
     kr = korean_date(upd_iso)
-    diapers = top_items(data, "diaper", 3)
-    formulas = top_items(data, "formula", 3)
     pairs: list[tuple[str, str]] = []
 
+    diapers = top_items(data, "diaper", 1)
     if diapers:
         d0 = diapers[0]
         pairs.append((
@@ -120,33 +149,34 @@ def faq_pairs(data: dict) -> list[tuple[str, str]]:
             f"판매처는 {d0.get('seller') or '최저가 판매처'}이며, 배송 조건은 {d0.get('delivery') or '판매처별 상이'}입니다. "
             f"(베베프라이스 {kr} 수집 기준)",
         ))
+    formulas = top_items(data, "formula", 1)
     if formulas:
         f0 = formulas[0]
         pairs.append((
             f"{kr} 기준 분유 100g당 최저가는 얼마인가요?",
             f"{f0['title']}({f0['pack_label']}) 구성이 총 {won(f0['total_price'])}원으로 100g당 {won(f0['unit_price'])}원입니다. "
-            f"판매처는 {f0.get('seller') or '최저가 판매처'}입니다. (베베프라이스 {kr} 수집 기준)",
+            f"판매처는 {f0.get('seller') or '최저가 판매처'}이며, 배송 조건은 {f0.get('delivery') or '판매처별 상이'}입니다. "
+            f"(베베프라이스 {kr} 수집 기준)",
+        ))
+    wipes = top_items(data, "wipes", 1)
+    if wipes:
+        w0 = wipes[0]
+        pairs.append((
+            f"{kr} 기준 아기 물티슈 1장당 최저가는 얼마인가요?",
+            f"{w0['title']}({w0['pack_label']}) 구성이 총 {won(w0['total_price'])}원으로 1장당 {unit_won('wipes', w0['unit_price'])}원입니다. "
+            f"판매처는 {w0.get('seller') or '최저가 판매처'}이며, 배송 조건은 {w0.get('delivery') or '판매처별 상이'}입니다. "
+            f"물티슈는 팩 수와 매수가 함께 표기되어야 실제 단가를 비교할 수 있습니다. (베베프라이스 {kr} 수집 기준)",
         ))
 
     minima = brand_minima(data)
-    d_parts = [
-        f"{m['brand']} {won(m['diaper']['unit_price'])}원/장({m['diaper']['pack_label']})"
-        for m in minima if m["diaper"]
-    ]
-    if d_parts:
-        pairs.append((
-            f"{kr} 기준 브랜드별 기저귀 최저 장당 가격은?",
-            " · ".join(d_parts) + ". 같은 단계라도 구성(매수)에 따라 장당 가격이 달라지므로 구성과 함께 비교해야 합니다.",
-        ))
-    f_parts = [
-        f"{m['brand']} {won(m['formula']['unit_price'])}원/100g({m['formula']['pack_label']})"
-        for m in minima if m["formula"]
-    ]
-    if f_parts:
-        pairs.append((
-            f"{kr} 기준 브랜드별 분유 최저 100g당 가격은?",
-            " · ".join(f_parts) + ". 캔 수량이 다른 구성도 100g당으로 환산하면 같은 기준으로 비교할 수 있습니다.",
-        ))
+    for kind, question, tail in (
+        ("diaper", "기저귀 최저 장당 가격은?", "같은 단계라도 구성(매수)에 따라 장당 가격이 달라지므로 구성과 함께 비교해야 합니다."),
+        ("formula", "분유 최저 100g당 가격은?", "캔 수량이 다른 구성도 100g당으로 환산하면 같은 기준으로 비교할 수 있습니다."),
+        ("wipes", "아기 물티슈 최저 장당 가격은?", "같은 브랜드라도 10팩·20팩 구성에 따라 장당 가격이 달라지므로 팩 수와 매수를 함께 봐야 합니다."),
+    ):
+        parts = [f"{m['brand']} {unit_won(kind, m[kind]['unit_price'])}{UNIT_TEXT[kind]}({m[kind]['pack_label']})" for m in minima if m[kind]]
+        if parts:
+            pairs.append((f"{kr} 기준 브랜드별 {question}", " · ".join(parts) + ". " + tail))
 
     pairs.append((
         "이 가격은 언제 기준이며 얼마나 자주 갱신되나요?",
@@ -158,6 +188,11 @@ def faq_pairs(data: dict) -> list[tuple[str, str]]:
         "표시 가격은 상품 가격이며 배송비는 포함하지 않습니다. 판매처의 무료배송 여부를 함께 표시하므로 실제 결제 금액은 "
         "배송비·쿠폰·재고에 따라 달라질 수 있습니다.",
     ))
+    pairs.append((
+        "기저귀·분유·물티슈를 같은 기준으로 비교할 수 있나요?",
+        "기저귀와 물티슈는 1장당 가격, 분유는 100g당 가격으로 환산해 같은 카테고리 안에서 비교합니다. "
+        "카테고리가 다르면 단위가 달라 직접 비교하지 않고, 카테고리별 최저가 표를 따로 봅니다.",
+    ))
     return pairs
 
 
@@ -165,39 +200,37 @@ def faq_pairs(data: dict) -> list[tuple[str, str]]:
 def build_jsonld(data: dict, config: dict) -> str:
     base = site_url(config)
     updated = data.get("updated_at", "")
-    kind_ko = {"diaper": "기저귀", "formula": "분유"}
 
     def product_list(kind: str, name: str) -> dict:
         elements = []
         for pos, item in enumerate(top_items(data, kind, 10), 1):
-            elements.append({
-                "@type": "ListItem",
-                "position": pos,
-                "item": {
-                    "@type": "Product",
-                    "name": item["title"],
-                    "brand": {"@type": "Brand", "name": item["brand"]},
-                    "category": kind_ko[kind],
-                    "description": f"{item['brand']} {item.get('lineup') or item['line']} {item['stage_label']} · {item['pack_label']}",
-                    "offers": {
-                        "@type": "Offer",
-                        "price": item["total_price"],
-                        "priceCurrency": "KRW",
-                        "availability": "https://schema.org/InStock",
-                        "url": item["source_url"],
-                        "seller": {"@type": "Organization", "name": item.get("seller") or "최저가 판매처"},
-                    },
-                    "additionalProperty": [
-                        {
-                            "@type": "PropertyValue",
-                            "name": "1장당 가격" if kind == "diaper" else "100g당 가격",
-                            "value": round(item["unit_price"], 1),
-                            "unitText": "KRW/장" if kind == "diaper" else "KRW/100g",
-                        },
-                        {"@type": "PropertyValue", "name": "총 구성", "value": item["pack_label"]},
-                    ],
+            product = {
+                "@type": "Product",
+                "name": item["title"],
+                "brand": {"@type": "Brand", "name": item["brand"]},
+                "category": KIND_KO[kind],
+                "description": f"{item['brand']} {item.get('lineup') or item['line']} {stage_text(item)} · {item['pack_label']}",
+                "offers": {
+                    "@type": "Offer",
+                    "price": item["total_price"],
+                    "priceCurrency": "KRW",
+                    "availability": "https://schema.org/InStock",
+                    "url": item["source_url"],
+                    "seller": {"@type": "Organization", "name": item.get("seller") or "최저가 판매처"},
                 },
-            })
+                "additionalProperty": [
+                    {
+                        "@type": "PropertyValue",
+                        "name": UNIT_PROP[kind],
+                        "value": round(item["unit_price"], 1),
+                        "unitText": UNIT_UNITTEXT[kind],
+                    },
+                    {"@type": "PropertyValue", "name": "총 구성", "value": item["pack_label"]},
+                ],
+            }
+            if item.get("image"):
+                product["image"] = [f"{base}{item['image']}"]
+            elements.append({"@type": "ListItem", "position": pos, "item": product})
         return {
             "@type": "ItemList",
             "@id": f"{base}#{kind}-list",
@@ -207,6 +240,7 @@ def build_jsonld(data: dict, config: dict) -> str:
             "itemListElement": elements,
         }
 
+    counts = data.get("counts", {})
     graph = {
         "@context": "https://schema.org",
         "@graph": [
@@ -216,7 +250,7 @@ def build_jsonld(data: dict, config: dict) -> str:
                 "name": "베베프라이스",
                 "alternateName": "BebePrice",
                 "url": base,
-                "description": "기저귀는 1장당, 분유는 100g당으로 환산해 오늘의 최저가를 비교하는 육아 필수품 가격비교 서비스입니다.",
+                "description": "기저귀·물티슈는 1장당, 분유는 100g당으로 환산해 오늘의 최저가를 비교하는 육아 필수품 가격비교 서비스입니다.",
                 "applicationCategory": "ShoppingApplication",
                 "operatingSystem": "Web",
                 "browserRequirements": "HTML5",
@@ -229,8 +263,8 @@ def build_jsonld(data: dict, config: dict) -> str:
             {
                 "@type": "Dataset",
                 "@id": f"{base}#dataset",
-                "name": "기저귀·분유 단위당 최저가 데이터",
-                "description": "기저귀 총 매수와 총 가격으로 1장당 가격을, 분유 총 내용량과 총 가격으로 100g당 가격을 계산한 일일 최저가 데이터셋입니다.",
+                "name": "기저귀·분유·물티슈 단위당 최저가 데이터",
+                "description": "기저귀·물티슈 총 매수와 총 가격으로 1장당 가격을, 분유 총 내용량과 총 가격으로 100g당 가격을 계산한 일일 최저가 데이터셋입니다.",
                 "url": f"{base}data/prices.json",
                 "dateModified": updated,
                 "inLanguage": "ko-KR",
@@ -243,12 +277,14 @@ def build_jsonld(data: dict, config: dict) -> str:
                     "encodingFormat": "application/json",
                 }],
                 "variableMeasured": [
-                    {"@type": "PropertyValue", "name": "1장당 가격", "unitText": "KRW/장"},
-                    {"@type": "PropertyValue", "name": "100g당 가격", "unitText": "KRW/100g"},
+                    {"@type": "PropertyValue", "name": "기저귀·물티슈 1장당 가격", "unitText": "KRW/장"},
+                    {"@type": "PropertyValue", "name": "분유 100g당 가격", "unitText": "KRW/100g"},
                 ],
+                "variableMeasuredNote": f"기저귀 {counts.get('diaper', 0)}종 · 분유 {counts.get('formula', 0)}종 · 물티슈 {counts.get('wipes', 0)}종",
             },
             product_list("diaper", "기저귀 1장당 최저가"),
             product_list("formula", "분유 100g당 최저가"),
+            product_list("wipes", "아기 물티슈 1장당 최저가"),
             {
                 "@type": "FAQPage",
                 "@id": f"{base}#faq",
@@ -279,22 +315,24 @@ def build_jsonld(data: dict, config: dict) -> str:
 
 # ------------------------------------------------------------------ static body
 def table_html(rows: list[dict], kind: str) -> str:
-    unit = "1장당" if kind == "diaper" else "100g당"
+    unit = UNIT_LABEL[kind]
+    stage_head = "포장" if kind == "wipes" else "단계 · 타입"
     head = (
-        "<tr><th>순위</th><th>상품</th><th>단계 · 타입</th><th>구성</th>"
+        "<tr><th>순위</th><th>상품</th><th>브랜드</th>"
+        f"<th>{stage_head}</th><th>구성</th>"
         f"<th>총 가격</th><th>{unit}</th><th>판매처</th></tr>"
     )
     body = []
     for idx, item in enumerate(rows, 1):
-        stage = item["stage_label"] + (f" · {item['type']}" if item.get("type") else "")
         body.append(
             "<tr>"
             f"<td>{idx}</td>"
             f'<td class="name">{esc(item["title"])}</td>'
-            f"<td>{esc(stage)}</td>"
+            f"<td>{esc(item['brand'])}</td>"
+            f"<td>{esc(stage_text(item))}</td>"
             f"<td>{esc(item['pack_label'])}</td>"
             f"<td>{won(item['total_price'])}원</td>"
-            f'<td class="unit">{won(item["unit_price"])}원</td>'
+            f'<td class="unit">{unit_won(kind, item["unit_price"])}원</td>'
             f"<td>{esc(item.get('seller') or '-')}</td>"
             "</tr>"
         )
@@ -304,18 +342,18 @@ def table_html(rows: list[dict], kind: str) -> str:
 def brand_table_html(data: dict) -> str:
     rows = []
     for m in brand_minima(data):
-        d = m["diaper"]
-        f = m["formula"]
-        rows.append(
-            "<tr>"
-            f'<td class="name">{esc(m["brand"])}</td>'
-            f'<td class="unit">{won(d["unit_price"]) + "원/장" if d else "-"}</td>'
-            f"<td>{esc(d['pack_label']) if d else '-'}</td>"
-            f'<td class="unit">{won(f["unit_price"]) + "원/100g" if f else "-"}</td>'
-            f"<td>{esc(f['pack_label']) if f else '-'}</td>"
-            "</tr>"
-        )
-    head = "<tr><th>브랜드</th><th>기저귀 최저 1장당</th><th>기저귀 구성</th><th>분유 최저 100g당</th><th>분유 구성</th></tr>"
+        cells = [f'<td class="name">{esc(m["brand"])}</td>']
+        for kind in ("diaper", "formula", "wipes"):
+            row = m[kind]
+            cells.append(f'<td class="unit">{unit_won(kind, row["unit_price"]) + UNIT_TEXT[kind] if row else "-"}</td>')
+            cells.append(f"<td>{esc(row['pack_label']) if row else '-'}</td>")
+        rows.append("<tr>" + "".join(cells) + "</tr>")
+    head = (
+        "<tr><th>브랜드</th>"
+        "<th>기저귀 최저 1장당</th><th>기저귀 구성</th>"
+        "<th>분유 최저 100g당</th><th>분유 구성</th>"
+        "<th>물티슈 최저 1장당</th><th>물티슈 구성</th></tr>"
+    )
     return f'<div class="tablewrap"><table><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table></div>'
 
 
@@ -329,7 +367,7 @@ def lineup_minima(data: dict) -> list[dict]:
         row = out.get(key)
         if row is None or item["unit_price"] < row["item"]["unit_price"]:
             out[key] = {"kind": key[0], "brand": key[1], "lineup": key[2], "item": item}
-    order = {"diaper": 0, "formula": 1}
+    order = {k: i for i, k in enumerate(KINDS)}
     return sorted(out.values(), key=lambda r: (order[r["kind"]], r["brand"], r["lineup"]))
 
 
@@ -337,17 +375,15 @@ def lineup_table_html(data: dict) -> str:
     rows = []
     for r in lineup_minima(data):
         item = r["item"]
-        unit = "원/장" if r["kind"] == "diaper" else "원/100g"
-        stage = item["stage_label"] + (f" · {item['type']}" if item.get("type") else "")
         rows.append(
             "<tr>"
-            f'<td>{"기저귀" if r["kind"] == "diaper" else "분유"}</td>'
+            f"<td>{KIND_KO[r['kind']]}</td>"
             f'<td class="name">{esc(r["brand"])}</td>'
-            f'<td>{esc(r["lineup"])}</td>'
-            f"<td>{esc(stage)}</td>"
+            f"<td>{esc(r['lineup'])}</td>"
+            f"<td>{esc(stage_text(item))}</td>"
             f"<td>{esc(item['pack_label'])}</td>"
             f"<td>{won(item['total_price'])}원</td>"
-            f'<td class="unit">{won(item["unit_price"])}{unit}</td>'
+            f'<td class="unit">{unit_won(r["kind"], item["unit_price"])}{UNIT_TEXT[r["kind"]]}</td>'
             f"<td>{esc(item.get('seller') or '-')}</td>"
             "</tr>"
         )
@@ -363,18 +399,19 @@ def faq_html(pairs: list[tuple[str, str]]) -> str:
 def build_summary(data: dict, config: dict) -> str:
     updated = display_date(data.get("updated_at", ""))
     kr = korean_date(data.get("updated_at", ""))
-    diapers = top_items(data, "diaper", 10)
-    formulas = top_items(data, "formula", 10)
-    total_d = data.get("counts", {}).get("diaper", len(diapers))
-    total_f = data.get("counts", {}).get("formula", len(formulas))
+    counts = data.get("counts", {})
+    total_d = counts.get("diaper", len([i for i in data.get("items", []) if i["kind"] == "diaper"]))
+    total_f = counts.get("formula", len([i for i in data.get("items", []) if i["kind"] == "formula"]))
+    total_w = counts.get("wipes", len([i for i in data.get("items", []) if i["kind"] == "wipes"]))
     return (
         '<section class="static" id="staticSummary" aria-labelledby="staticTitle">\n'
-        '  <h2 id="staticTitle">기저귀·분유 단위당 최저가 요약</h2>\n'
-        f'  <p class="lead">베베프라이스는 기저귀를 <strong>1장당 가격</strong>, 분유를 <strong>100g당 가격</strong>으로 '
+        '  <h2 id="staticTitle">기저귀·분유·물티슈 단위당 최저가 요약</h2>\n'
+        f'  <p class="lead">베베프라이스는 기저귀와 물티슈를 <strong>1장당 가격</strong>, 분유를 <strong>100g당 가격</strong>으로 '
         f'환산해 비교합니다. 아래 표는 {esc(kr)}({esc(updated)}) 기준 가장 낮은 단가 상품이며, '
-        f'전체 {total_d}개 기저귀·{total_f}개 분유의 가격 데이터는 <a href="data/prices.json">data/prices.json</a>에서 받을 수 있습니다.</p>\n'
-        '  <h3>기저귀 · 1장당 최저가</h3>\n  ' + table_html(diapers, "diaper") + "\n"
-        '  <h3>분유 · 100g당 최저가</h3>\n  ' + table_html(formulas, "formula") + "\n"
+        f'전체 {total_d}개 기저귀·{total_f}개 분유·{total_w}개 물티슈의 가격 데이터는 <a href="data/prices.json">data/prices.json</a>에서 받을 수 있습니다.</p>\n'
+        '  <h3>기저귀 · 1장당 최저가</h3>\n  ' + table_html(top_items(data, "diaper", 10), "diaper") + "\n"
+        '  <h3>분유 · 100g당 최저가</h3>\n  ' + table_html(top_items(data, "formula", 10), "formula") + "\n"
+        '  <h3>아기 물티슈 · 1장당 최저가</h3>\n  ' + table_html(top_items(data, "wipes", 10), "wipes") + "\n"
         '  <h3>브랜드별 최저 단가</h3>\n  ' + brand_table_html(data) + "\n"
         '  <h3>브랜드 · 라인업별 최저 단가</h3>\n  ' + lineup_table_html(data) + "\n"
         '  <h3>자주 묻는 질문</h3>\n  ' + faq_html(faq_pairs(data)) + "\n"
@@ -396,34 +433,39 @@ def lineup_lines(data: dict) -> list[str]:
         if lineup not in out.setdefault(key, []):
             out[key].append(lineup)
     lines = []
-    for (kind, brand), lineups in sorted(out.items(), key=lambda kv: (kv[0][0], kv[0][1])):
-        lines.append(f"- {'기저귀' if kind == 'diaper' else '분유'} · {brand}: " + ", ".join(lineups))
+    order = {k: i for i, k in enumerate(KINDS)}
+    for (kind, brand), lineups in sorted(out.items(), key=lambda kv: (order[kv[0][0]], kv[0][1])):
+        lines.append(f"- {KIND_KO[kind]} · {brand}: " + ", ".join(lineups))
     return lines
 
 
 def build_llms(data: dict, config: dict) -> str:
     base = site_url(config)
     updated = display_date(data.get("updated_at", ""))
+    counts = data.get("counts", {})
     lines = [
         "# 베베프라이스 (BebePrice)",
         "",
-        "> 기저귀·분유 가격비교 서비스. 기저귀는 1장당, 분유는 100g당 가격으로 환산해 매일 최저가를 정리합니다. "
-        "브랜드·단계·타입(밴드/팬티)별로 골라 볼 수 있습니다.",
+        "> 기저귀·분유·물티슈 가격비교 서비스. 기저귀와 물티슈는 1장당, 분유는 100g당 가격으로 환산해 매일 최저가를 정리합니다. "
+        "브랜드·단계·타입(밴드/팬티), 물티슈 포장 형태(캡형/리필형)별로 골라 볼 수 있습니다.",
         "",
         "## 사이트 목적",
-        "- 육아 필수품(기저귀·분유)의 **단위당 가격**을 같은 기준으로 비교해, 대용량·소용량 구성이 섞여도 실제로 더 싼 상품을 고를 수 있게 합니다.",
-        "- 기저귀: 에누리 기저귀 카테고리의 인기 브랜드·라인업 전체(하기스·팸퍼스·페넬로페·킨도·보솜이·마미포코·모모래빗·리베로 등) / 신생아~8단계 / 밴드·팬티·일자형",
+        "- 육아 필수품(기저귀·분유·물티슈)의 **단위당 가격**을 같은 기준으로 비교해, 대용량·소용량 구성이 섞여도 실제로 더 싼 상품을 고를 수 있게 합니다.",
+        "- 기저귀: 에누리 기저귀 카테고리의 인기 브랜드·라인업 전체(하기스·팸퍼스·페넬로페·킨도·보솜이·마미포코·모모래빗·리베로 등) / 신생아~7단계 / 밴드·팬티·일자형",
         "- 분유: 에누리 분유 카테고리의 인기 브랜드·라인업 전체(압타밀·노발락·카브리타·홀레·힙·매일유업·남양유업·일동후디스·파스퇴르 등) / 프레~킨더밀쉬·특수분유",
+        "- 물티슈: 에누리 물티슈 카테고리의 아기 물티슈(베베숲·페넬로페·브라운·순둥이·아이러브베베·앙블랑·미엘·땡큐·깨끗한나라·크리넥스 등) / 캡형·리필형·휴대용",
         "",
         "## 비교 기준",
-        "- 기저귀 1장당 가격 = 총 가격 ÷ 총 매수 (예: 71,900원 ÷ 180매 = 399원/장)",
+        "- 기저귀·물티슈 1장당 가격 = 총 가격 ÷ 총 매수 (예: 71,900원 ÷ 180매 = 399원/장)",
         "- 분유 100g당 가격 = 총 가격 ÷ 총 내용량(g) × 100 (예: 36,500원 ÷ 800g × 100 = 4,562원/100g)",
+        "- 물티슈는 팩 수와 매수를 곱한 총 장수로 환산합니다 (예: 70매 × 20팩 = 1,400장).",
         "- 표시 가격은 수집 시점의 최저가이며 배송비·쿠폰·재고에 따라 달라질 수 있습니다. 판매처와 무료배송 여부를 함께 표시합니다.",
         f"- 가격 데이터는 하루 1회 갱신되며, 기준 시각은 {updated} (Asia/Seoul)입니다.",
         "",
         "## 데이터",
-        f"- [전체 가격 데이터 (JSON)]({base}data/prices.json): 상품별 총 가격, 구성(매수/g), 1장당·100g당 단가, 판매처, 기준일, 원본 링크",
-        "- 주요 필드: `items[].kind`(diaper|formula), `brand`, `lineup`, `line`, `stage_label`, `type`, `pack_count`, `pack_label`, `total_price`, `unit_price`, `seller`, `delivery`, `checked_at`, `source_url`, `link_verified`",
+        f"- [전체 가격 데이터 (JSON)]({base}data/prices.json): 상품별 총 가격, 구성(매수/g), 1장당·100g당 단가, 판매처, 기준일, 원본 링크, 썸네일",
+        "- 주요 필드: `items[].kind`(diaper|formula|wipes), `brand`, `lineup`, `line`, `stage_label`, `stage_display`, `type`, `pack_count`, `pack_label`, `total_price`, `unit_price`, `seller`, `delivery`, `checked_at`, `source_url`, `image`, `link_verified`",
+        f"- 카테고리별 상품 수: 기저귀 {counts.get('diaper', 0)}종 · 분유 {counts.get('formula', 0)}종 · 물티슈 {counts.get('wipes', 0)}종",
         "- 데이터 갱신 시각: `updated_at` 필드 (ISO 8601, Asia/Seoul)",
         "",
         f"## 현재 최저가 요약 ({updated} 기준)",
@@ -434,10 +476,9 @@ def build_llms(data: dict, config: dict) -> str:
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for idx, item in enumerate(top_items(data, "diaper", 10), 1):
-        stage = item["stage_label"] + (f" · {item['type']}" if item.get("type") else "")
         lines.append(
-            f"| {idx} | {item['title']} | {stage} | {item['pack_label']} | {won(item['total_price'])}원 | "
-            f"{won(item['unit_price'])}원/장 | {item.get('seller') or '-'} |"
+            f"| {idx} | {item['title']} | {stage_text(item)} | {item['pack_label']} | {won(item['total_price'])}원 | "
+            f"{unit_won('diaper', item['unit_price'])}원/장 | {item.get('seller') or '-'} |"
         )
     lines += [
         "",
@@ -448,8 +489,20 @@ def build_llms(data: dict, config: dict) -> str:
     ]
     for idx, item in enumerate(top_items(data, "formula", 10), 1):
         lines.append(
-            f"| {idx} | {item['title']} | {item['stage_label']} | {item['pack_label']} | {won(item['total_price'])}원 | "
+            f"| {idx} | {item['title']} | {stage_text(item)} | {item['pack_label']} | {won(item['total_price'])}원 | "
             f"{won(item['unit_price'])}원/100g | {item.get('seller') or '-'} |"
+        )
+    lines += [
+        "",
+        "### 아기 물티슈 — 1장당 최저가",
+        "",
+        "| 순위 | 상품 | 포장 | 구성 | 총 가격 | 1장당 | 판매처 |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
+    ]
+    for idx, item in enumerate(top_items(data, "wipes", 10), 1):
+        lines.append(
+            f"| {idx} | {item['title']} | {stage_text(item)} | {item['pack_label']} | {won(item['total_price'])}원 | "
+            f"{unit_won('wipes', item['unit_price'])}원/장 | {item.get('seller') or '-'} |"
         )
 
     lines += ["", "## 브랜드별 라인업", ""]
@@ -457,13 +510,11 @@ def build_llms(data: dict, config: dict) -> str:
 
     lines += ["", "## 브랜드별 최저 단가", ""]
     for m in brand_minima(data):
-        d = m["diaper"]
-        f = m["formula"]
         bits = []
-        if d:
-            bits.append(f"기저귀 {won(d['unit_price'])}원/장({d['pack_label']})")
-        if f:
-            bits.append(f"분유 {won(f['unit_price'])}원/100g({f['pack_label']})")
+        for kind in KINDS:
+            row = m[kind]
+            if row:
+                bits.append(f"{KIND_KO[kind]} {unit_won(kind, row['unit_price'])}{UNIT_TEXT[kind]}({row['pack_label']})")
         lines.append(f"- {m['brand']}: " + " · ".join(bits))
 
     lines += ["", f"## 자주 묻는 질문 ({updated} 기준)", ""]
@@ -477,7 +528,7 @@ def build_llms(data: dict, config: dict) -> str:
         "- 단가는 수집 시점 기준이므로, 인용 후 실제 구매가는 판매처에서 확인해야 합니다.",
         "",
         "## 페이지",
-        f"- [메인 비교 화면]({base}): 기저귀/분유 탭, 브랜드·단계·타입 필터, 단가·총액 정렬",
+        f"- [메인 비교 화면]({base}): 기저귀/분유/물티슈 탭, 브랜드·단계·타입 필터, 단가·총액 정렬",
         f"- [가격 데이터 JSON]({base}data/prices.json)",
         f"- [사이트맵]({base}sitemap.xml)",
         "",
@@ -494,7 +545,7 @@ def build_llms(data: dict, config: dict) -> str:
 def build_robots(config: dict) -> str:
     base = site_url(config)
     lines = [
-        "# 베베프라이스 (BebePrice) — 기저귀·분유 단위당 최저가 비교",
+        "# 베베프라이스 (BebePrice) — 기저귀·분유·물티슈 단위당 최저가 비교",
         "# AI 검색·크롤러를 포함한 모든 정상 크롤러의 수집을 허용합니다.",
         "",
         "User-agent: *",
@@ -550,6 +601,14 @@ def replace_inner(text: str, elem_id: str, value: str, tag: str) -> str:
     return pattern.sub(lambda m: m.group(1) + value + m.group(3), text, count=1)
 
 
+def replace_attr(text: str, elem_id: str, attr: str, value: str) -> str:
+    """id가 붙은 요소의 속성값 하나를 바꾼다(히어로 썸네일 src 등)."""
+    pattern = re.compile(r'(id="' + re.escape(elem_id) + r'"[^>]*?\b' + re.escape(attr) + r'=")([^"]*)(")')
+    if not pattern.search(text):
+        raise RuntimeError(f"속성을 찾을 수 없음: {elem_id}@{attr}")
+    return pattern.sub(lambda m: m.group(1) + esc(value) + m.group(3), text, count=1)
+
+
 def apply_partner_links(data: dict) -> int:
     """브랜드별 쿠팡 파트너스 단축 링크를 상품의 partner_url 에 채운다.
 
@@ -565,6 +624,10 @@ def apply_partner_links(data: dict) -> int:
     changed = 0
     for item in data.get("items", []):
         target = links.get(item.get("brand"))
+        if not target:
+            base = item.get("coupang_url") or ""
+            if base:
+                target = base + ("&" if "?" in base else "?") + f"lptag={PARTNER_LPTAG}"
         if target and item.get("partner_url") != target:
             item["partner_url"] = target
             changed += 1
@@ -603,6 +666,11 @@ def build(data_path: Path = DATA_PATH, html_path: Path = HTML_PATH, llms_path: P
             doc,
             count=1,
         )
+        if item.get("image"):
+            try:
+                doc = replace_attr(doc, "heroImg", "src", item["image"])
+            except RuntimeError:
+                pass
 
     # 자바스크립트가 없어도 기준 시각·출처가 보이도록 정적 문구도 함께 갱신
     doc = replace_inner(doc, "stampText", esc(display_date(data.get("updated_at", ""))) + " 기준", "span")
@@ -611,12 +679,12 @@ def build(data_path: Path = DATA_PATH, html_path: Path = HTML_PATH, llms_path: P
 
     html_path.write_text(doc, encoding="utf-8")
     llms_path.write_text(build_llms(data, config), encoding="utf-8")
-    ROBots = build_robots(config)
-    ROBOTS_PATH.write_text(ROBots, encoding="utf-8")
+    ROBOTS_PATH.write_text(build_robots(config), encoding="utf-8")
     SITEMAP_PATH.write_text(build_sitemap(data, config), encoding="utf-8")
     return {
         "updated_at": data.get("updated_at"),
         "items": len(data.get("items", [])),
+        "counts": {k: len([i for i in data.get("items", []) if i["kind"] == k]) for k in KINDS},
         "faq": len(faq_pairs(data)),
         "llms": llms_path.name,
         "sitemap": SITEMAP_PATH.name,

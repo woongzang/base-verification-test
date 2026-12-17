@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """run_daily_1215.py — 베베프라이스 당일 갱신을 종류별로 쪼개 실행하는 래퍼.
 
-collect_catalog.py 전체 실행은 300초를 넘겨 셸 호출이 끊기는 경우가 있어,
-기저귀/분유를 각각 실행해 tmp/partial_<kind>.json 에 남기고,
-마지막에 두 결과를 합쳐 data/prices.json + 정적 산출물을 갱신한다.
+수집이 병렬화되어 전체 실행이 2~3분이면 끝나지만, 한 번에 오래 붙잡지 않도록
+카테고리별로 나눠 실행할 수 있게 남겨 둔 래퍼. 결과는 tmp/partial_<kind>.json 에 남기고,
+마지막에 세 카테고리를 합쳐 data/prices.json + 정적 산출물을 갱신한다.
 
     python3 run_daily_1215.py --kind diaper
+    python3 run_daily_1215.py --kind wipes
     python3 run_daily_1215.py --kind formula
     python3 run_daily_1215.py --finalize
 """
@@ -37,7 +38,8 @@ def run_kind(kind: str, delay: float, max_per_kind: int) -> int:
 
     groups = CC.group_candidates(kind, found, brands)
     total_groups = len(groups)
-    groups = CC.select_groups(groups, max_per_kind, 1 if kind == "formula" else 5,
+    limit = 60 if kind == "wipes" and max_per_kind == 110 else max_per_kind
+    groups = CC.select_groups(groups, limit, 1 if kind == "formula" else (3 if kind == "wipes" else 5),
                               CC.KEY_LINEUPS.get(kind))
     print(f"· 후보 {len(found)}개 → 상품 조합 {total_groups}개 중 {len(groups)}개 검증", flush=True)
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
@@ -55,7 +57,7 @@ def run_kind(kind: str, delay: float, max_per_kind: int) -> int:
 
 def finalize() -> int:
     items, failed, at = [], [], None
-    for kind in ("diaper", "formula"):
+    for kind in ("diaper", "wipes", "formula"):
         p = TMP / f"partial_{kind}.json"
         if not p.exists():
             print(f"! {kind} 결과 없음 — 먼저 --kind {kind} 를 실행하세요", file=sys.stderr)
@@ -65,8 +67,10 @@ def finalize() -> int:
         failed += blob["failed"]
         at = blob["at"]
 
-    items.sort(key=lambda i: (0 if i["kind"] == "diaper" else 1, i["brand"], i["lineup"], i["stage"]))
+    order = {"diaper": 0, "wipes": 1, "formula": 2}
+    items.sort(key=lambda i: (order.get(i["kind"], 9), i["brand"], i["lineup"], i["stage"]))
     diapers = [i for i in items if i["kind"] == "diaper"]
+    wipes = [i for i in items if i["kind"] == "wipes"]
     formulas = [i for i in items if i["kind"] == "formula"]
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
     payload = {
@@ -79,7 +83,7 @@ def finalize() -> int:
             "url": "https://www.enuri.com",
             "method": "공개 카테고리·브랜드별 인기 상품의 최저가를 수집·검증해 단가로 환산",
         },
-        "counts": {"diaper": len(diapers), "formula": len(formulas), "stale": 0},
+        "counts": {"diaper": len(diapers), "wipes": len(wipes), "formula": len(formulas), "stale": 0},
         "notice": "표시 가격은 수집 시점의 최저가이며, 배송비·쿠폰·재고에 따라 달라질 수 있습니다.",
         "items": items,
         "errors": failed,
@@ -87,7 +91,7 @@ def finalize() -> int:
         "duration_sec": 0,
     }
     CC.DATA_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"=== 저장: 기저귀 {len(diapers)}종 · 분유 {len(formulas)}종 · 실패 {len(failed)}건 ===", flush=True)
+    print(f"=== 저장: 기저귀 {len(diapers)}종 · 물티슈 {len(wipes)}종 · 분유 {len(formulas)}종 · 실패 {len(failed)}건 ===", flush=True)
 
     try:
         import importlib.util
@@ -109,7 +113,7 @@ def finalize() -> int:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("--kind", choices=["diaper", "formula"])
+    ap.add_argument("--kind", choices=["diaper", "wipes", "formula"])
     ap.add_argument("--delay", type=float, default=0.5)
     ap.add_argument("--max-per-kind", type=int, default=110)
     ap.add_argument("--finalize", action="store_true")

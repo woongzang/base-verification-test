@@ -53,9 +53,13 @@ HEADERS = {
 # 분유 상한은 수입·유기농 라인업(노발락 AC, 카브리타 등 800g 10만원대)을 담기 위해 14,000원/100g까지 허용한다.
 # 1캔 가격을 3캔 제목으로 표기한 옵션 오류는 상한(3배)이나 하한(1/3)에서 계속 걸러진다.
 UNIT_BOUNDS = {
-    "diaper": (140, 1000),      # 원/매
+    "diaper": (140, 1000),      # 원/매(장)
     "formula": (1600, 14000),   # 원/100g
+    "wipes": (1.5, 60),         # 원/장 — 1000원 100매(10원/장)부터 프리미엄 70매 20팩(20원/장)까지
 }
+
+KIND_KO = {"diaper": "기저귀", "formula": "분유", "wipes": "물티슈"}
+UNIT_TEXT = {"diaper": "원/장", "formula": "원/100g", "wipes": "원/장"}
 
 # 같은 브랜드·라인업 안에서 이 비율보다 싼 단가가 나오면 옵션(수량) 매칭 오류로 의심한다.
 OUTLIER_RATIO = 0.62
@@ -221,9 +225,43 @@ def parse_formula_grams(name: str) -> tuple[int | None, str]:
     return total, f"{int(base)}g"
 
 
+def parse_wipes_count(name: str) -> tuple[int | None, str]:
+    """물티슈 상품명에서 총 매수(장)를 계산한다.
+
+    '70매 [20팩]', '100매 10팩', '70매 x 20팩' 같은 표기를 모두 총 장수로 환산한다.
+    팩 수가 없는 단품은 그 매수를 그대로 쓴다.
+    """
+    per = re.search(r"(\d{2,4})\s*(?:매|장)", name)
+    if not per:
+        return None, ""
+    sheets = int(per.group(1))
+    if not 10 <= sheets <= 400:
+        return None, ""
+    packs = 1
+    bracket = re.search(r"\[\s*(\d{1,3})\s*팩\s*\]", name)
+    if bracket:
+        packs = int(bracket.group(1))
+    else:
+        times = re.search(r"(\d{1,3})\s*[xX×]\s*(\d{1,3})\s*팩", name)
+        if times:
+            packs = int(times.group(2))
+        else:
+            pk = re.search(r"(\d{1,3})\s*팩\b", name)
+            if pk:
+                packs = int(pk.group(1))
+    total = sheets * packs
+    if not 10 <= total <= 6000:
+        return None, ""
+    if packs > 1:
+        return total, f"{sheets}매 × {packs}팩"
+    return total, f"{sheets}매"
+
+
 def extract_pack(kind: str, name: str) -> tuple[int | None, str]:
     if kind == "diaper":
         return parse_diaper_count(name)
+    if kind == "wipes":
+        return parse_wipes_count(name)
     return parse_formula_grams(name)
 
 
@@ -264,7 +302,16 @@ def clean_title(name: str) -> str:
     return re.sub(r"\s{2,}", " ", title)
 
 
+def wipes_title(name: str) -> str:
+    """물티슈 상품명은 팩 수([10팩])가 단가 이해의 핵심이라 제목에서 지우지 않는다."""
+    title = re.sub(r"\s*-?\s*공용$", "", name).strip()
+    return re.sub(r"\s{2,}", " ", title)
+
+
 def coupang_search_url(product: dict, title: str) -> str:
+    if product["kind"] == "wipes":
+        query = f"{product['brand']} {product['line']} 물티슈".strip()
+        return "https://www.coupang.com/np/search?q=" + urllib.parse.quote(query)
     query = f"{product['brand']} {product['line']} {STAGE_LABEL.get(product['stage'], '')}".strip()
     if product["kind"] == "diaper" and product.get("type"):
         query += f" {product['type']}"
@@ -286,10 +333,12 @@ def build_item(product: dict, candidate: dict, catalog: dict, today: str, page_t
         "lineup": product.get("lineup") or product["line"],
         "line": product["line"],
         "stage": product["stage"],
-        "stage_label": STAGE_LABEL.get(product["stage"], ""),
+        "stage_label": product.get("stage_label") or STAGE_LABEL.get(product["stage"], ""),
         "type": product.get("type"),
-        "title": clean_title(candidate["name"]),
+        "title": wipes_title(candidate["name"]) if product["kind"] == "wipes" else clean_title(candidate["name"]),
         "page_title": page_title or candidate["name"],
+        "image": candidate.get("image_local") or "",
+        "image_source": candidate.get("image") or "",
         "pack_count": candidate["pack"],
         "pack_label": candidate["pack_label"],
         "unit_price": round(unit, 1),

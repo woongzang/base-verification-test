@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -28,6 +29,10 @@ def tokens_for(item: dict) -> list[str]:
     stage_label = item.get("stage_label") or ""
     if stage_label and stage_label not in ("기타", "특수") and stage_label.replace(" ", "") in (item.get("title") or "").replace(" ", ""):
         out.append(stage_label)
+    if item.get("kind") == "wipes":
+        out.append("물티슈")
+        for part in re.findall(r"\d+팩|\d+매", item.get("pack_label") or ""):
+            out.append(part)
     if item.get("type"):
         out.append(item["type"])
     seen: list[str] = []
@@ -50,7 +55,11 @@ def build() -> dict:
             "line": item.get("line") or item.get("lineup"),
             "stage": stage,
             "type": item.get("type"),
-            "queries": [f"{item['brand']} {item.get('lineup') or ''} {item.get('stage_label') or ''}".strip()],
+            "queries": [
+                " ".join(x for x in (item["brand"], item.get("lineup") or "",
+                                     "" if item.get("kind") == "wipes" else item.get("stage_label") or "") if x).strip()
+                + (" 물티슈" if item.get("kind") == "wipes" else "")
+            ],
             "must": tokens_for(item),
             "exclude": [],
         })
@@ -63,7 +72,8 @@ def build() -> dict:
     OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     diapers = [p for p in products if p["kind"] == "diaper"]
     formulas = [p for p in products if p["kind"] == "formula"]
-    print(f"products.json 갱신: 기저귀 {len(diapers)}종 · 분유 {len(formulas)}종 · 총 {len(products)}종")
+    wipes = [p for p in products if p["kind"] == "wipes"]
+    print(f"products.json 갱신: 기저귀 {len(diapers)}종 · 분유 {len(formulas)}종 · 물티슈 {len(wipes)}종 · 총 {len(products)}종")
     return payload
 
 

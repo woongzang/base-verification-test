@@ -1,11 +1,12 @@
 # 베베프라이스 (BebePrice)
 
-기저귀·분유 가격비교 웹앱. 기저귀는 **1장당 가격**, 분유는 **100g당 가격**으로 환산해
+기저귀·분유·물티슈 가격비교 웹앱. 기저귀와 물티슈는 **1장당 가격**, 분유는 **100g당 가격**으로 환산해
 구성이 달라도 같은 기준으로 최저가를 비교합니다.
 
-- 정적 웹앱: `index.html` + `data/prices.json` (빌드 도구·프레임워크 없음)
-- 가격 수집: `collect_catalog.py` — 에누리 기저귀·분유 **카테고리와 브랜드 목록을 자동으로 순회**해
-  인기 상품을 모으고, 상품명에서 브랜드·라인업·단계·매수(g)를 파싱해 단가를 계산합니다.
+- 정적 웹앱: `index.html` + `data/prices.json` + `img/` (빌드 도구·프레임워크 없음)
+- 가격 수집: `collect_catalog.py` — 에누리 기저귀·물티슈·분유 **카테고리와 브랜드 목록을 병렬로 순회**해
+  인기 상품을 모으고, 상품명에서 브랜드·라인업·단계·매수(g/장)를 파싱해 단가를 계산합니다.
+  상품 썸네일도 함께 내려받아 `img/<sku>.jpg`(220px, ≒10KB)로 보관하므로 외부 CDN 차단·지연 없이 항상 뜹니다.
 - AI 검색 최적화: JSON-LD, `llms.txt`, `robots.txt`, `sitemap.xml`, JS 없이 읽히는 정적 요약 표
 
 ## 구조
@@ -14,6 +15,7 @@
 apps/baby-deal/
 ├── index.html          # 앱 화면 + <head> JSON-LD + 정적 요약(STATIC_GEO) 영역
 ├── data/prices.json    # 오늘자 가격 데이터 (스크립트가 생성)
+├── img/<sku>.jpg       # 상품 썸네일 220px JPEG(수집 시 1회 저장, 이후 재사용)
 ├── config/products.json# 수집 결과 색인(상품 id·브랜드·라인업·단계·검증 토큰), site_url
 ├── config/gen_products.py # prices.json → products.json 색인 생성기(수동 목록 없음)
 ├── collect_catalog.py  # 카테고리·브랜드 자동 수집 + 링크 전수 검증 → prices.json 저장
@@ -35,8 +37,10 @@ apps/baby-deal/
 cd apps/baby-deal
 
 # 1) 카테고리·브랜드 자동 수집 + 상세 페이지 전수 검증 + 정적 산출물 갱신
-python3 collect_catalog.py                 # 기저귀 + 분유 전체(약 3~5분)
+python3 collect_catalog.py                 # 기저귀 + 물티슈 + 분유 전체(2~3분, 병렬 수집)
+python3 collect_catalog.py --kind wipes    # 물티슈만(다른 카테고리 데이터는 유지)
 python3 collect_catalog.py --kind formula  # 분유만
+python3 collect_catalog.py --workers 8     # 병렬 스레드 수(기본 6)
 python3 collect_catalog.py --dry-run --no-verify --show   # 파싱 결과만 미리 확인
 python3 collect_catalog.py --use-listings  # 방금 모은 목록(tmp/) 재사용해 검증만 다시
 python3 collect_catalog.py --max-per-kind 105   # 종류별 상한(인기·주요 라인업 우선)

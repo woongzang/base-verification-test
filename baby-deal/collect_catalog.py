@@ -1,18 +1,21 @@
 #!/usr/bin/env python3
-"""베베프라이스 - 기저귀·분유 카테고리 자동 수집기.
+"""베베프라이스 - 기저귀·분유·물티슈 카테고리 자동 수집기.
 
-에누리 카테고리·브랜드 목록을 순회해 인기 상품 전부를 모으고, 상품명에서
-브랜드·라인업·단계·매수(g)를 파싱해 단가를 계산한 뒤, 상세 페이지를 실제로 열어
-살아 있는 상품만 data/prices.json 에 저장한다.
+에누리 카테고리·브랜드 목록을 병렬로 순회해 인기 상품 전부를 모으고, 상품명에서
+브랜드·라인업·단계·매수(g/장)를 파싱해 단가를 계산한 뒤, 상세 페이지를 실제로 열어
+살아 있는 상품만 data/prices.json 에 저장한다. 제품 썸네일도 함께 내려받아
+img/<sku>.jpg 로 보관한다(외부 CDN 핫링크 차단·지연 없이 항상 뜨게).
 
     python3 collect_catalog.py                  # 전체 수집 + 정적 산출물 갱신
     python3 collect_catalog.py --kind formula    # 분유만
+    python3 collect_catalog.py --kind wipes      # 물티슈만
     python3 collect_catalog.py --dry-run         # 파일 저장 없이 결과만
     python3 collect_catalog.py --no-verify       # 상세 검증 생략(파싱 점검용)
-    python3 collect_catalog.py --delay 1.2       # 요청 간격(초)
+    python3 collect_catalog.py --delay 0.3       # 요청 간격(초/스레드)
 
 수집 경로
   1) 카테고리 목록: price.enuri.com/list?category=... (인기순 40개 + 브랜드 필터 목록)
+     기저귀 1007, 물티슈 100709, 분유 100506 계열
   2) 브랜드 검색:   price.enuri.com/search?keyword=<브랜드> (브랜드별 인기 40개)
   두 경로의 합집합을 SKU로 중복 제거한다. (에누리 목록은 페이지네이션 URL을 제공하지 않아
   카테고리·하위 카테고리·브랜드 검색을 합쳐 상품 폭을 확보한다.)
@@ -22,7 +25,9 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime as dt
+import io
 import json
+import random
 import re
 import statistics
 import sys
@@ -31,8 +36,11 @@ import time
 import urllib.parse
 from pathlib import Path
 
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "data" / "prices.json"
+IMG_DIR = ROOT / "img"
 
 sys.path.insert(0, str(ROOT))
 import update_prices as up  # noqa: E402  (검증·파싱 규칙을 그대로 재사용)
@@ -66,7 +74,10 @@ SEARCH_URL = "https://price.enuri.com/search?keyword={q}"
 # 카테고리 진입점 (에누리 카테고리 ID)
 CATEGORIES = {
     "diaper": [
-        "1007",       # 기저귀/물티슈
+        "1007",       # 기저귀/물티슈 (물티슈는 parse_diaper 에서 걸러짐)
+    ],
+    "wipes": [
+        "100709",     # 물티슈
     ],
     "formula": [
         "100506",     # 분유
@@ -84,6 +95,13 @@ CATEGORIES = {
 
 # 카테고리 브랜드 목록만으로 부족한 라인업을 보강하는 검색어
 EXTRA_QUERIES = {
+    "wipes": [
+        "베베숲 물티슈", "페넬로페 물티슈", "브라운 물티슈", "순둥이 물티슈", "아이러브베베 물티슈",
+        "하기스 물티슈", "앙블랑 물티슈", "미엘 물티슈", "땡큐 물티슈", "그린핑거 물티슈",
+        "네츄럴오가닉 물티슈", "잘풀리는집 물티슈", "모나리자 물티슈", "깨끗한나라 물티슈",
+        "크리넥스 물티슈", "마더케이 물티슈", "리벤스 물티슈", "방그레 물티슈", "숨 물티슈",
+        "아기 물티슈 캡형", "신생아 물티슈", "물티슈 리필형", "물티슈 휴대용",
+    ],
     "formula": [
         "아이엠마더 첫100일", "임페리얼 첫100일", "파스퇴르 그랑노블", "LG 베비언스",
         "트루맘 뉴클래스", "위드맘", "킨더밀쉬", "앱솔루트 센서티브", "앱솔루트 본",
@@ -105,8 +123,43 @@ EXCLUDE = [
     "샘플", "체험", "휴대용", "케이스", "리필", "뽁뽁이", "포장", "무료배송", "사은품", "증정", "랜덤", "미개봉",
 ]
 
+# 물티슈: 카테고리 브랜드 필터가 260여 개로 잡화·청소용품까지 섞여 있어, 아기 물티슈 브랜드만 골라 쓴다.
+FIXED_BRANDS = {
+    "wipes": [
+        "베베숲", "페넬로페", "브라운", "순둥이", "아이러브베베", "하기스", "마미포코", "앙블랑",
+        "미엘", "땡큐", "그린핑거", "네츄럴오가닉", "잘풀리는집", "모나리자", "깨끗한나라", "크리넥스",
+        "마더케이", "리벤스", "방그레", "숨", "베베앙", "아망떼", "누누베베", "베베드피노", "아기숲",
+        "궁중비책", "네이처러브메레", "비브 어반네이처", "순수나라", "노브랜드", "코디", "베피스",
+        "동성", "제이웨이브", "아토마일드", "보솜이", "킨도", "엘프레리", "리베로", "몰텍스",
+    ],
+}
+
+# 물티슈가 아닌 것(청소·소독·화장실용·산업용)이 섞여 들어오는 것을 막는 제외 토큰
+WIPES_EXCLUDE = [
+    "소독", "알코올", "에탄올", "세정", "청소", "유리", "거울", "행주", "주방", "키친",
+    "렌즈", "안경", "자동차", "다용도", "만능", "화장실", "비데", "코인", "마스크", "손소독",
+    "기름", "때밀이", "욕실", "변기", "신발", "가전", "가구", "스크린", "모니터", "휴대폰",
+    "핸드폰", "키보드", "바닥", "물걸레", "밀대", "세탁", "얼룩", "티슈케이스", "케이스", "리필통",
+    "휴지", "화장지", "키친타월", "종이타월", "페이퍼타월", "디스펜서", "캔티슈", "박스티슈",
+    "미용", "메이크업", "클렌징", "페이스", "화장솜", "네일", "제거", "오일티슈",
+    "무료배송", "사은품", "증정", "샘플", "체험", "랜덤", "미개봉", "공병",
+]
+
+# 물티슈 포장 형태
+WIPE_TYPE = re.compile(r"(캡형|리필형|슬림캡|손잡이캡|원터치캡|캡|리필|휴대용|미니|슬림형)")
+WIPE_TYPE_MAP = {
+    "캡형": "캡형", "캡": "캡형", "슬림캡": "캡형", "손잡이캡": "캡형", "원터치캡": "캡형",
+    "리필형": "리필형", "리필": "리필형",
+    "휴대용": "휴대용", "미니": "휴대용", "슬림형": "휴대용",
+}
+
 # 인기 브랜드·라인업은 판매처 수와 무관하게 최소 1개(단계별)를 보장한다.
 KEY_LINEUPS = {
+    "wipes": [
+        "시그니처", "프리미어", "트러스트", "오리진", "프라임", "시어골드", "카밍", "본보야지",
+        "볼리드", "프르미에", "0퍼센트", "순둥이", "브라운 오리지널", "브라운 프리미엄", "엠보싱",
+        "그린핑거", "네츄럴오가닉", "앙블랑", "미엘", "땡큐", "잘풀리는집", "도톰한",
+    ],
     "formula": [
         "노발락 골드", "노발락 ac", "노발락 it", "노발락 ar", "카브리타", "홀레", "뢰벤짠",
         "압타밀 프로푸트라", "압타밀 프로누트라", "킨더밀쉬", "압타밀 컴포트", "압타밀 ha",
@@ -150,6 +203,22 @@ STAGE_WORDS = [
 
 DIAPER_TYPE = re.compile(r"(밴드형|밴드|팬티형|팬티|일자형|팬츠)")
 
+# 화면에 보여줄 단계 이름 — '대형'·'중형' 같은 표기를 '4단계(대형)'처럼 논리 순서로 통일한다.
+SHAPE_WORDS = ("소형", "중형", "대형", "특대형", "점보")
+
+
+def stage_display(stage, label: str) -> str:
+    if stage in (-1, None):
+        return "기타"
+    if label in ("신생아", "프레", "첫100일", "킨더밀쉬"):
+        return label
+    if label and re.match(r"\d+\s*-\s*\d+\s*단계", label):
+        return re.sub(r"\s+", "", label)
+    base = f"{int(stage)}단계" if float(stage).is_integer() else (label or "기타")
+    if label in SHAPE_WORDS:
+        return f"{base}({label})"
+    return base
+
 
 # ------------------------------------------------------------------ 수집
 def category_brands(html: str) -> list[str]:
@@ -172,58 +241,129 @@ def listing_items(html: str) -> list[dict]:
     return up.parse_item_list(html)
 
 
-def collect(kinds: list[str], delay: float) -> dict[str, list[dict]]:
-    """카테고리 + 브랜드 검색을 순회해 kind별 후보 목록을 모은다."""
+def collect(kinds: list[str], delay: float, workers: int = 6) -> dict[str, list[dict]]:
+    """카테고리 + 브랜드 검색을 병렬로 순회해 kind별 후보 목록을 모은다.
+
+    목록·검색 페이지는 서로 독립이므로 스레드풀로 동시에 받는다(스레드마다 조금씩
+    다른 간격을 두어 서버에 몰리지 않게 한다). 예전에는 페이지마다 1.1초씩 쉬여
+    전체 수집이 300초를 넘겼다.
+    """
     found: dict[str, dict[str, dict]] = {k: {} for k in kinds}
     brand_map: dict[str, list[str]] = {k: [] for k in kinds}
     stats = {"pages": 0, "queries": 0}
+    lock = threading.Lock()
 
-    def add(kind: str, items: list[dict], source: str) -> int:
-        new = 0
-        for it in items:
-            sku = it.get("sku")
-            if not sku or sku in found[kind]:
-                continue
-            found[kind][sku] = {**it, "source": source}
-            new += 1
-        return new
-
+    # 1) 각 카테고리 페이지 + 브랜드 목록
+    jobs: list[tuple[str, str, str]] = []  # (kind, url, label)
     for kind in kinds:
-        brands: list[str] = []
         for cat in CATEGORIES.get(kind, []):
-            url = LIST_URL.format(cat=cat)
-            try:
-                html = up.fetch(url)
-            except Exception as exc:  # noqa: BLE001
-                print(f"! 카테고리 {cat} 실패: {exc}", file=sys.stderr)
-                continue
-            stats["pages"] += 1
-            items = listing_items(html)
-            n = add(kind, items, f"category:{cat}")
-            cb = category_brands(html)
-            brands += cb
-            brand_map[kind] = list(dict.fromkeys(brand_map[kind] + cb))
-            print(f"· 카테고리 {cat}: {len(items)}개 (신규 {n})")
-            time.sleep(delay)
+            jobs.append((kind, LIST_URL.format(cat=cat), f"category:{cat}"))
 
-        queries = []
-        for b in dict.fromkeys([b for b in brands if b]):
-            queries.append(b)
-        queries += EXTRA_QUERIES.get(kind, [])
-        for q in dict.fromkeys(queries):
+    def run_categories() -> None:
+        def task(job):
+            kind, url, label = job
+            time.sleep(delay * (0.5 + random.random()))
+            try:
+                html = fetch_parallel(url, timeout=20)
+            except Exception as exc:  # noqa: BLE001
+                return job, None, f"{exc}"
+            return job, html, ""
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(workers, max(len(jobs), 1))) as pool:
+            for job, html, err in pool.map(task, jobs):
+                kind, _url, label = job
+                if html is None:
+                    print(f"! {label} 실패: {err}", file=sys.stderr)
+                    continue
+                with lock:
+                    if label.startswith("category"):
+                        stats["pages"] += 1
+                    items = listing_items(html)
+                    new = 0
+                    for it in items:
+                        sku = it.get("sku")
+                        if not sku or sku in found[kind]:
+                            continue
+                        found[kind][sku] = {**it, "source": label}
+                        new += 1
+                    brands = [b for b in FIXED_BRANDS.get(kind, [])] or category_brands(html)
+                    brand_map[kind] = list(dict.fromkeys(brand_map[kind] + brands))
+                    print(f"· {label}: {len(items)}개 (신규 {new}, 브랜드 {len(brand_map[kind])})")
+
+    run_categories()
+
+    # 2) 브랜드 검색 + 보강 검색어 (기저귀·분유는 카테고리 브랜드 전체가 대상)
+    search_jobs: list[tuple[str, str]] = []
+    for kind in kinds:
+        brands = brand_map.get(kind) or FIXED_BRANDS.get(kind, [])
+        queries = list(dict.fromkeys([b for b in brands if b] + EXTRA_QUERIES.get(kind, [])))
+        for q in queries:
+            search_jobs.append((kind, q))
+
+    def run_searches() -> None:
+        def task(job):
+            kind, q = job
+            time.sleep(delay * (0.5 + random.random()))
             url = SEARCH_URL.format(q=urllib.parse.quote(q))
             try:
-                html = up.fetch(url)
+                return job, fetch_parallel(url, timeout=20), ""
             except Exception as exc:  # noqa: BLE001
-                print(f"! 검색 '{q}' 실패: {exc}", file=sys.stderr)
-                continue
-            stats["queries"] += 1
-            n = add(kind, listing_items(html), f"search:{q}")
-            if n:
-                print(f"· 검색 '{q}': +{n}")
-            time.sleep(delay)
+                return job, None, f"{exc}"
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            for job, html, err in pool.map(task, search_jobs):
+                kind, q = job
+                if html is None:
+                    print(f"! 검색 '{q}' 실패: {err}", file=sys.stderr)
+                    continue
+                with lock:
+                    stats["queries"] += 1
+                    new = 0
+                    for it in listing_items(html):
+                        sku = it.get("sku")
+                        if not sku or sku in found[kind]:
+                            continue
+                        found[kind][sku] = {**it, "source": f"search:{q}"}
+                        new += 1
+                    if new:
+                        print(f"· 검색 '{q}': +{new}")
+
+    run_searches()
 
     return {k: list(v.values()) for k, v in found.items()}, brand_map, stats
+
+
+# ------------------------------------------------------------------ 썸네일
+def cache_image(sku: str, url: str, size: int = 220) -> str:
+    """상품 썸네일을 내려받아 img/<sku>.jpg 로 줄여 저장하고 상대 경로를 돌려준다.
+
+    에누리 이미지 CDN(img.danuri.io)은 직접 참조하면 403이 간헐적으로 나고, 외부
+    의존이라 느리다. 그래서 한 번만 받아 220px JPEG(≒10KB)로 줄여 우리 사이트에서
+    바로 서빙한다. 이미 있으면 다시 받지 않는다.
+    """
+    if not url:
+        return ""
+    IMG_DIR.mkdir(parents=True, exist_ok=True)
+    path = IMG_DIR / f"{sku}.jpg"
+    if path.exists() and path.stat().st_size > 800:
+        return f"img/{path.name}"
+    session = getattr(_TLS, "session", None)
+    if session is None:
+        session = _TLS.session = up.requests.Session()
+        session.headers.update(up.HEADERS)
+    try:
+        res = session.get(url, timeout=20, headers={"Referer": "https://price.enuri.com/"})
+        if res.status_code != 200 or len(res.content) < 500:
+            return ""
+        img = Image.open(io.BytesIO(res.content))
+        img = img.convert("RGBA")
+        canvas = Image.new("RGB", img.size, "#FFFFFF")
+        canvas.paste(img, mask=img.split()[-1])
+        canvas.thumbnail((size, size), Image.LANCZOS)
+        canvas.save(path, "JPEG", quality=82, optimize=True, progressive=True)
+        return f"img/{path.name}"
+    except Exception:  # noqa: BLE001 - 썸네일 실패는 카드 플레이스홀더로 대체
+        return ""
 
 
 # ------------------------------------------------------------------ 파싱
@@ -363,6 +503,43 @@ def lineup_key(parsed: dict) -> str:
     return re.sub(r"\s+", "", parsed["lineup"]).lower()
 
 
+def parse_wipes(name: str, brands: list[str]) -> dict | None:
+    """아기 물티슈 상품명을 브랜드·라인업·포장형태·총 장수로 나눈다."""
+    low = name.lower()
+    if any(x in low for x in WIPES_EXCLUDE):
+        return None
+    if not re.search(r"물티슈|아기티슈|티슈", name):
+        return None
+    pack, pack_label = up.parse_wipes_count(name)
+    if not pack:
+        return None
+    brand, rest = find_brand(name, brands)
+    m = WIPE_TYPE.search(name)
+    type_ = WIPE_TYPE_MAP.get(m.group(1)) if m else None
+
+    lineup = rest
+    lineup = re.sub(r"\s+", " ", lineup)
+    lineup = re.sub(r"\[\s*\d+\s*팩\s*\]", " ", lineup)
+    lineup = re.sub(r"\d+\s*[xX×]\s*\d+\s*팩", " ", lineup)
+    lineup = re.sub(r"\d+\s*(?:매|장|팩)", " ", lineup)
+    lineup = re.sub(r"(?:캡형|리필형|슬림캡|손잡이캡|원터치캡|캡|리필|휴대용|미니|슬림형)", " ", lineup)
+    lineup = lineup.replace("물티슈", " ").replace("아기티슈", " ").replace("티슈", " ")
+    lineup = YEAR_TOKEN.sub(" ", lineup)
+    lineup = NEW_TOKEN.sub("", lineup)
+    lineup = LINEUP_NOISE.sub(" ", lineup)
+    lineup = re.sub(r"\s+", " ", lineup).strip(" -·,/")
+    lineup = NOISE_SUFFIX.sub(" ", lineup)
+    lineup = lineup.split("/")[0]
+    lineup = tidy(lineup)
+    if not lineup:
+        lineup = "기본"
+    return {
+        "name": name, "kind": "wipes", "brand": brand, "lineup": lineup, "line": lineup,
+        "stage": -1, "stage_label": "",
+        "type": type_, "pack": pack, "pack_label": pack_label,
+    }
+
+
 def must_tokens(parsed: dict) -> list[str]:
     """상세 페이지 제목에서 확인할 토큰(브랜드·라인업·단계·타입)."""
     tokens = [parsed["brand"]]
@@ -374,6 +551,11 @@ def must_tokens(parsed: dict) -> list[str]:
         tokens.append(stage_label)
     if parsed.get("type"):
         tokens.append(parsed["type"])
+    # 물티슈는 매수·팩 수까지 같아야 단가가 맞는다(다른 구성의 상세 페이지가 잠히는 것을 막음)
+    if parsed.get("kind") == "wipes":
+        tokens.append("물티슈")
+        for part in re.findall(r"\d+팩|\d+매", parsed.get("pack_label", "")):
+            tokens.append(part)
     # 중복·부분문자열 정리
     out: list[str] = []
     for t in tokens:
@@ -399,10 +581,13 @@ def build_candidate(kind: str, parsed: dict, entry: dict) -> dict:
 def group_candidates(kind: str, entries: list[dict], brands: list[str]) -> dict[tuple, list[dict]]:
     groups: dict[tuple, list[dict]] = {}
     lo, hi = up.UNIT_BOUNDS[kind]
+    parser = {"diaper": parse_diaper, "formula": parse_formula, "wipes": parse_wipes}[kind]
     for e in entries:
-        parsed = parse_diaper(e["name"], brands) if kind == "diaper" else parse_formula(e["name"], brands)
+        parsed = parser(e["name"], brands)
         if not parsed:
             continue
+        if kind == "wipes" and parsed["brand"] not in set(FIXED_BRANDS["wipes"]):
+            continue  # 잡화·청소용품 브랜드가 섞여 들어오는 것을 막는다
         unit = e["price"] / parsed["pack"] * (100 if kind == "formula" else 1)
         if not lo <= unit <= hi:
             continue
@@ -510,7 +695,7 @@ def choose_and_verify(
     else:
         # 1차: 각 상품의 최저가 후보를 병렬로 검증한다.
         def check(cand: dict) -> tuple[dict | None, str]:
-            time.sleep(delay)
+            time.sleep(delay * (0.5 + random.random()))
             try:
                 html = fetch_parallel(cand["url"] or up.CATALOG_URL.format(sku=cand["sku"]))
             except Exception as exc:  # noqa: BLE001
@@ -520,6 +705,7 @@ def choose_and_verify(
                 return None, info
             cand["page_title"] = info
             cand["catalog"] = up.parse_catalog(html)
+            cand["image_local"] = cache_image(cand["sku"], cand.get("image") or "")
             return cand, ""
 
         pending: list[tuple[tuple, list[dict]]] = []
@@ -557,6 +743,7 @@ def choose_and_verify(
             "line": p["line"],
             "stage": p["stage"],
             "stage_label": p["stage_label"],
+            "stage_display": stage_display(p["stage"], p["stage_label"]),
             "type": p["type"],
             "rating": cand.get("rating"),
             "must": cand["must"],
@@ -568,17 +755,19 @@ def choose_and_verify(
 # ------------------------------------------------------------------ main
 def main() -> int:
     ap = argparse.ArgumentParser(description="베베프라이스 카테고리 자동 수집")
-    ap.add_argument("--kind", choices=["diaper", "formula"], help="한 종류만 수집")
+    ap.add_argument("--kind", choices=["diaper", "formula", "wipes"], help="한 종류만 수집")
     ap.add_argument("--dry-run", action="store_true", help="파일 저장 없이 결과만 출력")
     ap.add_argument("--no-verify", action="store_true", help="상세 페이지 검증 생략")
-    ap.add_argument("--delay", type=float, default=1.1, help="요청 간 대기(초)")
+    ap.add_argument("--delay", type=float, default=0.35, help="스레드별 요청 간 대기(초)")
     ap.add_argument("--max-per-kind", type=int, default=110, help="종류별 최대 상품 수(인기·판매처 수 기준)")
+    ap.add_argument("--wipes-max", type=int, default=60, help="물티슈 최대 상품 수")
+    ap.add_argument("--workers", type=int, default=6, help="수집·검증 병렬 스레드 수")
     ap.add_argument("--save-listings", action="store_true", help="수집한 목록을 tmp/에 저장(파싱 튜닝용)")
     ap.add_argument("--use-listings", action="store_true", help="tmp/에 저장된 목록 재사용")
     ap.add_argument("--show", action="store_true", help="선택된 상품 목록 출력")
     args = ap.parse_args()
 
-    kinds = [args.kind] if args.kind else ["diaper", "formula"]
+    kinds = [args.kind] if args.kind else ["diaper", "wipes", "formula"]
     started = time.time()
 
     cache = {k: ROOT / "tmp" / f"listings_{k}.json" for k in kinds}
@@ -591,7 +780,7 @@ def main() -> int:
         print("=== 1) 저장된 목록 재사용 ===")
     else:
         print("=== 1) 카테고리·브랜드 목록 수집 ===")
-        found, brand_map, stats = collect(kinds, args.delay)
+        found, brand_map, stats = collect(kinds, args.delay, args.workers)
         if args.save_listings:
             for k in kinds:
                 cache[k].parent.mkdir(exist_ok=True)
@@ -608,16 +797,31 @@ def main() -> int:
             brands = category_brands(up.fetch(LIST_URL.format(cat=CATEGORIES[kind][0])))
         groups = group_candidates(kind, found[kind], brands)
         total_groups = len(groups)
-        groups = select_groups(groups, args.max_per_kind, 1 if kind == "formula" else 5, KEY_LINEUPS.get(kind))
+        limit = args.wipes_max if kind == "wipes" else args.max_per_kind
+        floor = 1 if kind == "formula" else (3 if kind == "wipes" else 5)
+        groups = select_groups(groups, limit, floor, KEY_LINEUPS.get(kind))
         print(f"· {kind}: 후보 {len(found[kind])}개 → 상품 조합 {total_groups}개 중 {len(groups)}개 수집")
-        items, failed = choose_and_verify(kind, groups, args.delay, not args.no_verify, today)
+        items, failed = choose_and_verify(kind, groups, args.delay, not args.no_verify, today, args.workers)
         print(f"  → 살아있는 상품 {len(items)}개 · 실패 {len(failed)}건")
         all_items += items
         all_failed += failed
         time.sleep(args.delay)
 
-    all_items.sort(key=lambda i: (0 if i["kind"] == "diaper" else 1, i["brand"], i["lineup"], i["stage"]))
+    # 한 종류만 갱신해도 나머지 종류의 기존 데이터는 그대로 둔다.
+    if args.kind and DATA_PATH.exists():
+        try:
+            prev = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+            keep = [i for i in prev.get("items", []) if i.get("kind") != args.kind]
+            if keep:
+                all_items += keep
+                print(f"· 기존 {len(keep)}종(다른 카테고리) 유지")
+        except (OSError, json.JSONDecodeError):
+            pass
+
+    order = {"diaper": 0, "wipes": 1, "formula": 2}
+    all_items.sort(key=lambda i: (order.get(i["kind"], 9), i["brand"], i["lineup"], i["stage"]))
     diapers = [i for i in all_items if i["kind"] == "diaper"]
+    wipes = [i for i in all_items if i["kind"] == "wipes"]
     formulas = [i for i in all_items if i["kind"] == "formula"]
     payload = {
         "service": "베베프라이스",
@@ -629,7 +833,7 @@ def main() -> int:
             "url": "https://www.enuri.com",
             "method": "공개 카테고리·브랜드별 인기 상품의 최저가를 수집·검증해 단가로 환산",
         },
-        "counts": {"diaper": len(diapers), "formula": len(formulas), "stale": 0},
+        "counts": {"diaper": len(diapers), "wipes": len(wipes), "formula": len(formulas), "stale": 0},
         "notice": "표시 가격은 수집 시점의 최저가이며, 배송비·쿠폰·재고에 따라 달라질 수 있습니다.",
         "items": all_items,
         "errors": all_failed,
@@ -637,9 +841,9 @@ def main() -> int:
         "duration_sec": round(time.time() - started, 1),
     }
 
-    print(f"\n=== 결과: 기저귀 {len(diapers)}종 · 분유 {len(formulas)}종 · 총 {len(all_items)}종 "
+    print(f"\n=== 결과: 기저귀 {len(diapers)}종 · 물티슈 {len(wipes)}종 · 분유 {len(formulas)}종 · 총 {len(all_items)}종 "
           f"({payload['duration_sec']}초) ===")
-    brands_by_kind = {k: sorted({i["brand"] for i in all_items if i["kind"] == k}) for k in ("diaper", "formula")}
+    brands_by_kind = {k: sorted({i["brand"] for i in all_items if i["kind"] == k}) for k in ("diaper", "wipes", "formula")}
     for k, v in brands_by_kind.items():
         print(f"- {k} 브랜드 {len(v)}개: {', '.join(v)}")
     if all_failed:
@@ -649,7 +853,7 @@ def main() -> int:
         for it in all_items:
             print(f"  {it['kind'][0].upper()} {it['brand']} · {it['lineup']} · {it['stage_label']}"
                   f" {'· ' + it['type'] if it.get('type') else ''} | {it['pack_label']} | {it['total_price']:,}원"
-                  f" | {it['unit_price']:,.0f}원/{'100g' if it['kind'] == 'formula' else '장'} | {it.get('offer_count')}곳")
+                  f" | {it['unit_price']:,.0f}{up.UNIT_TEXT[it['kind']]} | {it.get('offer_count')}곳")
 
     if args.dry_run:
         print("(dry-run: 파일을 쓰지 않았습니다)")
