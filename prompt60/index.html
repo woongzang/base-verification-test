@@ -528,6 +528,13 @@
   .ser-price small{font-size:11.5px;font-weight:600;color:var(--ink-3);margin-left:3px;letter-spacing:0}
   .ser .btn{margin-left:auto}
   @media (max-width:420px){.ser .btn{margin-left:0;width:100%}}
+  .ser.soon{border-style:dashed;background:var(--bg-soft);box-shadow:none}
+  .ser.soon h3{color:var(--ink-2)}
+  .ser-soon-tag{
+    font-size:11px;font-weight:800;letter-spacing:.02em;color:var(--ink-3);
+    background:var(--surface-2);border:1px dashed var(--line-strong);
+    border-radius:999px;padding:3px 9px;
+  }
 
   /* ---------- mobile sticky bar ---------- */
   .mbar{
@@ -977,9 +984,9 @@
   <section class="sec" id="series">
     <div class="wrap">
       <div class="sec-head">
-        <span class="eyebrow">같은 시리즈 · 4종</span>
+        <span class="eyebrow">같은 시리즈 · 5종 (1종 준비 중)</span>
         <h2>쓰는 사람에 맞는 것만 골라 받으세요</h2>
-        <p>모두 대괄호 [ ]만 바꿔 쓰는 복붙 문장 형식입니다. 이 페이지의 60선과 함께 자영업·직장인용 40선을 검로드에서 $7로 받습니다.</p>
+        <p>모두 대괄호 [ ]만 바꿔 쓰는 복붙 문장 형식입니다. 이 페이지의 60선과 함께 자영업·직장인용 40선을 검로드에서 $7로 받습니다. 영어판 자영업 40선은 게시 준비 중이라 지금은 자리만 잡아 두었습니다.</p>
       </div>
 
       <div class="series-grid">
@@ -1035,6 +1042,27 @@
           </div>
         </article>
 
+        <!-- 영어판 자영업 40선: 검로드 게시가 끝나면 아래 aria-disabled 버튼을
+             <a class="btn btn-ghost" href="[게시 링크]" target="_blank" rel="noopener">Gumroad에서 받기</a>
+             로 바꾸고, article 의 .soon 클래스와 .ser-soon-tag 를 지운다. -->
+        <article class="ser soon">
+          <div class="ser-top">
+            <span class="ser-soon-tag">준비 중 · Coming Soon</span>
+            <span class="ser-kind">영어 · 40선</span>
+          </div>
+          <h3>40 AI Prompts for Small Business Owners</h3>
+          <p>English Edition · PDF 11쪽 + 엑셀 검색표 · 자영업 마케팅·고객응대·운영 40선. 자영업 40선의 영어판으로, 해외 고객을 상대하는 가게에서 바로 쓰는 판입니다.</p>
+          <div class="ser-meta">
+            <span>PDF 11쪽</span>
+            <span>엑셀 검색표</span>
+            <span>English</span>
+          </div>
+          <div class="ser-foot">
+            <span class="ser-price">$7<small>USD</small></span>
+            <span class="btn btn-ghost" aria-disabled="true">검로드 게시 준비 중</span>
+          </div>
+        </article>
+
         <article class="ser">
           <div class="ser-top">
             <span class="ser-kind">한국어 · 40선</span>
@@ -1053,7 +1081,7 @@
         </article>
       </div>
 
-      <p class="price-note">표시한 금액은 검로드 판매가($7)이고, 실제 결제 통화와 세금은 검로드 결제 화면에서 확인됩니다. 크몽 원화 구매(10,000원~)는 60선 한국어판만 열립니다.</p>
+      <p class="price-note">표시한 금액은 검로드 판매가($7)이고, 실제 결제 통화와 세금은 검로드 결제 화면에서 확인됩니다. 크몽 원화 구매(10,000원~)는 60선 한국어판만 열립니다. 영어판 자영업 40선은 검로드 게시가 끝나면 이 자리에서 바로 링크가 열립니다.</p>
     </div>
   </section>
 
@@ -1215,7 +1243,7 @@
           <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/rwgoyj" target="_blank" rel="noopener">지금 바로 구매하기 (Gumroad · $7)</a>
           <a class="btn btn-ghost" href="#preview">10개 분야 미리보기</a>
         </div>
-        <p class="fine">STANDARD 10,000원 · DELUXE 15,000원 · PREMIUM 20,000원 · 검로드 $7 즉시 구매<br>영어판은 <a href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">Gumroad · $7</a>, 자영업·직장인 40선은 <a href="#series">시리즈 4종</a>에서 따로 받습니다</p>
+        <p class="fine">STANDARD 10,000원 · DELUXE 15,000원 · PREMIUM 20,000원 · 검로드 $7 즉시 구매<br>영어판은 <a href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">Gumroad · $7</a>, 자영업·직장인 40선은 <a href="#series">시리즈 5종</a>에서 따로 받고, 영어판 자영업 40선은 준비 중입니다</p>
       </div>
     </div>
   </section>
