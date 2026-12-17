@@ -1,0 +1,1103 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 비서에게 일 맡기는 법 — 실전 프롬프트 60선</title>
+<meta name="description" content="일상·일정·돈 관리·쇼핑 비교·콘텐츠 제작까지 10개 분야, 상황만 바꿔 넣으면 바로 쓰는 복붙 프롬프트 60개. 13쪽 PDF, 10,000원부터.">
+<meta name="theme-color" content="#f7f7f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1013" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="AI 비서에게 일 맡기는 법 — 실전 프롬프트 60선">
+<meta property="og:description" content="10개 분야 60개 복붙 프롬프트. 입력 예시까지 정리한 13쪽 PDF.">
+<meta name="robots" content="noindex">
+<style>
+  /* 자체 포함 폰트: 같은 화면이 어느 기기에서나 나오도록 서브셋을 함께 둡니다. */
+  @font-face{
+    font-family:"Prompt60 Sans";
+    src:url("assets/NotoSansKR-400-subset.woff") format("woff");
+    font-weight:400;font-style:normal;font-display:swap;
+  }
+  @font-face{
+    font-family:"Prompt60 Sans";
+    src:url("assets/NotoSansKR-400-subset.woff") format("woff");
+    font-weight:500;font-style:normal;font-display:swap;
+  }
+  @font-face{
+    font-family:"Prompt60 Sans";
+    src:url("assets/NotoSansKR-700-subset.woff") format("woff");
+    font-weight:600;font-style:normal;font-display:swap;
+  }
+  @font-face{
+    font-family:"Prompt60 Sans";
+    src:url("assets/NotoSansKR-700-subset.woff") format("woff");
+    font-weight:700;font-style:normal;font-display:swap;
+  }
+  @font-face{
+    font-family:"Prompt60 Sans";
+    src:url("assets/NotoSansKR-700-subset.woff") format("woff");
+    font-weight:800;font-style:normal;font-display:swap;
+  }
+  @font-face{
+    font-family:"Prompt60 Sans";
+    src:url("assets/NotoSansKR-700-subset.woff") format("woff");
+    font-weight:900;font-style:normal;font-display:swap;
+  }
+
+  :root{
+    color-scheme: light;
+    --bg:#f7f7f4;
+    --bg-soft:#f0f1ec;
+    --surface:#ffffff;
+    --surface-2:#f4f5f1;
+    --ink:#12151a;
+    --ink-2:#4b5158;
+    --ink-3:#6c737b;
+    --line:#e2e4de;
+    --line-strong:#cfd2cb;
+    --accent:#0e7a68;
+    --accent-soft:#e6f2ee;
+    --accent-ink:#0a5a4d;
+    --warm:#f6efe3;
+    --btn-bg:#12151a;
+    --btn-ink:#ffffff;
+    --shadow-sm:0 1px 2px rgba(18,21,26,.05),0 1px 1px rgba(18,21,26,.03);
+    --shadow-md:0 10px 30px -12px rgba(18,21,26,.18),0 2px 6px rgba(18,21,26,.04);
+    --shadow-lg:0 40px 80px -40px rgba(18,21,26,.35);
+    --radius:18px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      color-scheme: dark;
+      --bg:#0d1013;
+      --bg-soft:#11151a;
+      --surface:#171c21;
+      --surface-2:#1d2329;
+      --ink:#f1f3f1;
+      --ink-2:#a8b0b6;
+      --ink-3:#7d868e;
+      --line:#282f36;
+      --line-strong:#39424a;
+      --accent:#54d3b8;
+      --accent-soft:#122b27;
+      --accent-ink:#8ce8d3;
+      --warm:#2a241b;
+      --btn-bg:#f1f3f1;
+      --btn-ink:#12151a;
+      --shadow-sm:0 1px 2px rgba(0,0,0,.4);
+      --shadow-md:0 12px 34px -16px rgba(0,0,0,.7),0 2px 6px rgba(0,0,0,.4);
+      --shadow-lg:0 40px 90px -40px rgba(0,0,0,.9);
+    }
+  }
+
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    *{animation:none !important;transition:none !important}
+  }
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Prompt60 Sans","Pretendard","Pretendard Variable",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR","Malgun Gothic",system-ui,"Segoe UI",Roboto,sans-serif;
+    font-size:16px;
+    line-height:1.7;
+    letter-spacing:-0.01em;
+    word-break:keep-all;
+    overflow-wrap:break-word;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,h4{margin:0;letter-spacing:-0.035em;line-height:1.24;font-weight:800}
+  p{margin:0}
+  ul{margin:0;padding:0;list-style:none}
+  a{color:inherit;text-decoration:none}
+  strong{font-weight:700}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+
+  .wrap{width:min(1120px,calc(100% - 40px));margin-inline:auto}
+  @media (max-width:520px){.wrap{width:calc(100% - 32px)}}
+
+  /* ---------- header ---------- */
+  .site-head{
+    position:sticky;top:0;z-index:50;
+    backdrop-filter:saturate(150%) blur(14px);
+    -webkit-backdrop-filter:saturate(150%) blur(14px);
+    background:color-mix(in srgb, var(--bg) 84%, transparent);
+    border-bottom:1px solid var(--line);
+  }
+  .site-head .wrap{display:flex;align-items:center;gap:16px;height:64px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:15.5px;letter-spacing:-0.03em}
+  .brand-mark{
+    width:28px;height:28px;border-radius:9px;flex:0 0 auto;
+    display:grid;place-items:center;
+    background:var(--btn-bg);color:var(--btn-ink);
+    font-size:12.5px;font-weight:800;letter-spacing:-0.04em;
+  }
+  .brand small{display:block;font-size:11.5px;font-weight:600;color:var(--ink-3);letter-spacing:0;line-height:1.2}
+  .nav{display:flex;gap:2px;margin-left:auto}
+  .nav a{
+    font-size:14px;color:var(--ink-2);padding:8px 12px;border-radius:9px;
+    transition:background .18s,color .18s;
+  }
+  .nav a:hover{background:var(--surface-2);color:var(--ink)}
+  .head-cta{
+    margin-left:8px;font-size:13.5px;font-weight:700;
+    padding:9px 16px;border-radius:999px;
+    background:var(--btn-bg);color:var(--btn-ink);
+    white-space:nowrap;box-shadow:var(--shadow-sm);
+    transition:transform .18s,opacity .18s;
+  }
+  .head-cta:hover{transform:translateY(-1px);opacity:.92}
+  @media (max-width:820px){
+    .nav{display:none}
+    .head-cta{margin-left:auto}
+  }
+  @media (max-width:420px){
+    .brand small{display:none}
+    .head-cta{padding:8px 13px;font-size:12.5px}
+  }
+
+  /* ---------- hero ---------- */
+  .hero{position:relative;overflow:hidden;padding:60px 0 34px}
+  .hero::before{
+    content:"";position:absolute;inset:-30% -10% auto -10%;height:520px;
+    background:
+      radial-gradient(46% 60% at 22% 30%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+      radial-gradient(38% 52% at 78% 8%, color-mix(in srgb, #d9a35b 14%, transparent), transparent 72%);
+    filter:blur(6px);pointer-events:none;
+  }
+  .hero .wrap{position:relative}
+  .hero-grid{display:grid;grid-template-columns:1.04fr .96fr;gap:56px;align-items:center}
+  @media (max-width:940px){
+    .hero-grid{grid-template-columns:1fr;gap:36px}
+    .hero{padding:40px 0 28px}
+  }
+
+  .badge{
+    display:inline-flex;align-items:center;gap:8px;
+    border:1px solid var(--line-strong);background:var(--surface);
+    color:var(--ink-2);font-size:12.5px;font-weight:600;letter-spacing:0;
+    padding:6px 13px 6px 9px;border-radius:999px;box-shadow:var(--shadow-sm);
+  }
+  .badge .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+
+  h1{font-size:clamp(32px,4.9vw,55px);margin:18px 0 0}
+  h1 .line2{display:block;color:var(--ink-2);font-weight:800}
+  h1 .accent{
+    display:inline-block;position:relative;
+    background:linear-gradient(180deg,transparent 62%,color-mix(in srgb,var(--accent) 30%,transparent) 62%);
+    padding:0 2px;
+  }
+  .hero-lead{margin-top:18px;font-size:16.5px;color:var(--ink-2);max-width:36em}
+  @media (max-width:520px){.hero-lead{font-size:15.5px;line-height:1.72}}
+  .hero-lead b{color:var(--ink);font-weight:700}
+
+  .cta-row{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    font-size:15px;font-weight:700;letter-spacing:-0.02em;
+    padding:14px 22px;border-radius:13px;border:1px solid transparent;
+    transition:transform .18s,box-shadow .18s,background .18s,opacity .18s;
+    cursor:pointer;text-align:center;
+  }
+  .btn-primary{background:var(--btn-bg);color:var(--btn-ink);box-shadow:var(--shadow-md)}
+  .btn-primary:hover{transform:translateY(-1px)}
+  .btn-ghost{background:var(--surface);color:var(--ink);border-color:var(--line-strong);box-shadow:var(--shadow-sm)}
+  .btn-ghost:hover{background:var(--surface-2)}
+  .btn .arrow{font-size:14px;opacity:.65}
+  .btn[aria-disabled="true"]{
+    cursor:default;box-shadow:none;
+    background:var(--surface-2);color:var(--ink-3);
+    border:1px dashed var(--line-strong);font-weight:600;
+  }
+  .btn[aria-disabled="true"]:hover{transform:none;background:var(--surface-2)}
+
+  .hero-note{margin-top:14px;font-size:13px;color:var(--ink-3);display:flex;align-items:center;gap:7px}
+  .hero-note svg{flex:0 0 auto;opacity:.7}
+
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px;padding-top:22px;border-top:1px solid var(--line)}
+  .meta{font-size:12.8px;color:var(--ink-2);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px}
+  .meta b{color:var(--ink);font-weight:700}
+
+  /* ---------- mock ---------- */
+  .mock-wrap{position:relative;padding:10px 0 10px 0}
+  .mock{
+    position:relative;border-radius:22px;border:1px solid var(--line);
+    background:var(--surface);box-shadow:var(--shadow-lg);overflow:hidden;
+    transform:rotate(-.6deg);
+  }
+  .mock-top{
+    display:flex;align-items:center;gap:6px;
+    padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surface-2);
+  }
+  .mock-top i{width:9px;height:9px;border-radius:50%;background:var(--line-strong);display:block}
+  .mock-top span{margin-left:auto;font-size:11.5px;color:var(--ink-3);letter-spacing:0}
+  .mock-body{padding:20px 18px 22px;display:grid;gap:12px}
+  .bubble{max-width:88%;padding:12px 14px;border-radius:14px;font-size:13.2px;line-height:1.62;letter-spacing:-.005em;word-break:normal;overflow-wrap:anywhere}
+  .bubble.me{margin-left:auto;background:var(--btn-bg);color:var(--btn-ink);border-bottom-right-radius:5px}
+  .bubble.ai{background:var(--surface-2);border:1px solid var(--line);border-bottom-left-radius:5px;color:var(--ink-2)}
+  .bubble .ph{background:color-mix(in srgb, currentColor 20%, transparent);border-radius:4px;padding:0 2px;font-weight:700;color:inherit}
+  .bubble.ai .skeleton{display:grid;gap:7px;margin-top:9px}
+  .bubble.ai .skeleton i{display:block;height:7px;border-radius:4px;background:var(--line-strong);opacity:.55}
+  .bubble.ai .skeleton i:nth-child(1){width:92%}
+  .bubble.ai .skeleton i:nth-child(2){width:78%}
+  .bubble.ai .skeleton i:nth-child(3){width:84%}
+  .bubble.ai .skeleton i:nth-child(4){width:56%}
+  .mock-tag{
+    position:absolute;right:-6px;bottom:-14px;
+    background:var(--accent);color:#fff;
+    font-size:12px;font-weight:700;letter-spacing:-.01em;
+    padding:8px 14px;border-radius:999px;box-shadow:0 10px 24px -12px rgba(14,122,104,.9);
+  }
+  @media (prefers-color-scheme: dark){.mock-tag{color:#08120f}}
+  @media (max-width:940px){
+    .mock{transform:none}
+    .mock-tag{right:8px;bottom:-12px}
+  }
+
+  /* ---------- stats strip ---------- */
+  .stats{margin-top:44px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .stats .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+  .stat{padding:20px 18px;border-left:1px solid var(--line)}
+  .stat:first-child{border-left:0;padding-left:0}
+  .stat b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:800;letter-spacing:-.04em;line-height:1.2}
+  .stat span{display:block;font-size:12.5px;color:var(--ink-3);margin-top:3px;letter-spacing:0}
+  @media (max-width:640px){
+    .stats .wrap{grid-template-columns:repeat(2,1fr)}
+    .stat{padding:16px 14px}
+    .stat:nth-child(odd){border-left:0;padding-left:0}
+    .stat:nth-child(-n+2){border-bottom:1px solid var(--line)}
+  }
+
+  /* ---------- section basics ---------- */
+  section{scroll-margin-top:80px}
+  .sec{padding:78px 0}
+  @media (max-width:640px){.sec{padding:56px 0}}
+  .sec-head{max-width:40em}
+  .eyebrow{
+    font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--accent-ink);display:flex;align-items:center;gap:9px;margin-bottom:14px;
+  }
+  .eyebrow::after{content:"";height:1px;width:34px;background:currentColor;opacity:.35}
+  .sec-head h2{font-size:clamp(24px,3.2vw,34px)}
+  .sec-head p{margin-top:12px;color:var(--ink-2);font-size:15.5px;max-width:34em}
+
+  /* ---------- problems ---------- */
+  .problems{background:var(--bg-soft);border-block:1px solid var(--line)}
+  .prob-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:34px}
+  .prob{
+    background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 18px;
+    box-shadow:var(--shadow-sm);
+  }
+  .prob .q{font-size:26px;line-height:1;color:var(--accent);font-weight:800;opacity:.9}
+  .prob h3{font-size:15px;margin-top:14px;letter-spacing:-.03em}
+  .prob p{font-size:13.4px;color:var(--ink-2);margin-top:7px;line-height:1.66}
+  @media (max-width:900px){.prob-grid{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:420px){.prob-grid{grid-template-columns:1fr}}
+
+  /* ---------- fields ---------- */
+  .field-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:36px}
+  @media (max-width:1080px){.field-grid{grid-template-columns:repeat(4,1fr)}}
+  @media (max-width:860px){.field-grid{grid-template-columns:repeat(3,1fr)}}
+  @media (max-width:700px){.field-grid{grid-template-columns:repeat(2,1fr)}}
+  @media (max-width:360px){.field-grid{grid-template-columns:1fr}}
+
+  .field{
+    position:relative;
+    display:flex;flex-direction:column;
+    background:var(--surface);border:1px solid var(--line);border-radius:16px;
+    padding:16px 15px 15px;box-shadow:var(--shadow-sm);
+    transition:transform .2s,box-shadow .2s,border-color .2s;
+  }
+  .field:hover{transform:translateY(-3px);box-shadow:var(--shadow-md);border-color:var(--line-strong)}
+  .field-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .ficon{
+    width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+    background:var(--accent-soft);color:var(--accent-ink);flex:0 0 auto;
+  }
+  .ficon svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .count{font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.02em;white-space:nowrap}
+  .field h3{font-size:14.5px;margin-top:13px;letter-spacing:-.03em;line-height:1.35}
+  .field ul{margin-top:9px;display:grid;gap:5px}
+  .field li{font-size:12.6px;color:var(--ink-2);line-height:1.5;padding-left:12px;position:relative}
+  .field li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--accent);opacity:.55}
+  .field .more{margin-top:auto;padding-top:10px;font-size:11.5px;color:var(--ink-3);letter-spacing:0}
+
+  .fields-foot{
+    margin-top:20px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;
+    font-size:13px;color:var(--ink-3);
+  }
+
+  /* ---------- sample prompts ---------- */
+  .sample{background:var(--bg-soft);border-block:1px solid var(--line)}
+  .sample-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:34px}
+  @media (max-width:880px){.sample-grid{grid-template-columns:1fr}}
+  .code-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:18px;
+    box-shadow:var(--shadow-sm);overflow:hidden;display:flex;flex-direction:column;
+  }
+  .code-head{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:12px 16px;border-bottom:1px solid var(--line);background:var(--surface-2);
+  }
+  .code-head b{font-size:12.5px;letter-spacing:-.01em}
+  .code-head span{font-size:11.5px;color:var(--ink-3);letter-spacing:0}
+  .code-body{flex:1;padding:18px 16px;font-size:13.2px;line-height:1.85;color:var(--ink-2);letter-spacing:-.005em;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+  .code-body mark{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--ink);font-weight:700;border-radius:3px;padding:0 2px}
+  .code-note{padding:11px 16px;border-top:1px dashed var(--line);font-size:12px;color:var(--ink-3);letter-spacing:0}
+
+  /* ---------- pricing ---------- */
+  .pricing-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px}
+  .buybar{
+    margin-top:30px;display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;
+    padding:20px 22px;border-radius:18px;background:var(--surface);
+    border:1px solid color-mix(in srgb,var(--accent) 40%,var(--line));box-shadow:var(--shadow-sm);
+  }
+  .buybar-txt{flex:1 1 320px}
+  .buybar-txt b{font-size:15px;letter-spacing:-.02em}
+  .buybar-txt p{margin-top:5px;font-size:13.2px;color:var(--ink-2);line-height:1.62}
+  .buybar-actions{display:flex;flex-wrap:wrap;gap:10px}
+  @media (max-width:640px){.buybar{padding:18px 16px}.buybar-actions{width:100%}.buybar-actions .btn{width:100%}}
+
+  .plans{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:20px}
+  @media (max-width:980px){.plans{grid-template-columns:1fr}}
+  @media (max-width:980px){.plan .desc{min-height:0}}
+  .plan{
+    position:relative;display:flex;flex-direction:column;
+    background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:26px 24px 24px;
+    box-shadow:var(--shadow-sm);
+  }
+  .plan.featured{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));box-shadow:var(--shadow-md)}
+  .plan .tag{
+    position:absolute;top:-11px;left:24px;
+    background:var(--accent);color:#fff;font-size:11.5px;font-weight:800;
+    padding:4px 11px;border-radius:999px;letter-spacing:.01em;
+  }
+  @media (prefers-color-scheme: dark){.plan .tag{color:#08120f}}
+  .plan-name{font-size:12.5px;font-weight:800;letter-spacing:.13em;color:var(--ink-3);text-transform:uppercase}
+  .plan h3{font-size:19px;margin-top:9px;letter-spacing:-.03em}
+  .plan .price{margin-top:16px;display:flex;align-items:baseline;gap:6px}
+  .plan .price b{font-size:clamp(28px,3.4vw,36px);letter-spacing:-.045em;font-weight:800;line-height:1}
+  .plan .price span{font-size:13px;color:var(--ink-3)}
+  .plan .desc{font-size:13.6px;color:var(--ink-2);margin-top:12px;min-height:3.4em}
+  .plan ul{margin-top:18px;display:grid;gap:9px;border-top:1px solid var(--line);padding-top:18px}
+  .plan li{display:flex;gap:9px;font-size:13.6px;color:var(--ink-2);line-height:1.55}
+  .plan li svg{flex:0 0 auto;width:16px;height:16px;margin-top:3px;stroke:var(--accent);fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .plan li.off{color:var(--ink-3)}
+  .plan li.off svg{stroke:var(--line-strong)}
+  .plan .btn{margin-top:22px;width:100%}
+  .plan .fine{margin-top:10px;font-size:11.8px;color:var(--ink-3);text-align:center;letter-spacing:0}
+
+  .cmp-wrap{margin-top:18px;border:1px solid var(--line);border-radius:18px;background:var(--surface);overflow:hidden}
+  .cmp-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table.cmp{width:100%;min-width:640px;border-collapse:collapse;font-size:13.6px}
+  table.cmp caption{
+    text-align:left;padding:16px 18px 0;font-size:12.5px;color:var(--ink-3);letter-spacing:0;
+  }
+  table.cmp th,table.cmp td{padding:13px 16px;border-bottom:1px solid var(--line);text-align:center;vertical-align:middle}
+  table.cmp thead th{background:var(--surface-2);font-size:12.5px;letter-spacing:.04em;color:var(--ink-2);font-weight:700}
+  table.cmp tbody th{text-align:left;font-weight:600;color:var(--ink);font-size:13.4px;letter-spacing:-.01em;width:44%}
+  table.cmp tbody tr:last-child th,table.cmp tbody tr:last-child td{border-bottom:0}
+  table.cmp td{color:var(--ink-2)}
+  table.cmp td.y{color:var(--accent-ink);font-weight:700}
+  table.cmp td.n{color:var(--ink-3)}
+  table.cmp td.price-cell{font-weight:800;color:var(--ink);letter-spacing:-.02em}
+  @media (max-width:620px){
+    table.cmp{min-width:0;font-size:12.4px}
+    table.cmp th,table.cmp td{padding:11px 8px}
+    table.cmp thead th{font-size:11.4px}
+    table.cmp tbody th{width:40%;font-size:12.2px}
+    table.cmp caption{padding:14px 14px 0;font-size:11.8px}
+  }
+
+  .price-note{margin-top:14px;font-size:12.5px;color:var(--ink-3);line-height:1.7}
+
+  /* ---------- honest ---------- */
+  .honest{background:var(--bg-soft);border-block:1px solid var(--line)}
+  .honest-inner{display:grid;grid-template-columns:.92fr 1.08fr;gap:44px;align-items:start}
+  @media (max-width:880px){.honest-inner{grid-template-columns:1fr;gap:26px}}
+  .honest-list{display:grid;gap:12px;margin-top:6px}
+  .selfcheck{
+    margin-top:26px;padding:18px 20px;border-radius:14px;
+    background:var(--surface-2);border:1px solid var(--line);
+  }
+  .selfcheck .sc-title{font-size:12.5px;font-weight:800;color:var(--ink-3);letter-spacing:.02em}
+  .selfcheck ul{margin-top:10px;display:grid;gap:7px}
+  .selfcheck li{position:relative;padding-left:14px;font-size:13.2px;color:var(--ink-2);line-height:1.55}
+  .selfcheck li::before{content:"";position:absolute;left:1px;top:.6em;width:5px;height:1px;background:var(--ink-3)}
+  .honest-item{
+    display:flex;gap:12px;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:15px 16px;box-shadow:var(--shadow-sm);
+  }
+  .honest-item svg{flex:0 0 auto;width:18px;height:18px;margin-top:2px;stroke:var(--ink-2);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .honest-item b{display:block;font-size:13.6px;letter-spacing:-.02em}
+  .honest-item p{font-size:12.9px;color:var(--ink-2);margin-top:3px;line-height:1.62}
+
+  /* ---------- faq ---------- */
+  .faq-list{margin-top:30px;border-top:1px solid var(--line)}
+  details{ border-bottom:1px solid var(--line) }
+  details summary{
+    list-style:none;cursor:pointer;
+    display:flex;align-items:flex-start;gap:14px;
+    padding:19px 4px;font-size:15px;font-weight:700;letter-spacing:-.025em;
+  }
+  details summary::-webkit-details-marker{display:none}
+  details summary .qmark{
+    flex:0 0 auto;font-size:11.5px;font-weight:800;color:var(--accent-ink);
+    background:var(--accent-soft);border-radius:7px;padding:2px 7px;margin-top:3px;letter-spacing:0;
+  }
+  details summary .chev{
+    margin-left:auto;flex:0 0 auto;width:16px;height:16px;margin-top:4px;
+    stroke:var(--ink-3);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;
+    transition:transform .2s;
+  }
+  details[open] summary .chev{transform:rotate(180deg)}
+  details .answer{padding:0 4px 22px 46px;font-size:14px;color:var(--ink-2);line-height:1.75}
+  @media (max-width:520px){
+    details .answer{padding-left:4px}
+    details summary{font-size:14.2px;gap:10px}
+  }
+  details .answer p + p{margin-top:9px}
+
+  /* ---------- final cta ---------- */
+  .final{padding:0 0 84px}
+  .final-card{
+    position:relative;overflow:hidden;
+    border:1px solid var(--line);border-radius:24px;
+    background:var(--surface);box-shadow:var(--shadow-md);
+    padding:52px 40px;text-align:center;
+  }
+  .final-card::after{
+    content:"";position:absolute;inset:auto -25% -48% -25%;height:300px;
+    background:radial-gradient(46% 62% at 50% 40%, color-mix(in srgb,var(--accent) 17%,transparent), transparent 72%);
+    pointer-events:none;opacity:.85;
+  }
+  .final-card > *{position:relative}
+  .final-card h2{font-size:clamp(23px,3vw,31px)}
+  .final-card p{margin-top:12px;color:var(--ink-2);font-size:15px}
+  .final-card .cta-row{justify-content:center;margin-top:26px}
+  .final-card .fine{margin-top:16px;font-size:12.5px;color:var(--ink-3)}
+  @media (max-width:640px){.final-card{padding:38px 22px;border-radius:20px}}
+
+  /* ---------- footer ---------- */
+  footer{border-top:1px solid var(--line);background:var(--bg-soft);padding:30px 0 34px}
+  .foot{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--ink-3);letter-spacing:0}
+  .foot .fbrand{font-weight:700;color:var(--ink-2)}
+  .foot nav{display:flex;flex-wrap:wrap;gap:14px}
+  .foot nav a:hover{color:var(--ink)}
+  .foot .copy{width:100%;font-size:11.5px;opacity:.8}
+
+  /* ---------- mobile sticky bar ---------- */
+  .mbar{
+    display:none;position:fixed;left:0;right:0;bottom:0;z-index:60;
+    padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+    background:color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);
+    gap:12px;align-items:center;
+  }
+  .mbar .mprice{font-size:11.5px;color:var(--ink-3);line-height:1.35}
+  .mbar .mprice b{display:block;font-size:16px;color:var(--ink);letter-spacing:-.03em}
+  .mbar .btn{margin-left:auto;padding:12px 18px;font-size:14px;flex:0 0 auto}
+  @media (max-width:720px){
+    .mbar{display:flex}
+    body{padding-bottom:78px}
+  }
+</style>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <span class="brand-mark">60</span>
+      <span>실전 프롬프트 60선<small>PDF · 13쪽</small></span>
+    </a>
+    <nav class="nav" aria-label="페이지 안내">
+      <a href="#problem">이런 분께</a>
+      <a href="#preview">10개 분야</a>
+      <a href="#pricing">가격</a>
+      <a href="#faq">자주 묻는 질문</a>
+    </nav>
+    <a class="head-cta" href="#pricing">가격 보기</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div>
+          <span class="badge"><span class="dot"></span>디지털 자료 · 복붙용 프롬프트 60개</span>
+          <h1>
+            AI 비서에게<br>
+            <span class="accent">일 맡기는 법</span>
+            <span class="line2" style="font-size:.62em;margin-top:.5em">실전 프롬프트 60선</span>
+          </h1>
+          <p class="hero-lead">
+            AI를 켜 놓고도 <b>뭘 물어야 할지 몰라 창을 닫으신 적</b> 있으시죠.
+            일상·일정·돈 관리부터 쇼핑 비교·콘텐츠 제작까지, 상황만 바꿔 넣으면 바로 쓸 수 있는
+            문장 60개를 13쪽에 정리했습니다.
+          </p>
+          <div class="cta-row">
+            <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/rwgoyj" target="_blank" rel="noopener">지금 바로 구매하기 (Gumroad · $7)</a>
+            <a class="btn btn-ghost" href="#pricing">구성과 가격 보기</a>
+          </div>
+          <p class="hero-note">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
+            검로드에서 $7로 결제하면 PDF를 바로 내려받습니다. 국내 원화 구매는 크몽 심사 중입니다.
+          </p>
+          <div class="meta-row">
+            <span class="meta">프롬프트 <b>60개</b></span>
+            <span class="meta"><b>10개</b> 분야</span>
+            <span class="meta">PDF <b>13쪽</b></span>
+            <span class="meta">입력 예시 포함</span>
+          </div>
+        </div>
+
+        <div class="mock-wrap">
+          <div class="mock" aria-hidden="true">
+            <div class="mock-top"><i></i><i></i><i></i><span>새 대화</span></div>
+            <div class="mock-body">
+              <div class="bubble me">
+                이번 달 고정비를 점검하고 싶어. 내 지출은 <span class="ph">[구독 6개 / 보험 2개 / 통신비]</span>야. 빠뜨린 항목이 있는지, 줄일 수 있는 것부터 표로 정리해줘.
+              </div>
+              <div class="bubble ai">
+                정리했어요. 먼저 줄일 수 있는 항목 3개입니다.
+                <div class="skeleton"><i></i><i></i><i></i><i></i></div>
+              </div>
+            </div>
+          </div>
+          <span class="mock-tag">대괄호 [ ] 안만 바꿔서 복붙</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="wrap">
+        <div class="stat"><b>60</b><span>복붙 프롬프트</span></div>
+        <div class="stat"><b>10</b><span>생활 분야</span></div>
+        <div class="stat"><b>13</b><span>쪽 PDF</span></div>
+        <div class="stat"><b>1</b><span>번 결제로 계속 소장</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PROBLEM -->
+  <section class="sec problems" id="problem">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">이런 분께</span>
+        <h2>AI는 있는데, 쓸 말이 없습니다</h2>
+        <p>도구가 부족해서가 아니라 물어보는 문장이 없어서 멈추는 경우가 많습니다. 이 자료는 그 문장만 모은 것입니다.</p>
+      </div>
+      <div class="prob-grid">
+        <div class="prob">
+          <div class="q">01</div>
+          <h3>창만 열어 두고 닫는다</h3>
+          <p>무엇을 물어야 할지 떠오르지 않아 결국 검색창으로 돌아갑니다.</p>
+        </div>
+        <div class="prob">
+          <div class="q">02</div>
+          <h3>답변이 늘 뻔하다</h3>
+          <p>“좋은 방법을 알려줘”라고 물으면 누구에게나 하는 답이 돌아옵니다.</p>
+        </div>
+        <div class="prob">
+          <div class="q">03</div>
+          <h3>남의 프롬프트가 안 맞는다</h3>
+          <p>돌아다니는 예시는 내 상황이 아니라서 손대다가 포기합니다.</p>
+        </div>
+        <div class="prob">
+          <div class="q">04</div>
+          <h3>매번 처음부터 쓴다</h3>
+          <p>잘 쓴 문장을 저장해 두지 않아 같은 일을 다시 고민합니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10 FIELDS -->
+  <section class="sec" id="preview">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">10개 분야 · 60개</span>
+        <h2>생활에서 실제로 막히는 곳만 골랐습니다</h2>
+        <p>분야마다 6개씩, 모두 문장 하나로 끝나는 짧은 프롬프트입니다. 아래는 각 분야의 일부입니다.</p>
+      </div>
+
+      <div class="field-grid">
+        <article class="field">
+          <div class="field-top">
+            <div class="ficon"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></div>
+            <span class="count">6개</span>
+          </div>
+          <h3>일상·메시지</h3>
+          <ul>
+            <li>정중한 답장 다듬기</li>
+            <li>부탁하는 문자 정리</li>
+            <li>약속 변경 알리기</li>
+          </ul>
+          <div class="more">+ 3개 더</div>
+        </article>
+
+        <article class="field">
+          <div class="field-top">
+            <div class="ficon"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17"/></svg></div>
+            <span class="count">6개</span>
+          </div>
+          <h3>일정·할 일</h3>
+          <ul>
+            <li>오늘 우선순위 정리</li>
+            <li>주간 계획표 만들기</li>
+            <li>마감 역산 체크리스트</li>
+          </ul>
+          <div class="more">+ 3개 더</div>
+        </article>
+
+        <article class="field">
+          <div class="field-top">
+            <div class="ficon"><svg viewBox="0 0 24 24"><rect x="3.2" y="6.5" width="17.6" height="12" rx="2.6"/><path d="M3.2 10.5h17.6"/><circle cx="16.5" cy="14.6" r="1.1"/></svg></div>
+            <span class="count">6개</span>
+          </div>
+          <h3>돈 관리</h3>
+          <ul>
+            <li>고정비 점검표</li>
+            <li>지출 카테고리 정리</li>
+            <li>저축 목표 역산</li>
+          </ul>
+          <div class="more">+ 3개 더</div>
+        </article>
+
+        <article class="field">
+          <div class="field-top">
+            <div class="ficon"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1.2 11.2a2 2 0 0 1-2 1.8H8.2a2 2 0 0 1-2-1.8Z"/><path d="M9 8V6.5A3 3 0 0 1 12 4a3 3 0 0 1 3 2.5V8"/></svg></div>
+            <span class="count">6개</span>
+          </div>
+          <h3>쇼핑·가격 비교</h3>
+          <ul>
+            <li>총액 기준 비교표</li>
+            <li>후기에서 단점만 뽑기</li>
+            <li>살까 말까 판단 기준</li>
+          </ul>
+          <div class="more">+ 3개 더</div>
+        </article>
+
+        <article class="field">
+          <div class="field-top">
+            <div class="ficon"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="m10 9.5 5 2.5-5 2.5z"/></svg></div>
+            <span class="count">6개</span>
+          </div>
+          <h3>콘텐츠 제작</h3>
+          <ul>
+            <li>글 목차 잡기</li>
+            <li>30초 대본 구성</li>
+            <li>제목 후보 10개</li>
+          </ul>
+          <div class="more">+ 3개 더</div>
+        </article>
+
+        <article class="field">
+          <div class="field-top">
+            <div class="ficon"><svg viewBox="0 0 24 24"><path d="M5 3.5h9.5L19 8v12.5H5z"/><path d="M14 3.5V8h5"/><path d="M8.5 13h7M8.5 16.5h4.5"/></svg></div>
+            <span class="count">6개</span>
+          </div>
+          <h3>업무·보고</h3>
+          <ul>
+            <li>주간 보고서 초안</li>
+            <li>회의록 → 할 일</li>
+            <li>메일 다시 쓰기</li>
+          </ul>
+          <div class="more">+ 3개 더</div>
+        </article>
+
+        <article class="field">
+          <div class="field-top">
+            <div class="ficon"><svg viewBox="0 0 24 24"><path d="M4 5.5c3-1 5.5-1 8 .5 2.5-1.5 5-1.5 8-.5v13c-3-1-5.5-1-8 .5-2.5-1.5-5-1.5-8-.5z"/><path d="M12 6v13"/></svg></div>
+            <span class="count">6개</span>
+          </div>
+          <h3>공부·학습</h3>
+          <ul>
+            <li>쉬운 말로 설명</li>
+            <li>오답 노트 정리</li>
+            <li>스스로 퀴즈 10문제</li>
+          </ul>
+          <div class="more">+ 3개 더</div>
+        </article>
+
+        <article class="field">
+          <div class="field-top">
+            <div class="ficon"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.2-7-9a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 4.8-7 9-7 9Z"/></svg></div>
+            <span class="count">6개</span>
+          </div>
+          <h3>건강·습관</h3>
+          <ul>
+            <li>3주 습관 시작표</li>
+            <li>운동 루틴 초안</li>
+            <li>병원 갈 때 증상 정리</li>
+          </ul>
+          <div class="more">+ 3개 더</div>
+        </article>
+
+        <article class="field">
+          <div class="field-top">
+            <div class="ficon"><svg viewBox="0 0 24 24"><path d="M12 21s6.5-6.2 6.5-11a6.5 6.5 0 1 0-13 0C5.5 14.8 12 21 12 21Z"/><circle cx="12" cy="10" r="2.4"/></svg></div>
+            <span class="count">6개</span>
+          </div>
+          <h3>여행·외출</h3>
+          <ul>
+            <li>하루 동선 짜기</li>
+            <li>짐 싸기 체크리스트</li>
+            <li>날씨 대비 준비물</li>
+          </ul>
+          <div class="more">+ 3개 더</div>
+        </article>
+
+        <article class="field">
+          <div class="field-top">
+            <div class="ficon"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 6.5a3 3 0 0 1 0 5.8"/><path d="M18 20c0-2.2-1-3.8-2.5-4.6"/></svg></div>
+            <span class="count">6개</span>
+          </div>
+          <h3>가족·육아</h3>
+          <ul>
+            <li>월령별 놀이 5가지</li>
+            <li>아이와 대화 질문 카드</li>
+            <li>역할 나누기 정리</li>
+          </ul>
+          <div class="more">+ 3개 더</div>
+        </article>
+      </div>
+
+      <div class="fields-foot">
+        <span>· 모든 프롬프트에 <b>입력 예시</b>가 붙어 있습니다.</span>
+        <span>· 분야당 6개, 합계 60개.</span>
+        <span>· DELUXE에는 엑셀 검색표, PREMIUM에는 편집 가능한 위임 템플릿(.docx)이 더해집니다.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- SAMPLE -->
+  <section class="sec sample">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">미리보기</span>
+        <h2>이런 문장이 들어 있습니다</h2>
+        <p>대괄호 안만 내 상황으로 바꿔 넣으면 됩니다. 문장을 새로 쓸 필요는 없습니다.</p>
+      </div>
+
+      <div class="sample-grid">
+        <div class="code-card">
+          <div class="code-head">
+            <b>쇼핑·가격 비교 · 04</b>
+            <span>총액 기준으로 비교하기</span>
+          </div>
+          <div class="code-body">아래 두 제품을 비교해줘.
+
+기준은 ①배송비 포함 총액 ②한 번 쓸 때 드는 비용 ③후기에서 반복되는 단점 순서야.
+표로 정리하고, 마지막에 "나는 <mark>[아이 4개월, 하루 6회 사용]</mark>이라 <mark>[A]</mark>를 고르겠다"처럼 한 줄 결론을 붙여줘.
+
+제품 A: <mark>[제품명 / 용량 / 가격]</mark>
+제품 B: <mark>[제품명 / 용량 / 가격]</mark></div>
+          <div class="code-note">가격만 보고 고르다 배송비에서 뒤집히는 일을 줄이는 문장입니다.</div>
+        </div>
+
+        <div class="code-card">
+          <div class="code-head">
+            <b>일정·할 일 · 02</b>
+            <span>오늘 할 일 배치하기</span>
+          </div>
+          <div class="code-body">나는 <mark>[회사원, 퇴근 후 육아]</mark>이고 오늘 쓸 수 있는 시간은 <mark>[2시간]</mark>이야.
+
+할 일은 ①<mark>[보고서 마무리]</mark> ②<mark>[병원 예약]</mark> ③<mark>[장보기]</mark> ④<mark>[청소]</mark>야.
+
+30분 단위로 시간표를 짜고, 오늘 안 해도 되는 일은 따로 표시해줘. 각 항목을 그 자리에 둔 이유도 한 줄씩 붙여줘.</div>
+          <div class="code-note">할 일을 다 적어 놓고 순서에서 막힐 때 쓰는 문장입니다.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PRICING -->
+  <section class="sec" id="pricing">
+    <div class="wrap">
+      <div class="pricing-head">
+        <div class="sec-head">
+          <span class="eyebrow">구성과 가격</span>
+          <h2>세 가지 구성입니다</h2>
+          <p>프롬프트 60개와 13쪽 PDF는 모두 같습니다. 함께 드리는 파일과 찾는 방법이 다릅니다.</p>
+        </div>
+      </div>
+
+      <div class="buybar">
+        <div class="buybar-txt">
+          <b>지금 바로 받는 방법</b>
+          <p>해외·즉시 구매는 검로드에서 $7로 결제하면 PDF 13쪽을 바로 내려받습니다. 국내 원화 구매(10,000원~)는 크몽 심사가 끝나면 이 페이지에서 열립니다.</p>
+        </div>
+        <div class="buybar-actions">
+          <!-- 크몽 심사 승인(서비스 941320) 후 이 파일의 크몽 버튼 3곳을 아래처럼 바꿉니다.
+               <a class="btn btn-primary" href="https://kmong.com/gig/941320" target="_blank" rel="noopener">크몽에서 구매하기</a>
+               (aria-disabled 를 빼고 href 를 실제 주소로) -->
+          <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/rwgoyj" target="_blank" rel="noopener">지금 바로 구매하기 (Gumroad · $7)</a>
+          <span class="btn btn-ghost" aria-disabled="true">크몽(국내 · 10,000원~) 오픈 심사 중</span>
+        </div>
+      </div>
+
+      <div class="plans">
+        <article class="plan">
+          <div class="plan-name">Standard</div>
+          <h3>PDF 한 권</h3>
+          <div class="price"><b>10,000</b><span>원</span></div>
+          <p class="desc">10개 분야 프롬프트 60개와 입력 예시를 담은 13쪽 PDF.</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>실전 프롬프트 60개 (10개 분야)</li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>프롬프트마다 입력 예시</li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>13쪽 PDF (휴대폰·PC 열람)</li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>받은 파일 계속 소장</li>
+            <li class="off"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>엑셀 검색표 (DELUXE에 포함)</li>
+          </ul>
+          <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/rwgoyj" target="_blank" rel="noopener">지금 바로 구매하기 (Gumroad · $7)</a>
+          <p class="fine">검로드 $7 · PDF 바로 다운로드<br>크몽(국내)은 심사 후 10,000원</p>
+        </article>
+
+        <article class="plan featured">
+          <span class="tag">검색표 포함</span>
+          <div class="plan-name">Deluxe</div>
+          <h3>PDF + 엑셀 검색표</h3>
+          <div class="price"><b>15,000</b><span>원</span></div>
+          <p class="desc">같은 PDF에, 분야·키워드로 프롬프트를 찾는 엑셀 표를 더한 구성.</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>STANDARD의 모든 내용</li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>분야·키워드별 엑셀 검색표</li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>키워드로 원하는 문장 바로 찾기</li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>프롬프트만 따로 복사해 쓰기</li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>엑셀·구글 시트에서 열림</li>
+          </ul>
+          <span class="btn btn-ghost" aria-disabled="true">크몽(국내 · 10,000원~) 오픈 심사 중</span>
+          <p class="fine">승인되면 이 버튼이 크몽 구매 페이지로 연결됩니다.</p>
+        </article>
+
+        <article class="plan">
+          <span class="tag">편집본 포함</span>
+          <div class="plan-name">Premium</div>
+          <h3>PDF + 검색표 + 위임 템플릿</h3>
+          <div class="price"><b>20,000</b><span>원</span></div>
+          <p class="desc">DELUXE 구성에, 내 상황에 맞게 직접 고쳐 쓰는 위임 템플릿 편집본을 더했습니다.</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>DELUXE의 모든 내용</li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>위임 템플릿 편집본 (.docx)</li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>워드·구글 문서에서 바로 수정</li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>자주 쓰는 지시문을 내 말투로 저장</li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>PDF·엑셀·워드 파일 모두 소장</li>
+          </ul>
+          <span class="btn btn-ghost" aria-disabled="true">크몽(국내 · 10,000원~) 오픈 심사 중</span>
+          <p class="fine">승인되면 이 버튼이 크몽 구매 페이지로 연결됩니다.</p>
+        </article>
+      </div>
+
+      <div class="cmp-wrap">
+        <div class="cmp-scroll">
+          <table class="cmp">
+            <caption>STANDARD / DELUXE / PREMIUM 비교</caption>
+            <thead>
+              <tr>
+                <th scope="col">구성</th>
+                <th scope="col">STANDARD</th>
+                <th scope="col">DELUXE</th>
+                <th scope="col">PREMIUM</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><th scope="row">가격</th><td class="price-cell">10,000원</td><td class="price-cell">15,000원</td><td class="price-cell">20,000원</td></tr>
+              <tr><th scope="row">실전 프롬프트 60개 (10개 분야)</th><td class="y">포함</td><td class="y">포함</td><td class="y">포함</td></tr>
+              <tr><th scope="row">프롬프트별 입력 예시</th><td class="y">포함</td><td class="y">포함</td><td class="y">포함</td></tr>
+              <tr><th scope="row">13쪽 PDF</th><td class="y">포함</td><td class="y">포함</td><td class="y">포함</td></tr>
+              <tr><th scope="row">분야·키워드별 엑셀 검색표</th><td class="n">없음</td><td class="y">포함</td><td class="y">포함</td></tr>
+              <tr><th scope="row">위임 템플릿 편집본 (.docx)</th><td class="n">없음</td><td class="n">없음</td><td class="y">포함</td></tr>
+              <tr><th scope="row">받은 파일 계속 소장</th><td class="y">가능</td><td class="y">가능</td><td class="y">가능</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="price-note">
+        표시된 금액은 자료 값이며, AI 도구(ChatGPT·Claude·Gemini 등)의 이용 요금은 포함되지 않습니다.
+        해외·즉시 구매는 검로드($7)에서, 국내 결제는 크몽 심사 승인 후(10,000원~) 열립니다.
+      </p>
+    </div>
+  </section>
+
+  <!-- HONEST -->
+  <section class="sec honest">
+    <div class="wrap">
+      <div class="honest-inner">
+        <div class="sec-head">
+          <span class="eyebrow">먼저 밝힐 것</span>
+          <h2>사지 않아도 되는 이유부터 적었습니다</h2>
+          <p>기대하시는 것과 실제 자료가 다르면 환불도 번거롭습니다. 아래 네 가지는 미리 확인해 주세요.</p>
+          <div class="selfcheck">
+            <p class="sc-title">이런 분께는 권하지 않습니다</p>
+            <ul>
+              <li>이미 내 상황에 맞는 문장을 직접 정리해 두고 있다</li>
+              <li>AI를 한 달에 한두 번, 가끔 쓴다</li>
+              <li>문장을 고쳐 넣는 시간이 직접 하는 것보다 오래 걸린다</li>
+            </ul>
+          </div>
+        </div>
+        <div class="honest-list">
+          <div class="honest-item">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+            <div>
+              <b>문장 모음이지, 자동으로 해 주는 프로그램이 아닙니다</b>
+              <p>프롬프트를 AI 도구에 붙여 넣고 대괄호만 고쳐 쓰는 방식입니다. 별도 앱이나 설치 파일은 없습니다.</p>
+            </div>
+          </div>
+          <div class="honest-item">
+            <svg viewBox="0 0 24 24"><path d="M4 19V6M4 19h16"/><path d="M8 15l4-5 3 3 4-6"/></svg>
+            <div>
+              <b>수익이나 결과를 보장하지 않습니다</b>
+              <p>얼마를 벌거나 몇 %를 아꼈다는 식의 약속은 하지 않습니다. 같은 문장이라도 쓰는 사람과 상황에 따라 결과가 다릅니다.</p>
+            </div>
+          </div>
+          <div class="honest-item">
+            <svg viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.2-3 7.6-7 9.5-4-1.9-7-5.3-7-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>
+            <div>
+              <b>아직 후기는 없습니다</b>
+              <p>판매 전이라 실제 구매 후기를 지어내지 않았습니다. 후기가 쌓이면 손대지 않고 그대로 올리겠습니다.</p>
+            </div>
+          </div>
+          <div class="honest-item">
+            <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h5"/></svg>
+            <div>
+              <b>환불·문의는 구매하신 곳의 규정을 따릅니다</b>
+              <p>검로드에서 구매하셨으면 검로드, 크몽에서 구매하셨으면 크몽 절차로 환불이 진행됩니다. 이 페이지에서는 카드 정보를 받지 않습니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="sec" id="faq">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">자주 묻는 질문</span>
+        <h2>사기 전에 많이 물으시는 것들</h2>
+      </div>
+
+      <div class="faq-list">
+        <details open>
+          <summary><span class="qmark">Q</span>어떤 AI에서 쓸 수 있나요?
+            <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="answer">
+            <p>문장으로 대화하는 AI라면 어디서든 쓸 수 있습니다. ChatGPT, Claude, Gemini, Copilot 같은 서비스에서 그대로 붙여 넣으면 됩니다. 특정 앱 전용 문법은 쓰지 않았습니다.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="qmark">Q</span>프롬프트를 잘 몰라도 되나요?
+            <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="answer">
+            <p>네. 60개 모두 완성된 문장으로 되어 있고, 내 상황에 맞게 바꿔 넣을 자리는 대괄호 [ ]로 표시해 두었습니다. 그 자리만 고치면 됩니다.</p>
+            <p>각 프롬프트에는 실제로 채워 넣은 입력 예시도 함께 있습니다.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="qmark">Q</span>STANDARD·DELUXE·PREMIUM은 뭐가 다른가요?
+            <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="answer">
+            <p>프롬프트 60개와 13쪽 PDF는 세 구성 모두 같습니다. DELUXE에는 분야와 키워드로 프롬프트를 찾는 엑셀 검색표가, PREMIUM에는 그 검색표와 함께 AI에게 일을 맡길 때 쓰는 위임 템플릿 편집본(.docx)이 더해집니다.</p>
+            <p>PDF만 필요하시면 STANDARD로 충분합니다.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="qmark">Q</span>파일은 어떤 형식이고, 휴대폰에서도 보나요?
+            <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="answer">
+            <p>PDF 13쪽입니다. 휴대폰 기본 뷰어나 무료 PDF 앱에서 열립니다. DELUXE·PREMIUM의 검색표는 엑셀(.xlsx) 파일이라 엑셀이나 구글 시트에서, PREMIUM의 위임 템플릿은 워드(.docx)·구글 문서에서 여셔야 합니다.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="qmark">Q</span>이걸 사면 AI가 일을 대신 해 주나요?
+            <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="answer">
+            <p>아니요. 이 자료는 AI에게 일을 맡길 때 쓰는 문장 모음입니다. 실제 작업은 쓰시는 AI 도구에서 이루어지고, 계정과 이용료는 따로 준비하셔야 합니다.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="qmark">Q</span>수익이나 절약 효과가 있나요?
+            <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="answer">
+            <p>보장하지 않습니다. 프롬프트는 같은 질문을 더 구체적으로 만드는 도구일 뿐이고, 결과는 상황과 쓰는 방식에 따라 달라집니다.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="qmark">Q</span>언제 살 수 있나요?
+            <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="answer">
+            <p>지금은 검로드에서 바로 사실 수 있습니다. $7을 카드로 결제하면 PDF 13쪽을 바로 내려받습니다.</p>
+            <p>국내 원화 구매(10,000원~)는 크몽 심사 중입니다. 승인되면 이 페이지의 크몽 버튼이 구매 페이지로 연결됩니다. 그전에는 원화 결제가 진행되지 않습니다.</p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="qmark">Q</span>환불은 어떻게 되나요?
+            <svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+          </summary>
+          <div class="answer">
+            <p>구매하신 곳의 규정을 따릅니다. 검로드는 검로드 환불 정책, 크몽은 디지털 상품 환불 규정이 적용됩니다. 파일을 받은 뒤에는 제한이 있을 수 있으니 결제 화면의 안내를 먼저 확인해 주세요.</p>
+          </div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section class="final">
+    <div class="wrap">
+      <div class="final-card">
+        <h2>문장 하나로 끝나는 일이 늘어납니다</h2>
+        <p>60개 중 오늘 쓸 것 하나만 골라도, 내일 같은 고민을 다시 하지 않습니다.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/rwgoyj" target="_blank" rel="noopener">지금 바로 구매하기 (Gumroad · $7)</a>
+          <a class="btn btn-ghost" href="#preview">10개 분야 미리보기</a>
+        </div>
+        <p class="fine">STANDARD 10,000원 · DELUXE 15,000원 · PREMIUM 20,000원 · 검로드 $7 즉시 구매</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap foot">
+    <span class="fbrand">실전 프롬프트 60선</span>
+    <nav aria-label="바닥글 안내">
+      <a href="#preview">분야</a>
+      <a href="#pricing">가격</a>
+      <a href="#faq">FAQ</a>
+      <a href="#top">맨 위로</a>
+    </nav>
+    <p class="copy">개인 제작자가 만든 디지털 자료입니다. 구매는 검로드·크몽 상품 페이지에서만 받습니다. · © 2026</p>
+  </div>
+</footer>
+
+<div class="mbar">
+  <span class="mprice">STANDARD부터<b>10,000원</b></span>
+  <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/rwgoyj" target="_blank" rel="noopener">구매하기</a>
+</div>
+
+</body>
+</html>
