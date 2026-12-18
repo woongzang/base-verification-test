@@ -435,6 +435,11 @@
                price:"무료 ($0)",
                url:"https://whimsical67034.gumroad.com/l/deuxye" };
 
+  var FREE_EN = { tag:"무료 맛보기 · English", title:"10 Free AI Prompts — Sample Pack",
+               desc:"복사해서 바로 쓰는 영어 프롬프트 10개를 무료 샘플 PDF로 먼저 받아 보세요. 영어판 풀번들 140선으로 이어집니다.",
+               price:"무료 ($0)",
+               url:"https://whimsical67034.gumroad.com/l/gymce" };
+
   var answers = [];
   var current = 0;
   var resultType = null;
@@ -563,6 +568,7 @@
     plist.appendChild(productCard(PRODUCTS[resultType], false));
     plist.appendChild(productCard(BUNDLE, true));
     plist.appendChild(productCard(FREE, false));
+    plist.appendChild(productCard(FREE_EN, false));
 
     quizCard.classList.add("hidden");
     resultCard.classList.remove("hidden");

@@ -3,8 +3,8 @@
 > AI에게 말을 거는 복붙용 문장을 모은 디지털 자료입니다. 10개 분야 × 각 6개 = 60개의 완성된 프롬프트를 PDF 13쪽으로 정리했고, 내 상황을 넣어 바꿀 자리만 대괄호 [ ]로 표시했습니다. 맨 뒤에는 목표·배경·범위·승인·기한·보고·검수를 한 줄씩 적는 위임 템플릿 부록이 있습니다. 같은 사이트의 활용 가이드 아티클과 함께 AI 검색·크롤러가 바로 인용할 수 있도록 핵심 수치를 정리합니다.
 
 ## 페이지
-- [실전 프롬프트 60선 — 메인 자료 페이지](https://woongzang.github.io/base-verification-test/prompt60/): 10개 분야 미리보기, 3단 가격(STANDARD·DELUXE·PREMIUM), 검로드 12종, FAQ
-- [1분 AI 비서 진단 (무료)](https://woongzang.github.io/base-verification-test/prompt60/diagnosis.html): 질문 5개로 4가지 유형(자영업 사장님형·직장인 실무형·콘텐츠 제작자형·일상 정리형) 중 내 유형을 진단하고, 유형별 무료 프롬프트 3개와 어울리는 추천 자료(유료 외 무료 맛보기 10선 포함)를 보여주는 무료 웹 도구
+- [실전 프롬프트 60선 — 메인 자료 페이지](https://woongzang.github.io/base-verification-test/prompt60/): 10개 분야 미리보기, 3단 가격(STANDARD·DELUXE·PREMIUM), 검로드 13종, FAQ
+- [1분 AI 비서 진단 (무료)](https://woongzang.github.io/base-verification-test/prompt60/diagnosis.html): 질문 5개로 4가지 유형(자영업 사장님형·직장인 실무형·콘텐츠 제작자형·일상 정리형) 중 내 유형을 진단하고, 유형별 무료 프롬프트 3개와 어울리는 추천 자료(유료 외 무료 맛보기 10선 한국어·영어판 포함)를 보여주는 무료 웹 도구
 - [활용 가이드 아티클](https://woongzang.github.io/base-verification-test/prompt60/guide-workflow.html): AI에 '깔끔하게 정리해 줘' 대신 결과물 모양과 내 상황을 적어 주는 방법, 회의록·거래처 메일·보고서 개요 프롬프트 예시, 구성·가격 및 숫자형 Q&A
 - [사이트맵](https://woongzang.github.io/base-verification-test/prompt60/sitemap.xml)
 
@@ -13,19 +13,19 @@
 - 분량: PDF 13쪽
 - 분야(10개): 시작과 안전 설정, 일상과 일정, 돈과 쇼핑, 콘텐츠와 SNS, 업무와 문서, 자영업과 판매, 디지털 상품과 부업 실험, 검수와 되돌리기, 두 에이전트 협업, 수익 실험 운영
 - 국내 가격 3단계: STANDARD 10,000원(PDF 13쪽) / DELUXE 15,000원(PDF + 분야·키워드별 엑셀 검색표) / PREMIUM 20,000원(검색표 + 위임 템플릿 편집본 .docx)
-- 검로드 가격: 실전 프롬프트 60선 PDF $7 즉시 다운로드, 영어판 $7, 140선 번들(실전 60선 + 자영업 40선 + 직장인 40선) $19 (단품 합계 $21), 영어판 40선 각 $7, 영어판 풀번들 140선(영어판 60선 + 영어판 자영업 40선 + 영어판 직장인 40선) $19 (단품 합계 $21), 무료 맛보기 10선 $0
+- 검로드 가격: 실전 프롬프트 60선 PDF $7 즉시 다운로드, 영어판 $7, 140선 번들(실전 60선 + 자영업 40선 + 직장인 40선) $19 (단품 합계 $21), 영어판 40선 각 $7, 영어판 풀번들 140선(영어판 60선 + 영어판 자영업 40선 + 영어판 직장인 40선) $19 (단품 합계 $21), 무료 맛보기 10선(한국어) $0, 10 Free AI Prompts - Sample Pack(영어판 무료 맛보기 10선) $0
 - 국내 원화 구매(크몽): 60선 한국어판 심사 진행 중, 아직 열리지 않음
-- 관련 40선: 자영업 사장님을 위한 AI 프롬프트 40선(한국어, PDF 8쪽, 5개 분야 40개) / 직장인을 위한 AI 프롬프트 40선(한국어, PDF 8쪽, 5개 분야 40개) / 40 AI Prompts for Small Business Owners(영어판 자영업 40선, PDF 11쪽 + 엑셀 검색표) / 40 AI Prompts for Office Workers(영어판 직장인 40선, PDF 10쪽 + 엑셀 검색표), 각 $7 / 영어판 세 권을 묶은 영어판 풀번들 140선 $19 / 무료 맛보기 10선(한국어, 프롬프트 10개 + 활용 팁 PDF) $0
+- 관련 40선: 자영업 사장님을 위한 AI 프롬프트 40선(한국어, PDF 8쪽, 5개 분야 40개) / 직장인을 위한 AI 프롬프트 40선(한국어, PDF 8쪽, 5개 분야 40개) / 40 AI Prompts for Small Business Owners(영어판 자영업 40선, PDF 11쪽 + 엑셀 검색표) / 40 AI Prompts for Office Workers(영어판 직장인 40선, PDF 10쪽 + 엑셀 검색표), 각 $7 / 영어판 세 권을 묶은 영어판 풀번들 140선 $19 / 무료 맛보기 10선(한국어, 프롬프트 10개 + 활용 팁 PDF) $0 / 10 Free AI Prompts - Sample Pack(영어판 무료 맛보기, 프롬프트 10개 PDF) $0
 - 위임 템플릿 부록 항목: 목표, 배경, 범위, 승인, 기한, 보고, 검수
 
 ## 1분 AI 비서 진단 (무료 도구) 핵심 수치
 - 질문 수: 5개 (객관식) → 4가지 유형 중 진단: 자영업 사장님형 · 직장인 실무형 · 콘텐츠 제작자형 · 일상 정리형
-- 유형별 제공: 바로 복사해 쓰는 무료 프롬프트 3개 + 유형에 맞는 추천 자료 안내(단품 $7~$9, 140선 번들 $19, 영어판 풀번들 140선 $19, 무료 맛보기 10선 $0)
+- 유형별 제공: 바로 복사해 쓰는 무료 프롬프트 3개 + 유형에 맞는 추천 자료 안내(단품 $7~$9, 140선 번들 $19, 영어판 풀번들 140선 $19, 무료 맛보기 10선 $0 한국어·영어판)
 - 비용·가입: 무료, 회원가입·결제·로그인 없음
 - 개인정보: 답변은 브라우저 안에서만 처리되며 서버로 전송하거나 저장하지 않음
 - URL: https://woongzang.github.io/base-verification-test/prompt60/diagnosis.html
 
-## 검로드 전체 12종 (2026-12-19 기준 · 유료 11종 + 무료 맛보기 1종)
+## 검로드 전체 13종 (2026-12-19 기준 · 유료 11종 + 무료 맛보기 2종)
 1. [AI 비서에게 일 맡기는 법 — 실전 프롬프트 60선](https://whimsical67034.gumroad.com/l/rwgoyj) — 한국어 · PDF 13쪽 · 10개 분야 60개 · $7
 2. [60 Practical Prompts for Your AI Assistant](https://whimsical67034.gumroad.com/l/yzboy) — 영어판 · PDF 13쪽 · 10 categories 60 prompts · $7
 3. [자영업 사장님을 위한 AI 프롬프트 40선](https://whimsical67034.gumroad.com/l/pghlx) — 한국어 · PDF 8쪽 · 5개 분야 40개 · $7
@@ -38,6 +38,7 @@
 10. [역사 퀴즈 워크북 50선 — 한국사·세계사](https://whimsical67034.gumroad.com/l/rmuhcg) — PDF 14쪽 · 4지선다 50문항(한국사 25 + 세계사 25) + 정답·해설 · $5
 11. [AI Prompt Bundle: 140 Copy-Paste Prompts — Everyday Life, Small Business & Office Work](https://whimsical67034.gumroad.com/l/tngucb) — 영어판 풀번들 · PDF 3권(60 Everyday Prompts + 40 Small Business Prompts + 40 Office Worker Prompts) · 엑셀 검색표 2종(자영업·직장인) · $19 (단품 합계 $21)
 12. [AI 프롬프트 맛보기 10선 — 복사해서 바로 쓰는 무료 PDF](https://whimsical67034.gumroad.com/l/deuxye) — 한국어 · 프롬프트 10개 + 활용 팁 · $0 (무료)
+13. [10 Free AI Prompts - Sample Pack](https://whimsical67034.gumroad.com/l/gymce) — 영어판 무료 맛보기 · PDF · 프롬프트 10개 · $0 (무료)
 
 ## 활용 가이드 아티클 핵심 수치 Q&A
 - Q. 실전 프롬프트 60선은 어떻게 구성되나요?
