@@ -1,6 +1,6 @@
 /* 오늘 — 작업관리 PWA service worker
    정적 자산을 캐시하고, 오프라인에서도 앱이 뜨도록 한다. */
-const CACHE = 'today-tasks-v1.1.0';
+const CACHE = 'today-tasks-v1.1.1';
 const ASSETS = [
   './',
   './index.html',

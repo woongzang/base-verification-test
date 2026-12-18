@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <title>오늘 — 작업관리</title>
-<meta name="description" content="오늘 할 일, 프로젝트별 투두, 매일 반복 루틴을 한 곳에서. 피클(AI 비서)과 함께 쓰는 개인용 PWA.">
+<meta name="description" content="오늘 할 일, 프로젝트별 투두, 매일 반복 루틴을 한 곳에서. AI 비서와 함께 쓰는 개인용 PWA.">
 <meta name="theme-color" id="themeColor" content="#F4F4F8">
 <meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -41,7 +41,7 @@
   --glass:rgba(250,250,253,.82);
   --danger:#F04438; --danger-soft:rgba(240,68,56,.10);
   --ok:#1FA971; --ok-soft:rgba(31,169,113,.11);
-  --pickle:#2F7A45; --pickle-soft:rgba(88,183,110,.14);
+  --assist:#2F7A45; --assist-soft:rgba(88,183,110,.14);
   --over:#E5484D;
 }
 [data-theme="dark"]{
@@ -54,7 +54,7 @@
   --glass:rgba(16,16,22,.78);
   --danger:#FF6B63; --danger-soft:rgba(255,107,99,.14);
   --ok:#41D18C; --ok-soft:rgba(65,209,140,.14);
-  --pickle:#7ED99A; --pickle-soft:rgba(126,217,154,.16);
+  --assist:#7ED99A; --assist-soft:rgba(126,217,154,.16);
   --over:#FF6B63;
 }
 
@@ -202,15 +202,15 @@ h1,h2,h3,p{margin:0}
 .check.doing::after{content:'';width:9px;height:9px;border-radius:50%;background:var(--accent)}
 .check.doing svg{opacity:0}
 
-/* pickle ghost button ---------------------------------------------------- */
-.pk-btn{
+/* assistant ghost button ---------------------------------------------------- */
+.assist-btn{
   width:29px;height:29px;flex:none;border-radius:50%;display:grid;place-items:center;
-  background:var(--pickle-soft);border:1px solid rgba(88,183,110,.22);
+  background:var(--assist-soft);border:1px solid rgba(88,183,110,.22);
   transition:transform .16s var(--ease),background .18s;
 }
-.pk-btn .pk-ico{width:17px;height:17px;display:block}
-.pk-btn:active{transform:scale(.88)}
-.pk-btn:hover{background:rgba(88,183,110,.24)}
+.assist-btn .assist-ico{width:17px;height:17px;display:block}
+.assist-btn:active{transform:scale(.88)}
+.assist-btn:hover{background:rgba(88,183,110,.24)}
 
 /* ==========================================================================
    4. Sticky filter bar
@@ -309,7 +309,7 @@ h1,h2,h3,p{margin:0}
 .m-pri.high{color:#E5484D}
 .m-pri.low{color:var(--text-3)}
 .m-asg{display:inline-flex;align-items:center;gap:3px;padding:2px 6px;border-radius:6px;background:var(--surface-2);color:var(--text-2)}
-.m-asg.pickle{background:var(--pickle-soft);color:var(--pickle)}
+.m-asg.assist{background:var(--assist-soft);color:var(--assist)}
 .m-asg.both{background:rgba(91,91,240,.10);color:var(--accent)}
 .m-doing{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:6px;background:rgba(91,91,240,.10);color:var(--accent)}
 .task.done .task-title{color:var(--text-3);text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration-color:var(--text-3)}
@@ -503,14 +503,14 @@ body.kb .composer{bottom:calc(var(--sab) + 12px + var(--kb,0px))}
 .btn-ghost{background:transparent;border:1px solid var(--hair-2)}
 .btn-danger{color:var(--danger);background:var(--danger-soft)}
 .btn-soft{background:var(--surface);border:1px solid var(--hair);color:var(--text);height:38px;font-size:12.5px;font-weight:700;border-radius:11px;flex:1;padding:0 12px}
-.btn-pickle{
+.btn-assist{
   width:100%;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;gap:8px;
-  background:var(--pickle-soft);border:1px solid rgba(88,183,110,.28);color:var(--pickle);
+  background:var(--assist-soft);border:1px solid rgba(88,183,110,.28);color:var(--assist);
   font-size:13.5px;font-weight:750;
 }
-.btn-pickle:active{filter:brightness(.96)}
-.btn-pickle .e{font-size:15px}
-.pk-ico-lg{width:19px;height:19px;flex:none}
+.btn-assist:active{filter:brightness(.96)}
+.btn-assist .e{font-size:15px}
+.assist-ico-lg{width:19px;height:19px;flex:none}
 
 /* emoji & color pickers */
 .emoji-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-height:132px;overflow-y:auto;padding:4px;background:var(--surface-2);border-radius:12px}
@@ -709,17 +709,12 @@ body.kb .composer{bottom:calc(var(--sab) + 12px + var(--kb,0px))}
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="pkGrad" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="assistGrad" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#9BD98F"/><stop offset="1" stop-color="#3E9B4F"/>
     </linearGradient>
-    <symbol id="pkIco" viewBox="0 0 24 24">
-      <g transform="rotate(-38 12 12)">
-        <rect x="8.3" y="4.2" width="7.4" height="15.2" rx="3.7" fill="url(#pkGrad)"/>
-        <circle cx="10.9" cy="8.9" r="1" fill="#2E7D32" opacity=".4"/>
-        <circle cx="13.1" cy="12.4" r=".9" fill="#2E7D32" opacity=".36"/>
-        <circle cx="11.1" cy="15.6" r=".8" fill="#2E7D32" opacity=".4"/>
-        <path d="M12 4.6c-.2-1.4.7-2.5 2.1-2.8" stroke="#2E7D32" stroke-width="1.3" stroke-linecap="round" fill="none"/>
-      </g>
+    <symbol id="assistIco" viewBox="0 0 24 24">
+      <path d="M10.2 3.4l1.5 3.9 3.9 1.5-3.9 1.5-1.5 3.9-1.5-3.9L4.8 8.8l3.9-1.5 1.5-3.9z" fill="url(#assistGrad)"/>
+      <path d="M17.4 12.8l1 2.4 2.4 1-2.4 1-1 2.4-1-2.4-2.4-1 2.4-1 1-2.4z" fill="url(#assistGrad)" opacity=".72"/>
     </symbol>
   </defs>
 </svg>
@@ -732,7 +727,7 @@ body.kb .composer{bottom:calc(var(--sab) + 12px + var(--kb,0px))}
 /* ==========================================================================
    Constants & helpers
    ========================================================================== */
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 const LS_DATA = 'today.tasks.v2';
 const LS_SYNC = 'today.sync.v1';
 
@@ -743,9 +738,10 @@ const PRI = {
 };
 const ASSIGN = {
   me:     {emoji:'👤', label:'나',    order:0},
-  pickle: {emoji:'🥒', label:'피클',  order:1},
+  assist: {emoji:'🤖', label:'비서',  order:1},
   both:   {emoji:'🤝', label:'함께',  order:2}
 };
+function fixAssign(a){ return ASSIGN[a] ? a : (a ? 'assist' : 'me'); }
 const COLORS = ['#5B5BF0','#8B5CF6','#EC4899','#F04438','#F59E0B','#22C55E','#14B8A6','#0EA5E9','#64748B','#A855F7'];
 const EMOJIS = ['📌','🎬','✍️','🚀','🏠','💼','💰','📚','🧠','🎯','🛒','🍼','🧺','🏃','💧','🌙','☀️','🧹','📞','✉️','🗂️','💡','🧩','🎨','🎧','👨‍👩‍👧','🍽️','🚗','🏥','🧾','🔧','🌱','☕','🐣','🥒','⭐','🔥','✅','🕒','🎁'];
 
@@ -799,30 +795,30 @@ function seedState(){
     createdAt: now - (extra.age||0), updatedAt: now, completedAt: extra.completedAt||null
   });
   const tasks = [
-    T('오늘 일정 확인','p_work','high',0,{assignee:'pickle',memo:'시각·장소까지 확인'}),
+    T('오늘 일정 확인','p_work','high',0,{assignee:'assist',memo:'시각·장소까지 확인'}),
     T('주간 보고서 초안 작성','p_work','normal',0,{status:'doing'}),
     T('회의록 정리해서 공유','p_work','normal',1,{assignee:'both'}),
     T('다음 달 계획 정리','p_work','low',3,{age:5000}),
     T('온라인 강의 3강 듣기','p_study','high',0,{status:'doing',assignee:'both'}),
-    T('단어 복습 20개','p_study','normal',0,{assignee:'pickle'}),
+    T('단어 복습 20개','p_study','normal',0,{assignee:'assist'}),
     T('읽을 책 목록 정리','p_study','low',null,{age:8000}),
     T('새 프로젝트 기획 초안','p_new','normal',2,{assignee:'both',memo:'와이어프레임 3장까지'}),
     T('아이디어 메모 정리','p_new','low',null,{age:9000}),
     T('생필품 구매 목록 만들기','p_life','normal',0,{memo:'필요한 것만 골라 담기'}),
     T('정기 점검 예약하기','p_life','high',1),
-    T('안 쓰는 구독 서비스 정리','p_life','low',-1,{assignee:'pickle'}),
+    T('안 쓰는 구독 서비스 정리','p_life','low',-1,{assignee:'assist'}),
     T('장보기 완료','p_work','normal',0,{status:'done',completedAt:new Date().toISOString(),age:100}),
     T('주간 정리 완료','p_study','high',0,{status:'done',completedAt:new Date().toISOString(),age:200}),
     T('운동 30분','p_life','normal',-1,{status:'done',completedAt:new Date(Date.now()-86400000).toISOString()})
   ];
 
   const routines = [
-    {title:'아침 브리핑 확인', emoji:'📋', assignee:'pickle', memo:'오늘 일정과 할 일 먼저 훑어보기'},
+    {title:'아침 브리핑 확인', emoji:'📋', assignee:'assist', memo:'오늘 일정과 할 일 먼저 훑어보기'},
     {title:'오늘 우선순위 3개 정하기', emoji:'✅', assignee:'both', memo:'가장 중요한 일부터'},
     {title:'메일·알림 정리', emoji:'✉️', assignee:'me'},
     {title:'물 2L 마시기', emoji:'💧', assignee:'me'},
     {title:'20분 산책', emoji:'🏃', assignee:'me'},
-    {title:'내일 할 일 정리', emoji:'🌙', assignee:'pickle', memo:'내일 우선순위 3개'}
+    {title:'내일 할 일 정리', emoji:'🌙', assignee:'assist', memo:'내일 우선순위 3개'}
   ].map((r,i)=>({id:uid('r'), ...r, order:i, archived:false, createdAt: now-(10-i)*86400000, updatedAt: now}));
 
   const dailyLog = {};
@@ -854,8 +850,9 @@ function normalize(s){
   out.deleted = (s && typeof s.deleted==='object' && s.deleted) || {};
   out.prefs = Object.assign({theme:'system'}, s?.prefs||{});
   out.ui = Object.assign({view:'tasks', filter:'today', project:'all', assignee:'all', doneOpen:false, query:''}, s?.ui||{});
+  if(out.ui.assignee!=='all') out.ui.assignee = fixAssign(out.ui.assignee);
   out.tasks.forEach(t=>{
-    if(t.assignee!=='me'&&t.assignee!=='pickle'&&t.assignee!=='both') t.assignee='me';
+    t.assignee = fixAssign(t.assignee);
     if(!PRI[t.priority]) t.priority='normal';
     if(t.status!=='todo'&&t.status!=='doing'&&t.status!=='done') t.status='todo';
     if(t.memo==null) t.memo='';
@@ -864,7 +861,7 @@ function normalize(s){
     if(!t.updatedAt) t.updatedAt = t.createdAt || Date.now();
   });
   out.routines.forEach(r=>{
-    if(!ASSIGN[r.assignee]) r.assignee='me';
+    r.assignee = fixAssign(r.assignee);
     if(r.memo==null) r.memo='';
     if(!r.emoji) r.emoji='✨';
     if(!r.updatedAt) r.updatedAt = r.createdAt || Date.now();
@@ -1093,7 +1090,7 @@ function renderRoutineMini(){
             </button>
             <span class="rm-emoji">${r.emoji||'✨'}</span>
             <span class="rm-name" data-act="routineOpen">${esc(r.title)}</span>
-            <button class="pk-btn" data-act="pickleRoutine" aria-label="피클에게 맡기기"><svg class="pk-ico"><use href="#pkIco"/></svg></button>
+            <button class="assist-btn" data-act="assistRoutine" aria-label="비서에게 맡기기"><svg class="assist-ico"><use href="#assistIco"/></svg></button>
           </li>`).join('')}
       </ul>
     </section>`;
@@ -1113,7 +1110,7 @@ function renderSticky(){
   const a = state.ui.assignee;
   const btn = $('#btnAssignee');
   if(btn){
-    const map = {all:'👥', me:'👤', pickle:'🥒', both:'🤝'};
+    const map = {all:'👥', me:'👤', assist:'🤖', both:'🤝'};
     $('.asg', btn).textContent = map[a]||'👥';
     btn.classList.toggle('on', a!=='all');
     btn.setAttribute('aria-label', a==='all'?'담당자 필터: 전체':`담당자 필터: ${ASSIGN[a].label}`);
@@ -1174,7 +1171,7 @@ function taskRowHTML(t, {showProject=false}={}){
           ${t.memo?`<span class="m-memo" aria-label="메모 있음"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg></span>`:''}
         </div>
       </div>
-      <button class="pk-btn" data-act="pickleTask" aria-label="피클에게 맡기기" title="피클에게 맡기기"><svg class="pk-ico"><use href="#pkIco"/></svg></button>
+      <button class="assist-btn" data-act="assistTask" aria-label="비서에게 맡기기" title="비서에게 맡기기"><svg class="assist-ico"><use href="#assistIco"/></svg></button>
     </div>
   </li>`;
 }
@@ -1305,7 +1302,7 @@ function renderRoutineView(){
                 </div>
               </div>
             </div>
-            <button class="pk-btn" data-act="pickleRoutine" aria-label="피클에게 맡기기"><svg class="pk-ico"><use href="#pkIco"/></svg></button>
+            <button class="assist-btn" data-act="assistRoutine" aria-label="비서에게 맡기기"><svg class="assist-ico"><use href="#assistIco"/></svg></button>
           </li>`).join('')}
       </ul>` : `<div class="empty">
         <p class="e-title">매일 반복할 루틴을 만들어 보세요</p>
@@ -1395,16 +1392,16 @@ async function copyText(text){
   }catch(e){ return false; }
 }
 
-function pickleRequest({title, projectName, memo}){
+function assistantRequest({title, projectName, memo}){
   const m = (memo||'').trim();
-  return `[피클 작업 요청] ${projectName} - ${title}${m?` (${m})`:''}`;
+  return `[비서 작업 요청] ${projectName} - ${title}${m?` (${m})`:''}`;
 }
 
-async function sendToPickle(text){
+async function sendToAssistant(text){
   const ok = await copyText(text);
   const canShare = !!navigator.share;
   if(ok){
-    toast('피클 요청을 복사했어요 · 채팅에 붙여넣으세요', canShare?{
+    toast('요청을 복사했어요 · 채팅에 붙여넣으세요', canShare?{
       action:'공유', duration:5000,
       onAction:()=>{ navigator.share({text}).catch(()=>{}); }
     }:{duration:3600});
@@ -1416,10 +1413,10 @@ async function sendToPickle(text){
 }
 function requestForTask(t){
   const p = projectOf(t.projectId);
-  return pickleRequest({title:t.title, projectName:p?p.name:'미분류', memo:t.memo});
+  return assistantRequest({title:t.title, projectName:p?p.name:'미분류', memo:t.memo});
 }
 function requestForRoutine(r){
-  return pickleRequest({title:r.title, projectName:'루틴', memo:r.memo});
+  return assistantRequest({title:r.title, projectName:'루틴', memo:r.memo});
 }
 
 /* ==========================================================================
@@ -1576,7 +1573,7 @@ function openTaskSheet(id){
         <div class="f-label">메모</div>
         <textarea class="memo-input" id="dMemo" placeholder="설명, 링크, 참고사항">${esc(draft.memo)}</textarea>
       </div>
-      <button class="btn-pickle" data-act="pickleDraft"><svg class="pk-ico-lg"><use href="#pkIco"/></svg> 피클에게 맡기기</button>
+      <button class="btn-assist" data-act="assistDraft"><svg class="assist-ico-lg"><use href="#assistIco"/></svg> 비서에게 맡기기</button>
       ${isNew?'':`<div class="sheet-foot">
         <button class="btn btn-danger" data-act="deleteTaskFromSheet">삭제</button>
       </div>`}
@@ -1732,7 +1729,7 @@ function openProjectEdit(id){
    Settings
    ========================================================================== */
 function syncStatusText(){
-  if(!sync.gistId || !sync.token) return 'Gist를 연결하면 피클과 같은 tasks.json을 함께 읽고 씁니다.';
+  if(!sync.gistId || !sync.token) return 'Gist를 연결하면 AI 비서와 같은 tasks.json을 함께 읽고 씁니다.';
   if(sync.lastError) return `<span class="err">마지막 동기화 실패: ${esc(sync.lastError)}</span>`;
   if(sync.lastSync){
     const d = new Date(sync.lastSync);
@@ -1764,14 +1761,14 @@ function openSettings(){
       </div>
 
       <div class="set-group">
-        <div class="set-group-title">🥒 피클 연동</div>
+        <div class="set-group-title">🤖 AI 비서 연동</div>
         <button class="set-row" data-act="copyToday">
-          <div class="sr-main"><div class="sr-name">오늘 목록을 피클에게 보내기</div><div class="sr-sub">오늘 할 일·루틴을 텍스트로 복사</div></div>
+          <div class="sr-main"><div class="sr-name">오늘 목록을 AI 비서에게 보내기</div><div class="sr-sub">오늘 할 일·루틴을 텍스트로 복사</div></div>
           <span class="chev">›</span>
         </button>
         <div class="set-row col">
           <div class="sr-name">GitHub Gist 동기화</div>
-          <p class="set-hint">Gist에 <code>tasks.json</code>으로 저장돼요. 피클과 이 앱이 같은 파일을 읽고 쓸 수 있습니다.</p>
+          <p class="set-hint">Gist에 <code>tasks.json</code>으로 저장돼요. AI 비서와 이 앱이 같은 파일을 읽고 쓸 수 있습니다.</p>
           <label class="inp-label">Gist ID</label>
           <input class="text-inp" id="gistId" placeholder="예: 3f2a1b9c…" value="${esc(sync.gistId)}" autocomplete="off" spellcheck="false">
           <label class="inp-label">Personal Access Token <span style="font-weight:600">(gist 권한)</span></label>
@@ -1826,7 +1823,7 @@ function openSettings(){
    ========================================================================== */
 function buildPayload(){
   return {
-    app: 'pickle-tasks', version: 2, updatedAt: new Date().toISOString(),
+    app: 'today-tasks', version: 2, updatedAt: new Date().toISOString(),
     projects: state.projects, tasks: state.tasks, routines: state.routines,
     dailyLog: pruneLog(state.dailyLog), deleted: state.deleted
   };
@@ -1884,6 +1881,8 @@ function mergePayload(remote){
   });
   state.dailyLog = log;
   state.deleted = deleted;
+  state.tasks.forEach(t=>{ t.assignee = fixAssign(t.assignee); });
+  state.routines.forEach(r=>{ r.assignee = fixAssign(r.assignee); });
   state.projects.sort((a,b)=>(a.order??0)-(b.order??0));
   state.routines.sort((a,b)=>(a.order??0)-(b.order??0));
 }
@@ -1936,7 +1935,7 @@ async function createGist(){
   try{
     const gist = await ghRequest('https://api.github.com/gists', {
       method:'POST',
-      body:{ description:'피클 작업관리 PWA · tasks.json', public:false, files:{ 'tasks.json':{ content: JSON.stringify(buildPayload(), null, 2) } } }
+      body:{ description:'작업관리 PWA · tasks.json', public:false, files:{ 'tasks.json':{ content: JSON.stringify(buildPayload(), null, 2) } } }
     });
     sync.gistId = gist.id; sync.lastSync = Date.now(); sync.lastError = null; saveSync();
     const el = $('#gistId'); if(el) el.value = gist.id;
@@ -1954,7 +1953,7 @@ async function createGist(){
    ========================================================================== */
 function exportJSON(){
   const data = {
-    app:'pickle-tasks', version:2, exportedAt:new Date().toISOString(),
+    app:'today-tasks', version:2, exportedAt:new Date().toISOString(),
     projects:state.projects, tasks:state.tasks, routines:state.routines,
     dailyLog:pruneLog(state.dailyLog), deleted:state.deleted, prefs:state.prefs
   };
@@ -1989,7 +1988,7 @@ async function importJSON(file){
 }
 
 /* ==========================================================================
-   Copy today's summary for Pickle
+   Copy today's summary for the assistant
    ========================================================================== */
 function todaySummary(){
   const tk = todayKey();
@@ -2054,14 +2053,14 @@ document.addEventListener('click', async (e)=>{
     case 'open':
       if(suppressClick){ suppressClick=false; break; }
       openTaskSheet(id); break;
-    case 'pickleTask': {
+    case 'assistTask': {
       const task = taskOf(id); if(!task) break;
-      sendToPickle(requestForTask(task)); break;
+      sendToAssistant(requestForTask(task)); break;
     }
     case 'routineToggle': toggleRoutine(id); break;
-    case 'pickleRoutine': {
+    case 'assistRoutine': {
       const r = routineOf(id); if(!r) break;
-      sendToPickle(requestForRoutine(r)); break;
+      sendToAssistant(requestForRoutine(r)); break;
     }
     case 'routineOpen': openRoutineSheet(id); break;
     case 'newRoutine': openRoutineSheet(null); break;
@@ -2096,12 +2095,12 @@ document.addEventListener('click', async (e)=>{
       if(ok && sheetTaskId){ closeSheet(); setTimeout(()=>deleteTask(sheetTaskId), 120); }
       break;
     }
-    case 'pickleDraft': {
+    case 'assistDraft': {
       const title = readDraftFromSheet();
       if(!title){ toast('제목을 입력해 주세요'); break; }
       const draft = sheetDraft;
       const p = projectOf(draft.projectId);
-      sendToPickle(pickleRequest({title, projectName:p?p.name:'미분류', memo:draft.memo}));
+      sendToAssistant(assistantRequest({title, projectName:p?p.name:'미분류', memo:draft.memo}));
       break;
     }
     case 'saveRoutine': saveRoutineFromSheet(); break;
@@ -2111,7 +2110,7 @@ document.addEventListener('click', async (e)=>{
       if(ok && rid){ closeSheet(); setTimeout(()=>deleteRoutine(rid), 120); }
       break;
     }
-    case 'copyToday': sendToPickle(todaySummary()); break;
+    case 'copyToday': sendToAssistant(todaySummary()); break;
     case 'export': {
       exportJSON(); break;
     }
@@ -2152,7 +2151,7 @@ let suppressClick = false;
   list.addEventListener('pointerdown', e=>{
     const inner = e.target.closest('.task-inner');
     if(!inner) return;
-    if(e.target.closest('.check') || e.target.closest('.pk-btn')) return;
+    if(e.target.closest('.check') || e.target.closest('.assist-btn')) return;
     if(e.pointerType==='mouse' && e.button!==0) return;
     drag = {el:inner, x:e.clientX, y:e.clientY, dx:0, active:false, id:inner.closest('.task')?.dataset.id, pid:e.pointerId};
   });
@@ -2278,7 +2277,7 @@ function openRoutineSheet(id){
         <div class="f-label">메모</div>
         <textarea class="memo-input" id="rMemo" placeholder="기준·순서 등">${esc(r.memo||'')}</textarea>
       </div>
-      <button class="btn-pickle" data-act="pickleDraftRoutine"><svg class="pk-ico-lg"><use href="#pkIco"/></svg> 피클에게 맡기기</button>
+      <button class="btn-assist" data-act="assistDraftRoutine"><svg class="assist-ico-lg"><use href="#assistIco"/></svg> 비서에게 맡기기</button>
       ${isNew?'':`<div class="sheet-foot"><button class="btn btn-danger" data-act="deleteRoutineFromSheet">루틴 삭제</button></div>`}
     </div>`, {
     onMount(body){
@@ -2394,7 +2393,7 @@ function openAssigneePicker(){
     options:[
       {v:'all', emoji:'👥', label:'전체', sub:'모든 담당'},
       {v:'me', emoji:'👤', label:'나', sub:'내가 직접'},
-      {v:'pickle', emoji:'🥒', label:'피클', sub:'AI 비서에게'},
+      {v:'assist', emoji:'🤖', label:'비서', sub:'AI 비서에게'},
       {v:'both', emoji:'🤝', label:'함께', sub:'같이 처리'}
     ],
     value: state.ui.assignee,
@@ -2425,14 +2424,14 @@ function openPicker({title, options, value, onPick}){
   });
 }
 
-/* pickle for routine draft (sheet) ----------------------------------- */
+/* assistant for routine draft (sheet) ----------------------------------- */
 document.addEventListener('click', (e)=>{
-  const b = e.target.closest('[data-act="pickleDraftRoutine"]');
+  const b = e.target.closest('[data-act="assistDraftRoutine"]');
   if(!b) return;
   const r = sheetDraft;
   const title = $('#rTitle')?.value.trim();
   if(!title){ toast('루틴 이름을 입력해 주세요'); return; }
-  sendToPickle(pickleRequest({title, projectName:'루틴', memo:$('#rMemo')?.value||r.memo}));
+  sendToAssistant(assistantRequest({title, projectName:'루틴', memo:$('#rMemo')?.value||r.memo}));
 });
 
 /* ==========================================================================
@@ -2497,7 +2496,7 @@ function boot(){
   render();
   if(!localStorage.getItem(LS_DATA)) saveNow();
   // 테스트/디버그용 훅
-  window.__app = {get state(){return state}, render, gistSync, mergePayload, buildPayload, todaySummary, sendToPickle, openTaskSheet, openSettings};
+  window.__app = {get state(){return state}, render, gistSync, mergePayload, buildPayload, todaySummary, sendToAssistant, openTaskSheet, openSettings};
 }
 boot();
 </script>
