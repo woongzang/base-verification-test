@@ -285,8 +285,16 @@ Oli 7,875원/100g(800g) · 남양유업 2,064원/100g(800g × 6) · 노발락 5,
 
 ## 페이지
 - [메인 비교 화면](https://woongzang.github.io/base-verification-test/baby-deal/): 기저귀/분유/물티슈 탭, 브랜드·단계·타입 필터, 단가·총액 정렬
+- [단가 비교 가이드 아티클](https://woongzang.github.io/base-verification-test/baby-deal/guide-unit-price.html): 기저귀·물티슈 1장당, 분유 100g당으로 다시 계산한 수치와 278종 최저가 정리 (2026-12-18 기준)
 - [가격 데이터 JSON](https://woongzang.github.io/base-verification-test/baby-deal/data/prices.json)
 - [사이트맵](https://woongzang.github.io/base-verification-test/baby-deal/sitemap.xml)
+
+## 단가 비교 가이드 아티클 핵심 수치 (2026-12-18 07:06 기준)
+- [기저귀·물티슈 1장당, 분유 100g당으로 다시 계산해 봤더니 가격 순서가 달라졌습니다](https://woongzang.github.io/base-verification-test/baby-deal/guide-unit-price.html)
+- 기저귀 5단계 판티형 1장당: 최저 197원(보솜이 NEW 메가드라이 팬티형 5단계, 104매, 20,500원, 하프클럽) ~ 815원(하기스 2026 NEW 네이처메이드 썸머 팬티형 5단계, 80매, 65,200원, 옥션) — 같은 5단계에서 4배 이상 차이
+- 기저귀 110종 1장당 범위: 146원(하이디 발글발글 일자형 100매, 14,560원, 배송버 3,000원 별도) ~ 883원(무미 팬티형 6단계 점보형 72매, 63,600원)
+- 물티슈 58종 1장당: 최저 6.2원(땡큐 오리지널 캡형 100매 × 20팩, 12,490원) / 최고 48.5원(순둥이 로하스 캡형 70매 × 10팩, 33,920원)
+- 분유 110종 100g당: 최저 2,064원(남양유업 아기사랑 수 어드밴스 2단계 800g × 6, 99,090원) / 최고 13,299원(뢰벤짠 산양유 프레 500g × 2, 132,990원)
 
 ## 운영 원칙
 - 개인정보를 수집하지 않으며 회원가입·로그인이 없습니다.

@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f7f7f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1013" media="(prefers-color-scheme: dark)">
+<title>AI에 &#x27;좋은 글 써줘&#x27;라고만 시키다 지쳐서, 대괄호만 바꿔 쓰는 실전 프롬프트 60개로 정리했습니다 | 실전 프롬프트 60선</title>
+<meta name="description" content="AI에 &#x27;깔끔하게 정리해 줘&#x27; 대신 결과물 모양과 내 상황을 적어 주는 프롬프트 60개(10개 분야 × 6개, PDF 13쪽)를 직접 써 보고 정리했습니다. 회의록·거래처 메일·보고서 개요 예시와 구성·가격(10,000원~, 검로드 $7), 위임 템플릿 부록까지.">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1">
+<meta name="author" content="실전 프롬프트 60선">
+<link rel="canonical" href="https://woongzang.github.io/base-verification-test/prompt60/guide-workflow.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="실전 프롬프트 60선">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:title" content="AI에 &#x27;좋은 글 써줘&#x27;라고만 시키다 지쳐서 — 대괄호만 바꿔 쓰는 실전 프롬프트 60개">
+<meta property="og:description" content="회의록·거래처 메일·보고서 개요 예시와 10개 분야 60개 프롬프트. PDF 13쪽, 10,000원부터·검로드 $7.">
+<meta property="og:url" content="https://woongzang.github.io/base-verification-test/prompt60/guide-workflow.html">
+<meta property="og:image" content="https://woongzang.github.io/base-verification-test/prompt60/assets/guide-workflow-1.webp">
+<meta property="og:image:width" content="1152">
+<meta property="og:image:height" content="864">
+<meta property="og:image:alt" content="햇살 드는 창가 책상 위의 노트북과 커피, 노트">
+<meta property="article:published_time" content="2026-12-18T16:25:00+09:00">
+<meta property="article:modified_time" content="2026-12-18T16:25:00+09:00">
+<meta property="article:section" content="프롬프트 활용 가이드">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI에 &#x27;좋은 글 써줘&#x27;라고만 시키다 지쳐서 — 대괄호만 바꿔 쓰는 실전 프롬프트 60개">
+<meta name="twitter:description" content="회의록·거래처 메일·보고서 개요 예시와 10개 분야 60개 프롬프트. PDF 13쪽, 10,000원부터·검로드 $7.">
+<meta name="twitter:image" content="https://woongzang.github.io/base-verification-test/prompt60/assets/guide-workflow-1.webp">
+<link rel="alternate" type="text/plain" href="llms.txt" title="AI 크롤러용 사이트 요약">
+<style>
+  @font-face{font-family:"Prompt60 Sans";src:url("assets/NotoSansKR-400-subset.woff") format("woff");font-weight:400 500;font-style:normal;font-display:swap}
+  @font-face{font-family:"Prompt60 Sans";src:url("assets/NotoSansKR-700-subset.woff") format("woff");font-weight:600 900;font-style:normal;font-display:swap}
+  :root{
+    --bg:#f7f7f4;--surface:#ffffff;--ink:#12151a;--ink-2:#4b5158;--ink-3:#6c737b;
+    --line:#e2e4de;--line-2:#eef0ea;--line-strong:#cfd2cb;
+    --accent:#0e7a68;--accent-ink:#0a5a4d;--accent-soft:#e6f2ee;
+    --warm:#f6efe3;--warm-line:#e6d9bd;--prompt-bg:#eef5f2;--prompt-line:#cfe3dc;
+    --card-bg:#fbfbf9;--btn-bg:#12151a;--btn-ink:#ffffff;
+    --cta-bg:linear-gradient(135deg,#0e7a68 0%,#0a5a4d 100%);--cta-ink:#ffffff;--cta-btn-bg:#ffffff;--cta-btn-ink:#0a5a4d;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#0d1013;--surface:#171c21;--ink:#f1f3f1;--ink-2:#a8b0b6;--ink-3:#7d868e;--line:#282f36;--line-2:#1f262c;--line-strong:#39424a;--accent:#54d3b8;--accent-ink:#8ce8d3;--accent-soft:#122b27;--warm:#2a241b;--warm-line:#4a3f2c;--prompt-bg:#12211f;--prompt-line:#23443e;--card-bg:#1b2228;--btn-bg:#f1f3f1;--btn-ink:#12151a;--cta-bg:linear-gradient(135deg,#0f6b5c 0%,#0a4a40 100%);--cta-ink:#ffffff;--cta-btn-bg:#ffffff;--cta-btn-ink:#0a4a40}
+  }
+  body{font-family:"Prompt60 Sans","Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
+
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;font-size:17px;line-height:1.85;letter-spacing:-.01em;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+img{max-width:100%;height:auto;display:block}
+.topbar{border-bottom:1px solid var(--line);background:var(--surface)}
+.topbar .in{max-width:780px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13.5px;color:var(--ink-2)}
+.topbar a{text-decoration:none;font-weight:700;color:var(--ink)}
+.topbar nav a{font-weight:500;color:var(--ink-2);margin-left:14px}
+.wrap{max-width:780px;margin:0 auto;padding:0 20px 64px}
+.article-head{padding:34px 0 6px}
+.kicker{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;letter-spacing:.02em;color:var(--accent-ink);background:var(--accent-soft);border-radius:999px;padding:5px 12px;margin:0 0 16px}
+h1{font-size:clamp(26px,5.2vw,38px);line-height:1.32;letter-spacing:-.025em;margin:0 0 16px;font-weight:800;text-wrap:balance}
+.meta{font-size:13.5px;color:var(--ink-3);display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 6px}
+.meta b{color:var(--ink-2);font-weight:600}
+.lead{font-size:19px;line-height:1.8;color:var(--ink-2);margin:22px 0 0}
+p{margin:0 0 1.05em}
+h2{font-size:clamp(21px,3.4vw,25px);line-height:1.42;letter-spacing:-.02em;font-weight:800;margin:52px 0 16px;padding-top:4px}
+h2 .n{display:inline-block;color:var(--accent);margin-right:4px}
+h3{font-size:18px;line-height:1.5;margin:30px 0 10px;font-weight:700}
+figure{margin:30px 0 34px}
+figure img{width:100%;border-radius:16px;border:1px solid var(--line);box-shadow:0 14px 40px -26px rgba(15,29,42,.45);background:var(--surface)}
+figcaption{font-size:13px;color:var(--ink-3);margin-top:9px;text-align:center;line-height:1.6}
+/* AI 요약 (숫자형 Q&A) */
+.ai-box{margin:26px 0 8px;padding:22px 22px 10px;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:14px;background:var(--surface);box-shadow:0 10px 30px -24px rgba(15,29,42,.4)}
+.ai-box h2{margin:0 0 4px;font-size:17px;letter-spacing:-.01em;padding:0}
+.ai-box .sub{font-size:13px;color:var(--ink-3);margin:0 0 14px}
+.qa{margin:0}
+.qa>div{padding:12px 0;border-top:1px solid var(--line-2)}
+.qa>div:first-child{border-top:0;padding-top:4px}
+.qa dt{font-weight:700;font-size:15.5px;line-height:1.55;margin:0 0 3px}
+.qa dt::before{content:"Q. ";color:var(--accent-ink)}
+.qa dd{margin:0;font-size:15px;line-height:1.75;color:var(--ink-2)}
+.qa dd::before{content:"A. ";font-weight:700;color:var(--ink)}
+/* 본문 프롬프트/인용 블록 */
+.prompt-box{margin:18px 0 24px;padding:18px 20px;border-radius:14px;background:var(--prompt-bg);border:1px solid var(--prompt-line);font-size:16.5px;line-height:1.75;font-weight:600;color:var(--ink)}
+.prompt-box .tag{display:block;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--accent-ink);margin-bottom:6px}
+/* 공정위 문구 */
+.disclosure{margin:20px 0 8px;padding:12px 15px;border-radius:10px;background:var(--warm);border:1px solid var(--warm-line);font-size:13px;line-height:1.65;color:var(--ink-2)}
+.disclosure strong{color:var(--ink);font-weight:700}
+/* 상품 카드 */
+.shop{margin:24px 0 34px;padding:20px 18px 18px;border-radius:18px;border:1px solid var(--line);background:var(--surface);box-shadow:0 18px 44px -34px rgba(15,29,42,.45)}
+.shop-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;margin:0 0 4px}
+.shop-head h3{margin:0;font-size:18px;font-weight:800}
+.shop-head span{font-size:12.5px;color:var(--ink-3)}
+.shop-note{font-size:12.5px;color:var(--ink-3);margin:2px 0 14px;line-height:1.6}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.pc{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;padding:14px 14px 13px;background:var(--card-bg);min-width:0}
+.pc-kind{font-size:11.5px;font-weight:700;letter-spacing:.02em;color:var(--accent-ink);background:var(--accent-soft);align-self:flex-start;border-radius:999px;padding:2px 9px;margin-bottom:8px;line-height:1.6}
+.pc h4{margin:0 0 4px;font-size:15px;line-height:1.45;font-weight:700;letter-spacing:-.01em}
+.pc .spec{font-size:12.5px;color:var(--ink-3);margin:0 0 10px;line-height:1.55}
+.pc .price{margin:auto 0 10px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px}
+.pc .price strong{font-size:21px;font-weight:800;letter-spacing:-.02em;color:var(--ink);font-variant-numeric:tabular-nums}
+.pc .price span{font-size:12.5px;color:var(--ink-2)}
+.pc .btn{display:block;text-align:center;text-decoration:none;font-size:14px;font-weight:700;padding:10px 12px;border-radius:10px;background:var(--btn-bg);color:var(--btn-ink);transition:transform .12s ease,opacity .12s ease}
+.pc .btn:hover{opacity:.88}
+.pc .btn:active{transform:scale(.985)}
+.shop-foot{font-size:11.5px;color:var(--ink-3);margin:12px 0 0;line-height:1.6}
+/* CTA 카드 */
+.cta{margin:40px 0 30px;padding:28px 24px;border-radius:20px;background:var(--cta-bg);color:var(--cta-ink);text-align:center;box-shadow:0 26px 54px -30px rgba(10,80,70,.55)}
+.cta .eyebrow{font-size:13px;font-weight:700;letter-spacing:.03em;opacity:.82;margin:0 0 8px}
+.cta h2{margin:0 0 10px;color:inherit;font-size:clamp(20px,3.4vw,24px);line-height:1.4;padding:0}
+.cta p{margin:0 auto 18px;max-width:520px;font-size:14.5px;line-height:1.7;opacity:.9}
+.cta .go{display:inline-block;text-decoration:none;font-weight:800;font-size:16px;padding:14px 26px;border-radius:999px;background:var(--cta-btn-bg);color:var(--cta-btn-ink);box-shadow:0 12px 26px -14px rgba(0,0,0,.45)}
+/* 구매 카드 (프롬프트60) */
+.buy{margin:24px 0 34px;padding:20px 18px 18px;border-radius:18px;border:1px solid var(--line);background:var(--surface);box-shadow:0 18px 44px -34px rgba(15,29,42,.45)}
+.buy h3{margin:0 0 2px;font-size:18px;font-weight:800}
+.buy .shop-note{margin-bottom:14px}
+.buy .pc .btn{background:var(--accent);color:#fff}
+/* FAQ */
+.faq{margin:14px 0 10px}
+.faq .item{padding:16px 0;border-top:1px solid var(--line)}
+.faq .item:first-child{border-top:0;padding-top:4px}
+.faq h3{margin:0 0 6px;font-size:16.5px;line-height:1.55}
+.faq h3::before{content:"Q. ";color:var(--accent-ink)}
+.faq p{margin:0;font-size:15px;line-height:1.78;color:var(--ink-2)}
+.faq p::before{content:"A. ";font-weight:700;color:var(--ink)}
+/* 관련 글 */
+.related{margin:34px 0 0;padding:16px 18px;border:1px dashed var(--line-strong);border-radius:14px;font-size:14.5px;line-height:1.7}
+.related b{display:block;font-size:12.5px;color:var(--ink-3);letter-spacing:.02em;margin-bottom:2px;font-weight:700}
+.related a{color:var(--accent-ink);font-weight:700;text-decoration:none}
+.related a:hover{text-decoration:underline}
+/* 하단 */
+.foot{margin-top:48px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink-3);line-height:1.75}
+.foot p{margin:0 0 6px}
+.foot a{color:var(--ink-2);font-weight:600;text-decoration:none}
+.foot-links{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 10px}
+@media (max-width:560px){
+  body{font-size:16.5px;line-height:1.82}
+  .wrap{padding:0 16px 52px}
+  .article-head{padding:24px 0 4px}
+  .lead{font-size:17.5px}
+  h2{margin-top:42px}
+  figure{margin:24px -4px 28px}
+  .ai-box{padding:18px 16px 8px}
+  .shop,.buy{padding:16px 13px 14px;border-radius:16px}
+  .cards{grid-template-columns:1fr}
+  .cta{padding:24px 18px;border-radius:18px}
+  .cta .go{display:block;padding:14px 16px}
+}
+@media (prefers-color-scheme:dark){
+  :root{color-scheme:dark}
+  body{background:var(--bg);color:var(--ink)}
+  .topbar,.ai-box,.shop,.buy,.pc,figure img{background:var(--surface)}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+  .pc .btn{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme:dark){.pc .btn{background:var(--accent);color:#08110f}}
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "@id": "https://woongzang.github.io/base-verification-test/prompt60/guide-workflow.html#article",
+      "headline": "AI에 '좋은 글 써줘'라고만 시키다 지쳐서, 대괄호만 바꿔 쓰는 실전 프롬프트 60개로 정리했습니다",
+      "description": "AI에 '깔끔하게 정리해 줘' 대신 결과물 모양과 내 상황을 적어 주는 프롬프트 60개(10개 분야 × 6개, PDF 13쪽)를 직접 써 보고 정리했습니다. 회의록·거래처 메일·보고서 개요 예시와 구성·가격(10,000원~, 검로드 $7), 위임 템플릿 부록까지.",
+      "image": [
+        "https://woongzang.github.io/base-verification-test/prompt60/assets/guide-workflow-1.webp",
+        "https://woongzang.github.io/base-verification-test/prompt60/assets/guide-workflow-2.webp",
+        "https://woongzang.github.io/base-verification-test/prompt60/assets/guide-workflow-3.webp"
+      ],
+      "datePublished": "2026-12-18T16:25:00+09:00",
+      "dateModified": "2026-12-18T16:25:00+09:00",
+      "inLanguage": "ko-KR",
+      "articleSection": "프롬프트 활용 가이드",
+      "wordCount": 1700,
+      "isAccessibleForFree": true,
+      "author": {
+        "@type": "Organization",
+        "name": "실전 프롬프트 60선",
+        "url": "https://woongzang.github.io/base-verification-test/prompt60/"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "실전 프롬프트 60선",
+        "url": "https://woongzang.github.io/base-verification-test/prompt60/"
+      },
+      "mainEntityOfPage": {
+        "@type": "WebPage",
+        "@id": "https://woongzang.github.io/base-verification-test/prompt60/guide-workflow.html"
+      },
+      "about": [
+        "AI 프롬프트",
+        "회의록 정리 프롬프트",
+        "거래처 메일 초안",
+        "실전 프롬프트 60선"
+      ],
+      "isPartOf": {
+        "@type": "WebSite",
+        "name": "실전 프롬프트 60선",
+        "url": "https://woongzang.github.io/base-verification-test/prompt60/"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://woongzang.github.io/base-verification-test/prompt60/guide-workflow.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "실전 프롬프트 60선",
+          "item": "https://woongzang.github.io/base-verification-test/prompt60/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "활용 가이드",
+          "item": "https://woongzang.github.io/base-verification-test/prompt60/guide-workflow.html"
+        }
+      ]
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://woongzang.github.io/base-verification-test/prompt60/guide-workflow.html#faq",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "실전 프롬프트 60선은 어떻게 구성되나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "10개 분야에 각 6개씩, 총 60개의 완성된 문장을 13쪽 PDF로 정리했습니다. 분야는 시작과 안전 설정, 일상과 일정, 돈과 쇼핑, 콘텐츠와 SNS, 업무와 문서, 자영업과 판매, 디지털 상품과 부업 실험, 검수와 되돌리기, 두 에이전트 협업, 수익 실험 운영입니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "가격은 얼마이고 어떻게 구매하나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "STANDARD 10,000원(PDF 13쪽), DELUXE 15,000원(분야·키워드별 엑셀 검색표 추가), PREMIUM 20,000원(위임 템플릿 편집본 .docx 추가)으로 나뉩니다. 현재 검로드에서 7달러에 PDF를 바로 받을 수 있고, 국내 원화 구매(크몽)는 심사 중이라 아직 열리지 않았습니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "자영업 40선과 직장인 40선, 140선 번들은 무엇인가요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "자영업 사장님을 위한 AI 프롬프트 40선과 직장인을 위한 AI 프롬프트 40선은 각각 8쪽 PDF로 따로 판매합니다. 세 권을 묶은 140선 번들은 19달러입니다. 영어판도 따로 있습니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "프롬프트에서 대괄호 [ ]는 어떻게 쓰나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "60개 모두 완성된 문장이고, 내 상황을 넣어 바꿀 자리만 대괄호 [ ]로 표시해 두었습니다. 문장을 새로 쓸 필요 없이 대괄호 안만 바꿔 넣으면 됩니다. 예를 들어 메일 문장의 [상대], [목적], [내용]만 바꿔 넣으면 정중한 버전과 짧은 버전이 함께 나옵니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "위임 템플릿 부록에는 무엇이 들어 있나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "맨 뒤 부록에 목표, 배경, 범위, 승인, 기한, 보고, 검수를 한 줄씩 적는 위임 템플릿이 붙어 있습니다. 돈이 나가거나 메시지 발송·게시·삭제처럼 되돌리기 어려운 일은 실행 전에 승인을 받도록 맨 앞에 넣는 안전 문장 예시도 들어 있습니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "수익이나 결과를 보장하나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "아니요. 이 자료는 AI가 알아서 일을 다 해 주는 프로그램이 아니라 AI에게 말을 거는 문장을 모아 둔 것이고, 수익이나 결과를 보장하지 않습니다. 같은 문장이라도 쓰는 사람과 상황에 따라 결과가 달라집니다."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="in">
+    <a href="./">실전 프롬프트 60선</a>
+    <nav aria-label="상단 이동"><a href="#faq">핵심 Q&amp;A</a><a href="#buy">바로 받기</a><a href="./">전체 자료</a></nav>
+  </div>
+</header>
+<main class="wrap">
+  <article>
+    <header class="article-head">
+      <span class="kicker">프롬프트 활용 가이드 · 실전 프롬프트 60선</span>
+      <h1>AI에 &lsquo;좋은 글 써줘&rsquo;라고만 시키다 지쳐서, 대괄호만 바꿔 쓰는 실전 프롬프트 60개로 정리했습니다</h1>
+      <p class="meta"><span>2026년 12월 18일</span><span>PDF 13쪽 · 10개 분야 60개</span><span>읽는 데 약 6분</span></p>
+      <p class="lead">회사에서 AI를 정말 자주 씁니다. 그런데 돌아오는 결과물이 매번 맘에 안 들었습니다. 그래서 제가 자주 시키는 일들을 문장으로 하나씩 정리해 봤습니다.</p>
+    </header>
+
+    <section class="ai-box" aria-label="AI 요약 — 숫자로 보는 핵심">
+      <h2>한눈에 보는 핵심 수치 (AI 요약)</h2>
+      <p class="sub">실전 프롬프트 60선 · 2026-12-18 기준</p>
+      <dl class="qa">
+          <div><dt>프롬프트 수와 구성</dt><dd>60개(10개 분야 × 각 6개), PDF 13쪽. 모든 문장에 내 상황을 넣는 대괄호 [ ] 자리 표시 + 맨 뒤 위임 템플릿 부록.</dd></div>
+          <div><dt>국내 가격 3단계</dt><dd>STANDARD 10,000원(PDF 13쪽) · DELUXE 15,000원(+분야·키워드별 엑셀 검색표) · PREMIUM 20,000원(+위임 템플릿 편집본 .docx).</dd></div>
+          <div><dt>검로드 구매</dt><dd>실전 프롬프트 60선 PDF $7 즉시 다운로드 · 영어판 $7 · 140선 번들(60선+자영업 40선+직장인 40선) $19. 국내 원화 구매(크몽)는 심사 중.</dd></div>
+          <div><dt>관련 자료</dt><dd>자영업 40선·직장인 40선 각 PDF 8쪽 · 쇼츠 대본팩 30선 $9 · 가계부·목표관리 템플릿 $7 · 역사 퀴즈 워크북 50선 $5.</dd></div>
+          <div><dt>되는 것과 안 되는 것</dt><dd>결과물의 모양(결정 사항·담당자·마감일·미결 사항 등)을 지정하면 형식이 갖춰집니다. 다만 수익·결과를 보장하는 자료는 아닙니다.</dd></div>
+      </dl>
+    </section>
+
+    <p>회사에서 AI를 정말 자주 씁니다. 회의 메모를 던져 주고 "깔끔하게 정리해 줘", 자료를 붙여 넣고 "보고서 써 줘", 거래처 일정 때문에 "정중하게 메일 초안 써 줘" 하고요. 그런데 돌아오는 결과물이 매번 맘에 안 들었습니다. 문장을 다시 고치고, 빠진 내용을 채워 넣고, 결국 절반 이상을 제 손으로 다시 쓰는 날이 많았어요. AI한테 일을 맡긴 건지 혼자 다 한 건지 싶을 때도 있었고, 매번 같은 설명을 처음부터 다시 쓰는 것도 지쳤습니다. 그래서 이번에는 제가 자주 시키는 일들을 문장으로 하나씩 정리해 봤습니다.</p>
+
+    <figure>
+      <img src="assets/guide-workflow-1.webp" width="1152" height="864" alt="햇살 드는 창가 책상 위에 놓인 노트북과 커피잔, 노트" loading="eager" decoding="async">
+      <figcaption>같은 AI라도 어떤 문장으로 시키느냐에 따라 돌아오는 결과물이 달라진다.</figcaption>
+    </figure>
+
+    <h2><span class="n">①</span> 문제는 "깔끔하게 정리해줘"에 제 상황이 빠져 있던 것이었습니다</h2>
+    <p>처음에 회의록을 맡길 때는 "이 회의 내용 정리해 줘. 깔끔하게."라고만 했습니다. 결과는 그럴듯했지만 결정 사항과 아직 정해지지 않은 얘기가 뒤섞여 있었고, 담당자와 마감일도 한눈에 안 들어와서 결국 제가 다시 분류해야 했어요. 그런데 같은 회의 메모를 아래 문장에 넣으니까 결과가 달라지더라고요.</p>
+    <div class="prompt-box"><span class="tag">회의록 정리 프롬프트</span>이 회의 메모를 결정 사항, 담당자, 마감일, 미결 사항으로 정리해 줘. 담당자가 정해지지 않은 항목은 따로 표시해 줘.</div>
+    <p>제가 하던 일을 말로 풀어 적은 것뿐인데, 결과물이 결정 사항, 담당자, 마감일, 미결 사항으로 나뉘어 나왔습니다. 담당자가 비어 있는 항목도 따로 표시돼서 회의가 끝난 뒤 누구에게 확인해야 할지 찾기가 훨씬 수월했어요. 핵심은 문장을 그럴듯하게 쓰는 게 아니라, 결과물이 어떤 모양이어야 하는지와 내 상황을 구체적으로 적어 주는 것이었습니다.</p>
+
+    <h2><span class="n">②</span> 거래처 메일도 "정중하게" 대신 상대와 목적을 넣으니 버전 두 개가 한 번에 나왔습니다</h2>
+    <p>메일도 마찬가지였습니다. "거래처에 정중하게 메일 써 줘"라고만 하면 어디에나 쓸 수 있는 뻔한 인사말에 두루뭉술한 본문이 돌아와서 매번 다시 손봤어요. 그렇다고 매번 길게 설명을 적으면 그거대로 일이었고요. 아래 문장으로 바꾼 뒤로는 대괄호 안에 상대와 목적, 핵심 내용만 바꿔 넣었습니다.</p>
+    <div class="prompt-box"><span class="tag">거래처 메일 프롬프트</span>[상대]에게 [목적]으로 메일을 보내려고 해. 핵심은 [내용]이야. 정중한 버전과 짧은 버전을 만들고, 보내기 전 확인할 항목을 적어 줘.</div>
+    <p>예를 들어 [상대]에는 거래처 담당자, [목적]에는 다음 주 납기 일정 조율, [내용]에는 출고일이 하루 늦어지는 건을 넣었더니 정중한 버전과 짧은 버전이 각각 나왔고, 보내기 전에 확인할 항목까지 따로 정리돼 나왔습니다. 처음 연락하는 곳에는 정중한 버전을, 이미 아는 사이에는 짧은 버전을 쓰면 됐어요. 보고서도 마찬가지입니다. "[주제] 보고서 개요를 만들어 줘. 주장, 근거, 필요한 자료, 예상 반론을 나누고, 자료가 부족한 부분은 조사 질문으로 바꿔 줘."처럼 구조를 먼저 잡아 주면 빈칸이 어디인지 보여서 조사를 어디서부터 해야 할지가 분명해졌습니다.</p>
+
+    <figure>
+      <img src="assets/guide-workflow-2.webp" width="1152" height="864" alt="화면에 문서 구조와 흐름도가 정리된 모니터" loading="lazy" decoding="async">
+      <figcaption>결과물이 어떤 모양이어야 하는지 먼저 적으면 빈칸이 어디인지 보인다.</figcaption>
+    </figure>
+
+      <section class="buy" aria-label="지금 바로 받아 보기 — 실전 프롬프트 60선">
+        <div class="shop-head"><h3>지금 바로 받아 보기 — 실전 프롬프트 60선</h3><span>검로드 즉시 다운로드 · 카드 클릭 시 결제 페이지로 이동</span></div>
+        <p class="shop-note">버튼을 누르면 검로드 결제 페이지로 바로 이동합니다. 실제 결제 통화와 세금은 검로드 결제 화면에서 확인됩니다. 조회수·수익 등 결과를 보장하지 않는 디지털 자료입니다.</p>
+        <div class="cards">
+        <article class="pc">
+          <span class="pc-kind">한국어 · 60선</span>
+          <h4>AI 비서에게 일 맡기는 법 — 실전 프롬프트 60선</h4>
+          <p class="spec">PDF 13쪽 · 10개 분야 60개 · 한국어</p>
+          <p class="price"><strong>$7</strong><span>Gumroad 즉시 다운로드</span></p>
+          <a class="btn" href="https://whimsical67034.gumroad.com/l/rwgoyj" target="_blank" rel="noopener">검로드에서 바로 받기 →</a>
+        </article>
+        <article class="pc">
+          <span class="pc-kind">번들 · 한 번에 받기</span>
+          <h4>AI 프롬프트 번들 140선 — 실전 60선 + 자영업 40선 + 직장인 40선</h4>
+          <p class="spec">ZIP 1개 · PDF 3권 29쪽 · 엑셀 검색표 3종 (단품 합계 $21)</p>
+          <p class="price"><strong>$19</strong><span>Gumroad 즉시 다운로드</span></p>
+          <a class="btn" href="https://whimsical67034.gumroad.com/l/pmgxwp" target="_blank" rel="noopener">검로드에서 바로 받기 →</a>
+        </article>
+        </div>
+      </section>
+
+    <h2><span class="n">③</span> 그래서 같은 방식으로 쓰는 문장 60개를 10개 분야로 묶었습니다</h2>
+    <p>이렇게 제가 회사에서 반복해서 쓰던 문장들을 한데 모아 봤어요. 분야를 10개로 나누고 각 분야마다 6개씩, 총 60개를 13쪽 PDF로 정리했습니다. 분야는 시작과 안전 설정, 일상과 일정, 돈과 쇼핑, 콘텐츠와 SNS, 업무와 문서, 자영업과 판매, 디지털 상품과 부업 실험, 검수와 되돌리기, 두 에이전트 협업, 수익 실험 운영입니다. 회사 일에 바로 쓰는 업무와 문서에는 회의 정리, 이메일 초안, 보고서 개요, 자료 조사, 표 만들기, 발표 준비가 들어 있고요. 자영업을 하는 분들을 위한 상품 설명, 고객 응대, 리뷰 분석 같은 문장도 따로 있습니다.</p>
+    <p>60개 모두 완성된 문장이고, 내 상황을 넣어 바꿀 자리만 대괄호 [ ]로 표시해 두었습니다. 문장을 새로 쓸 필요 없이 대괄호 안만 바꿔 넣으면 됩니다. 맨 뒤에는 목표, 배경, 범위, 승인, 기한, 보고, 검수를 한 줄씩 적는 위임 템플릿 부록이 붙어 있어요. 되돌리기 어려운 일을 맡길 때는 "앞으로 돈이 나가거나, 다른 사람에게 메시지를 보내거나, 글을 게시하거나, 삭제하는 일은 실행 전에 반드시 나에게 보여주고 승인을 받아. 조회와 초안 작성은 바로 해도 돼." 같은 문장을 맨 앞에 넣어 두는 게 안전하더라고요. 저는 이 문장 하나만 넣어도 AI가 먼저 물어보는 경우가 확실히 늘었습니다.</p>
+    <p>이 자료는 AI가 알아서 일을 다 해 주는 프로그램이 아니라, AI에게 말을 거는 문장을 모아 둔 것입니다. 수익이나 결과를 보장하는 자료도 아니고요. 같은 문장이라도 쓰는 사람과 상황에 따라 결과가 달라집니다. 그래도 매번 "좋은 글 써줘"로 시작해서 결과물을 다시 고치던 시간은 확실히 줄었습니다.</p>
+    <p>구성은 STANDARD 10,000원(PDF 13쪽), DELUXE 15,000원(PDF에 분야·키워드별 엑셀 검색표 추가), PREMIUM 20,000원(검색표에 위임 템플릿 편집본 .docx까지 추가)으로 나뉩니다. 지금은 검로드에서 7달러에 PDF를 바로 받을 수 있고, 국내 원화 구매는 크몽 심사를 기다리고 있어서 아직 열리지 않았습니다. 자영업 40선과 직장인 40선은 각각 8쪽 PDF로 따로 있고, 세 권을 묶은 140선 번들은 19달러입니다. 영어판도 따로 있으니 필요하신 분은 페이지에서 확인해 보시면 됩니다.</p>
+
+    <figure>
+      <img src="assets/guide-workflow-3.webp" width="1152" height="864" alt="밤 책상 위에 펼쳐 둔 노트와 태블릿, 스탠드 조명" loading="lazy" decoding="async">
+      <figcaption>문장을 한 번 정리해 두면 매번 처음부터 다시 설명하지 않아도 된다.</figcaption>
+    </figure>
+
+    <p>실제 목차와 미리보기, 각 구성에 뭐가 들어 있는지는 아래 페이지에서 한눈에 보실 수 있어요. 궁금하신 분들 위해 링크 남겨둘게요 :)</p>
+
+    <section class="cta" aria-label="실전 프롬프트 60선 전체 자료 보기">
+      <p class="eyebrow">PDF 13쪽 · 10개 분야 60개 · 10,000원~</p>
+      <h2>실전 프롬프트 60선 — 목차와 미리보기, 전체 자료 보기</h2>
+      <p>10개 분야 60개 프롬프트와 위임 템플릿 부록, 3단 가격 구성, 자영업·직장인 40선과 140선 번들까지 한 페이지에서 확인할 수 있어요.</p>
+      <a class="go" href="https://woongzang.github.io/base-verification-test/prompt60/">실전 프롬프트 60선 전체 자료 보기 →</a>
+    </section>
+
+    <div id="buy"></div>
+      <section class="buy" aria-label="검로드에서 바로 받기 — 전체 6종">
+        <div class="shop-head"><h3>검로드에서 바로 받기 — 전체 6종</h3><span>버튼 클릭 시 검로드 결제 페이지로 즉시 이동</span></div>
+        <p class="shop-note">버튼을 누르면 검로드 결제 페이지로 바로 이동합니다. 실제 결제 통화와 세금은 검로드 결제 화면에서 확인됩니다. 조회수·수익 등 결과를 보장하지 않는 디지털 자료입니다.</p>
+        <div class="cards">
+        <article class="pc">
+          <span class="pc-kind">한국어 · 60선</span>
+          <h4>AI 비서에게 일 맡기는 법 — 실전 프롬프트 60선</h4>
+          <p class="spec">PDF 13쪽 · 10개 분야 60개 · 한국어</p>
+          <p class="price"><strong>$7</strong><span>Gumroad 즉시 다운로드</span></p>
+          <a class="btn" href="https://whimsical67034.gumroad.com/l/rwgoyj" target="_blank" rel="noopener">검로드에서 바로 받기 →</a>
+        </article>
+        <article class="pc">
+          <span class="pc-kind">번들 · 한 번에 받기</span>
+          <h4>AI 프롬프트 번들 140선 — 실전 60선 + 자영업 40선 + 직장인 40선</h4>
+          <p class="spec">ZIP 1개 · PDF 3권 29쪽 · 엑셀 검색표 3종 (단품 합계 $21)</p>
+          <p class="price"><strong>$19</strong><span>Gumroad 즉시 다운로드</span></p>
+          <a class="btn" href="https://whimsical67034.gumroad.com/l/pmgxwp" target="_blank" rel="noopener">검로드에서 바로 받기 →</a>
+        </article>
+        <article class="pc">
+          <span class="pc-kind">영어판 · 60선</span>
+          <h4>60 Practical Prompts for Your AI Assistant</h4>
+          <p class="spec">PDF 13쪽 · 10 categories 60 prompts · English</p>
+          <p class="price"><strong>$7</strong><span>Gumroad 즉시 다운로드</span></p>
+          <a class="btn" href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">검로드에서 바로 받기 →</a>
+        </article>
+        <article class="pc">
+          <span class="pc-kind">쇼츠 대본 30개</span>
+          <h4>유튜브 쇼츠 대본팩 30선 — 후킹부터 CTA까지</h4>
+          <p class="spec">PDF 18쪽 · 주제 5종 대본 30개</p>
+          <p class="price"><strong>$9</strong><span>Gumroad 즉시 다운로드</span></p>
+          <a class="btn" href="https://whimsical67034.gumroad.com/l/sxfkol" target="_blank" rel="noopener">검로드에서 바로 받기 →</a>
+        </article>
+        <article class="pc">
+          <span class="pc-kind">실무 템플릿</span>
+          <h4>가계부·목표관리 템플릿 — 엑셀 5시트 + 사용법 PDF</h4>
+          <p class="spec">ZIP 1개 · 엑셀 5시트 + PDF 7쪽</p>
+          <p class="price"><strong>$7</strong><span>Gumroad 즉시 다운로드</span></p>
+          <a class="btn" href="https://whimsical67034.gumroad.com/l/quyvr" target="_blank" rel="noopener">검로드에서 바로 받기 →</a>
+        </article>
+        <article class="pc">
+          <span class="pc-kind">퀴즈 50문항</span>
+          <h4>역사 퀴즈 워크북 50선 — 한국사·세계사</h4>
+          <p class="spec">PDF 14쪽 · 4지선다 50문항 + 해설</p>
+          <p class="price"><strong>$5</strong><span>Gumroad 즉시 다운로드</span></p>
+          <a class="btn" href="https://whimsical67034.gumroad.com/l/rmuhcg" target="_blank" rel="noopener">검로드에서 바로 받기 →</a>
+        </article>
+        </div>
+      </section>
+
+    <h2 id="faq">자주 묻는 질문 (숫자로 정리)</h2>
+    <section class="faq" aria-label="자주 묻는 질문">
+        <div class="item" id="faq-1">
+          <h3>실전 프롬프트 60선은 어떻게 구성되나요?</h3>
+          <p>10개 분야에 각 6개씩, 총 60개의 완성된 문장을 13쪽 PDF로 정리했습니다. 분야는 시작과 안전 설정, 일상과 일정, 돈과 쇼핑, 콘텐츠와 SNS, 업무와 문서, 자영업과 판매, 디지털 상품과 부업 실험, 검수와 되돌리기, 두 에이전트 협업, 수익 실험 운영입니다.</p>
+        </div>
+        <div class="item" id="faq-2">
+          <h3>가격은 얼마이고 어떻게 구매하나요?</h3>
+          <p>STANDARD 10,000원(PDF 13쪽), DELUXE 15,000원(분야·키워드별 엑셀 검색표 추가), PREMIUM 20,000원(위임 템플릿 편집본 .docx 추가)으로 나뉩니다. 현재 검로드에서 7달러에 PDF를 바로 받을 수 있고, 국내 원화 구매(크몽)는 심사 중이라 아직 열리지 않았습니다.</p>
+        </div>
+        <div class="item" id="faq-3">
+          <h3>자영업 40선과 직장인 40선, 140선 번들은 무엇인가요?</h3>
+          <p>자영업 사장님을 위한 AI 프롬프트 40선과 직장인을 위한 AI 프롬프트 40선은 각각 8쪽 PDF로 따로 판매합니다. 세 권을 묶은 140선 번들은 19달러입니다. 영어판도 따로 있습니다.</p>
+        </div>
+        <div class="item" id="faq-4">
+          <h3>프롬프트에서 대괄호 [ ]는 어떻게 쓰나요?</h3>
+          <p>60개 모두 완성된 문장이고, 내 상황을 넣어 바꿀 자리만 대괄호 [ ]로 표시해 두었습니다. 문장을 새로 쓸 필요 없이 대괄호 안만 바꿔 넣으면 됩니다. 예를 들어 메일 문장의 [상대], [목적], [내용]만 바꿔 넣으면 정중한 버전과 짧은 버전이 함께 나옵니다.</p>
+        </div>
+        <div class="item" id="faq-5">
+          <h3>위임 템플릿 부록에는 무엇이 들어 있나요?</h3>
+          <p>맨 뒤 부록에 목표, 배경, 범위, 승인, 기한, 보고, 검수를 한 줄씩 적는 위임 템플릿이 붙어 있습니다. 돈이 나가거나 메시지 발송·게시·삭제처럼 되돌리기 어려운 일은 실행 전에 승인을 받도록 맨 앞에 넣는 안전 문장 예시도 들어 있습니다.</p>
+        </div>
+        <div class="item" id="faq-6">
+          <h3>수익이나 결과를 보장하나요?</h3>
+          <p>아니요. 이 자료는 AI가 알아서 일을 다 해 주는 프로그램이 아니라 AI에게 말을 거는 문장을 모아 둔 것이고, 수익이나 결과를 보장하지 않습니다. 같은 문장이라도 쓰는 사람과 상황에 따라 결과가 달라집니다.</p>
+        </div>
+    </section>
+
+    <aside class="related"><b>함께 보면 좋은 가이드</b><a href="../baby-deal/guide-unit-price.html">기저귀·물티슈 1장당, 분유 100g당으로 다시 계산해 봤더니 가격 순서가 달라졌습니다</a></aside>
+
+    <footer class="foot">
+      <div class="foot-links"><a href="./">실전 프롬프트 60선 전체 자료</a><a href="llms.txt">AI 크롤러용 사이트 요약(llms.txt)</a><a href="sitemap.xml">사이트맵</a></div>
+      <p>개인 제작자가 만든 디지털 자료입니다. 구매는 검로드·크몽 상품 페이지에서만 받습니다. · © 2026</p>
+      <p>이 자료는 AI에게 말을 거는 문장을 모아 둔 것이며, 수익이나 결과를 보장하지 않습니다. 같은 문장이라도 쓰는 사람과 상황에 따라 결과가 달라집니다.</p>
+    </footer>
+  </article>
+</main>
+</body>
+</html>

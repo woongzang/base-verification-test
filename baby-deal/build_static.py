@@ -529,8 +529,16 @@ def build_llms(data: dict, config: dict) -> str:
         "",
         "## 페이지",
         f"- [메인 비교 화면]({base}): 기저귀/분유/물티슈 탭, 브랜드·단계·타입 필터, 단가·총액 정렬",
+        f"- [단가 비교 가이드 아티클]({base}guide-unit-price.html): 기저귀·물티슈 1장당, 분유 100g당으로 다시 계산한 수치와 278종 최저가 정리 (2026-12-18 기준)",
         f"- [가격 데이터 JSON]({base}data/prices.json)",
         f"- [사이트맵]({base}sitemap.xml)",
+        "",
+        "## 단가 비교 가이드 아티클 핵심 수치 (2026-12-18 07:06 기준)",
+        f"- [기저귀·물티슈 1장당, 분유 100g당으로 다시 계산해 봤더니 가격 순서가 달라졌습니다]({base}guide-unit-price.html)",
+        "- 기저귀 5단계 판티형 1장당: 최저 197원(보솜이 NEW 메가드라이 팬티형 5단계, 104매, 20,500원, 하프클럽) ~ 815원(하기스 2026 NEW 네이처메이드 썸머 팬티형 5단계, 80매, 65,200원, 옥션) — 같은 5단계에서 4배 이상 차이",
+        "- 기저귀 110종 1장당 범위: 146원(하이디 발글발글 일자형 100매, 14,560원, 배송버 3,000원 별도) ~ 883원(무미 팬티형 6단계 점보형 72매, 63,600원)",
+        "- 물티슈 58종 1장당: 최저 6.2원(땡큐 오리지널 캡형 100매 × 20팩, 12,490원) / 최고 48.5원(순둥이 로하스 캡형 70매 × 10팩, 33,920원)",
+        "- 분유 110종 100g당: 최저 2,064원(남양유업 아기사랑 수 어드밴스 2단계 800g × 6, 99,090원) / 최고 13,299원(뢰벤짠 산양유 프레 500g × 2, 132,990원)",
         "",
         "## 운영 원칙",
         "- 개인정보를 수집하지 않으며 회원가입·로그인이 없습니다.",
@@ -567,6 +575,7 @@ def build_sitemap(data: dict, config: dict) -> str:
         lastmod = dt.date.today().isoformat()
     entries = [
         (base, lastmod, "daily", "1.0"),
+        (f"{base}guide-unit-price.html", lastmod, "weekly", "0.9"),
         (f"{base}data/prices.json", lastmod, "daily", "0.8"),
         (f"{base}llms.txt", lastmod, "weekly", "0.6"),
     ]
@@ -638,6 +647,8 @@ def build(data_path: Path = DATA_PATH, html_path: Path = HTML_PATH, llms_path: P
     data = json.loads(data_path.read_text(encoding="utf-8"))
     config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
     doc = html_path.read_text(encoding="utf-8")
+    if 'guide-unit-price.html' not in doc:
+        print('[warn] index.html에 guide-unit-price.html 링크가 없습니다 — 가이드 아티클 링크가 빠졌는지 확인하세요')
 
     # 제휴 링크를 데이터에 반영하고, 바뀌었으면 파일도 함께 갱신한다(화면 JS가 이 파일을 읽는다).
     if apply_partner_links(data):
