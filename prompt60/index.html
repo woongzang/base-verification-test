@@ -528,6 +528,19 @@
   .ser-price small{font-size:11.5px;font-weight:600;color:var(--ink-3);margin-left:3px;letter-spacing:0}
   .ser .btn{margin-left:auto}
   @media (max-width:420px){.ser .btn{margin-left:0;width:100%}}
+  .ser.bundle{
+    grid-column:1/-1;padding:24px 24px 20px;
+    border:1.5px solid color-mix(in srgb,var(--accent) 55%,var(--line));
+    background:linear-gradient(180deg,var(--accent-soft),var(--surface) 72%);
+    box-shadow:var(--shadow-md);
+  }
+  .ser.bundle h3{font-size:clamp(18px,2.4vw,22px);margin-top:12px}
+  .ser.bundle p{font-size:13.8px;max-width:54em}
+  .ser-save{
+    font-size:12px;font-weight:700;color:var(--accent-ink);background:var(--surface);
+    border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:999px;padding:4px 10px;
+  }
+  @media (max-width:640px){.ser.bundle{padding:18px 16px}}
   .ser.soon{border-style:dashed;background:var(--bg-soft);box-shadow:none}
   .ser.soon h3{color:var(--ink-2)}
   .ser-soon-tag{
@@ -873,7 +886,7 @@
       <div class="buybar">
         <div class="buybar-txt">
           <b>지금 바로 받는 방법</b>
-          <p>즉시 구매는 검로드에서 $7로 결제하면 한국어판 PDF 13쪽을 바로 내려받습니다. 영어판(English Edition)과 자영업·직장인 40선도 같은 가격입니다. 국내 원화 구매(10,000원~)는 크몽 심사가 끝나면 이 페이지에서 열립니다.</p>
+          <p>즉시 구매는 검로드에서 $7로 결제하면 한국어판 PDF 13쪽을 바로 내려받습니다. 영어판(English Edition)과 자영업·직장인 40선도 같은 가격입니다. 국내 원화 구매(10,000원~)는 크몽 심사가 끝나면 이 페이지에서 열립니다. 여러 권이 필요하면 실전 60선·자영업 40선·직장인 40선을 한 번에 받는 「140선 번들」이 검로드에서 $19입니다.</p>
         </div>
         <div class="buybar-actions">
           <!-- 크몽 심사 승인(서비스 941320) 후 이 파일의 크몽 버튼 3곳을 아래처럼 바꿉니다.
@@ -984,12 +997,33 @@
   <section class="sec" id="series">
     <div class="wrap">
       <div class="sec-head">
-        <span class="eyebrow">같은 시리즈 · 5종</span>
+        <span class="eyebrow">같은 시리즈 · 6종</span>
         <h2>쓰는 사람에 맞는 것만 골라 받으세요</h2>
-        <p>모두 대괄호 [ ]만 바꿔 쓰는 복붙 문장 형식입니다. 이 페이지의 60선과 함께 자영업·직장인용 40선, 영어판 60선·자영업 40선까지 검로드에서 $7로 바로 받습니다.</p>
+        <p>모두 대괄호 [ ]만 바꿔 쓰는 복붙 문장 형식입니다. 세 권을 한 번에 받는 140선 번들($19)부터, 이 페이지의 60선과 자영업·직장인용 40선, 영어판 60선·자영업 40선까지 검로드에서 바로 받습니다.</p>
       </div>
 
       <div class="series-grid">
+        <!-- 번들 140선 (2026-12-18 검로드 게시 · 여섯 번째 상품) -->
+        <article class="ser bundle">
+          <div class="ser-top">
+            <span class="ser-tag">추천 · 한 번에 받기</span>
+            <span class="ser-kind">한국어 · 프롬프트 140개</span>
+          </div>
+          <h3>AI 프롬프트 번들 140선 — 실전 60선 + 자영업 40선 + 직장인 40선</h3>
+          <p>실전 60선(PDF 13쪽)과 자영업 40선·직장인 40선(PDF 8쪽씩), 엑셀 검색표 3종을 ZIP 파일 하나로 받는 묶음입니다. 단품으로 하나씩 받으면 합계 $21인데, 번들은 $19입니다.</p>
+          <div class="ser-meta">
+            <span>ZIP 1개 · 381KB</span>
+            <span>PDF 3권 · 29쪽</span>
+            <span>엑셀 검색표 3종</span>
+            <span>한국어</span>
+          </div>
+          <div class="ser-foot">
+            <span class="ser-price">$19<small>USD</small></span>
+            <span class="ser-save">단품 합계 $21 → $2 절약</span>
+            <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/pmgxwp" target="_blank" rel="noopener">번들 받기 (Gumroad · $19)</a>
+          </div>
+        </article>
+
         <article class="ser cur">
           <div class="ser-top">
             <span class="ser-tag">이 페이지의 상품</span>
@@ -1240,7 +1274,7 @@
           <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/rwgoyj" target="_blank" rel="noopener">지금 바로 구매하기 (Gumroad · $7)</a>
           <a class="btn btn-ghost" href="#preview">10개 분야 미리보기</a>
         </div>
-        <p class="fine">STANDARD 10,000원 · DELUXE 15,000원 · PREMIUM 20,000원 · 검로드 $7 즉시 구매<br>영어판은 <a href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">Gumroad · $7</a>, 자영업·직장인 40선과 영어판 자영업 40선은 <a href="#series">시리즈 5종</a>에서 따로 받습니다</p>
+        <p class="fine">STANDARD 10,000원 · DELUXE 15,000원 · PREMIUM 20,000원 · 검로드 $7 즉시 구매<br>영어판은 <a href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">Gumroad · $7</a>, 자영업·직장인 40선과 영어판 자영업 40선은 <a href="#series">시리즈 6종</a>에서 따로 받습니다<br>세 권을 한 번에 받는 <a href="https://whimsical67034.gumroad.com/l/pmgxwp" target="_blank" rel="noopener">140선 번들 · $19</a>도 있습니다</p>
       </div>
     </div>
   </section>
