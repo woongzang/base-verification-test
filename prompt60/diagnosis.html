@@ -32,7 +32,7 @@
       "description": "5개 질문에 답하면 자영업 사장님형·직장인 실무형·콘텐츠 제작자형·일상 정리형 중 내 유형을 진단하고, 바로 복사해 쓰는 맞춤 무료 AI 프롬프트 3개를 드립니다.",
       "inLanguage": "ko-KR",
       "datePublished": "2026-12-18",
-      "dateModified": "2026-12-18",
+      "dateModified": "2026-12-19",
       "isAccessibleForFree": true,
       "author": {
         "@type": "Organization",
@@ -84,7 +84,7 @@
         "price": "0",
         "priceCurrency": "KRW"
       },
-      "description": "질문 5개에 답하면 4가지 유형(자영업 사장님형·직장인 실무형·콘텐츠 제작자형·일상 정리형) 중 하나로 진단하고, 유형별 무료 프롬프트 3개와 어울리는 유료 자료를 보여주는 무료 웹 도구입니다."
+      "description": "질문 5개에 답하면 4가지 유형(자영업 사장님형·직장인 실무형·콘텐츠 제작자형·일상 정리형) 중 하나로 진단하고, 유형별 무료 프롬프트 3개와 어울리는 추천 자료(무료 맛보기 포함)를 보여주는 무료 웹 도구입니다."
     },
     {
       "@type": "FAQPage",
@@ -275,7 +275,7 @@
     <div id="promptList"></div>
 
     <div class="section-title">🚀 더 제대로 쓰고 싶다면</div>
-    <p class="section-note">지금 진단한 유형에 맞춘 유료 자료입니다. 가격과 구성은 구매 페이지에서 확인하세요.</p>
+    <p class="section-note">지금 진단한 유형에 맞춘 자료입니다. 가격과 구성은 구매 페이지에서 확인하세요.</p>
     <div id="productList"></div>
 
     <button class="share-btn" id="shareBtn" type="button">📤 진단 결과 공유하기</button>
@@ -430,6 +430,11 @@
                  price:"$19", was:"$21",
                  url:"https://whimsical67034.gumroad.com/l/pmgxwp" };
 
+  var FREE = { tag:"무료 맛보기", title:"AI 프롬프트 맛보기 10선",
+               desc:"복사해서 바로 쓰는 프롬프트 10개와 활용 팁을 무료 PDF로 먼저 받아 보세요.",
+               price:"무료 ($0)",
+               url:"https://whimsical67034.gumroad.com/l/deuxye" };
+
   var answers = [];
   var current = 0;
   var resultType = null;
@@ -557,6 +562,7 @@
     plist.innerHTML = "";
     plist.appendChild(productCard(PRODUCTS[resultType], false));
     plist.appendChild(productCard(BUNDLE, true));
+    plist.appendChild(productCard(FREE, false));
 
     quizCard.classList.add("hidden");
     resultCard.classList.remove("hidden");

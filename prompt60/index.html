@@ -547,6 +547,11 @@
     border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:999px;padding:4px 10px;
   }
   @media (max-width:640px){.ser.bundle{padding:18px 16px}}
+  .ser.free{
+    grid-column:1/-1;border:1.5px solid color-mix(in srgb,var(--accent) 30%,var(--line));
+    background:linear-gradient(180deg,var(--warm),var(--surface) 72%);
+  }
+  .ser.free h3{font-size:clamp(17px,2.2vw,20px)}
   .ser.soon{border-style:dashed;background:var(--bg-soft);box-shadow:none}
   .ser.soon h3{color:var(--ink-2)}
   .ser-soon-tag{
@@ -623,7 +628,7 @@
           </div>
           <p class="hero-note">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg>
-            검로드에서 $7로 결제하면 PDF를 바로 내려받습니다. 국내 원화 구매는 크몽 심사 중입니다.
+            검로드에서 $7로 결제하면 PDF를 바로 내려받습니다. 국내 원화 구매는 크몽 심사 중입니다. 처음이라면 <a href="https://whimsical67034.gumroad.com/l/deuxye" target="_blank" rel="noopener"><b>무료 맛보기 10선($0)</b></a>으로 먼저 받아 보세요.
           </p>
           <div class="meta-row">
             <span class="meta">프롬프트 <b>60개</b></span>
@@ -899,7 +904,7 @@
       <div class="buybar">
         <div class="buybar-txt">
           <b>지금 바로 받는 방법</b>
-          <p>즉시 구매는 검로드에서 $7로 결제하면 한국어판 PDF 13쪽을 바로 내려받습니다. 영어판(English Edition)과 자영업·직장인 40선, 그 영어판도 같은 가격입니다. 국내 원화 구매(10,000원~)는 크몽 심사가 끝나면 이 페이지에서 열립니다. 여러 권이 필요하면 실전 60선·자영업 40선·직장인 40선을 한 번에 받는 「140선 번들」이 검로드에서 $19입니다.</p>
+          <p>즉시 구매는 검로드에서 $7로 결제하면 한국어판 PDF 13쪽을 바로 내려받습니다. 영어판(English Edition)과 자영업·직장인 40선, 그 영어판도 같은 가격입니다. 국내 원화 구매(10,000원~)는 크몽 심사가 끝나면 이 페이지에서 열립니다. 여러 권이 필요하면 실전 60선·자영업 40선·직장인 40선을 한 번에 받는 「140선 번들」이 검로드에서 $19이고, 같은 세 권을 영어로 묶은 「영어판 풀번들 140선」도 $19입니다. 먼저 써 보고 싶다면 <a href="https://whimsical67034.gumroad.com/l/deuxye" target="_blank" rel="noopener">무료 맛보기 10선($0)</a>부터 받아 보실 수 있습니다.</p>
         </div>
         <div class="buybar-actions">
           <!-- 크몽 심사 승인(서비스 941320) 후 이 파일의 크몽 버튼 3곳을 아래처럼 바꿉니다.
@@ -968,10 +973,11 @@
           <span class="eyebrow2">English Edition</span>
           <b>60 Practical Prompts for Your AI Assistant</b>
           <p>The same 60 prompts in plain English, as a 13-page PDF. If you write in English — or a friend outside Korea needs the pack — this is the edition to send them.</p>
-          <p class="ko">같은 60개 프롬프트를 영어로 옮긴 영어판 PDF입니다. 국내판과는 별도 상품이며, 검로드에서 $7로 바로 받습니다.</p>
+          <p class="ko">같은 60개 프롬프트를 영어로 옮긴 영어판 PDF입니다. 국내판과는 별도 상품이며, 검로드에서 $7로 바로 받습니다. 영어판 60선·영어판 자영업 40선·영어판 직장인 40선을 한 번에 받는 <a href="https://whimsical67034.gumroad.com/l/tngucb" target="_blank" rel="noopener">영어판 풀번들 140선($19)</a>도 있습니다.</p>
         </div>
         <div class="eng-actions">
           <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">Get the English edition (Gumroad · $7)</a>
+          <a class="btn btn-ghost" href="https://whimsical67034.gumroad.com/l/tngucb" target="_blank" rel="noopener">English full bundle, 140 prompts (Gumroad · $19)</a>
         </div>
       </div>
 
@@ -1010,13 +1016,33 @@
   <section class="sec" id="series">
     <div class="wrap">
       <div class="sec-head">
-        <span class="eyebrow">검로드 자료 · 총 10종</span>
+        <span class="eyebrow">검로드 자료 · 총 12종</span>
         <h2>쓰는 사람에 맞는 것만 골라 받으세요</h2>
-        <p>대괄호 [ ]만 바꿔 쓰는 프롬프트 7종(영어판 직장인 40선·140선 번들 포함)에 가계부 템플릿·쇼츠 대본팩·역사 퀴즈 워크북을 더해, 검로드에서 바로 받는 자료가 총 10종입니다.</p>
+        <p>대괄호 [ ]만 바꿔 쓰는 프롬프트 8종(영어판 직장인 40선·140선 번들·영어판 풀번들 포함)과 실무 자료 3종, 먼저 맛볼 수 있는 무료 맛보기 10선까지 — 검로드에서 바로 받는 자료가 총 12종(유료 11종 + 무료 맛보기 1종)입니다.</p>
       </div>
 
       <div class="series-grid">
-        <div class="ser-group"><span>프롬프트 시리즈 · 7종</span></div>
+        <div class="ser-group"><span>무료 맛보기 · 1종</span></div>
+        <!-- 무료 맛보기 10선 (2026-12-19 검로드 게시 · 무료) -->
+        <article class="ser free">
+          <div class="ser-top">
+            <span class="ser-tag">무료 · 먼저 써 보기</span>
+            <span class="ser-kind">한국어 · 10선</span>
+          </div>
+          <h3>AI 프롬프트 맛보기 10선 — 복사해서 바로 쓰는 무료 PDF</h3>
+          <p>할 일 정리, 3줄 요약, 이메일 다듬기, 회의 안건, 아이디어 10개, 비교표, SNS 글, 공부 계획, 여행 일정, 글 피드백 — 복사해서 바로 쓰는 프롬프트 10개와 활용 팁을 무료 PDF로 먼저 받아 보세요. 마음에 들면 실전 60선이나 140선 번들로 이어집니다.</p>
+          <div class="ser-meta">
+            <span>PDF · 프롬프트 10개</span>
+            <span>활용 팁 포함</span>
+            <span>한국어</span>
+          </div>
+          <div class="ser-foot">
+            <span class="ser-price">$0<small>무료</small></span>
+            <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/deuxye" target="_blank" rel="noopener">무료로 받기 (Gumroad · $0)</a>
+          </div>
+        </article>
+
+        <div class="ser-group"><span>프롬프트 시리즈 · 8종</span></div>
         <!-- 번들 140선 (2026-12-18 검로드 게시 · 여섯 번째 상품) -->
         <article class="ser bundle">
           <div class="ser-top">
@@ -1035,6 +1061,26 @@
             <span class="ser-price">$19<small>USD</small></span>
             <span class="ser-save">단품 합계 $21 → $2 절약</span>
             <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/pmgxwp" target="_blank" rel="noopener">번들 받기 (Gumroad · $19)</a>
+          </div>
+        </article>
+
+        <!-- 영어판 풀번들 140선 (2026-12-19 검로드 게시) -->
+        <article class="ser bundle">
+          <div class="ser-top">
+            <span class="ser-tag">영어판 · 한 번에 받기</span>
+            <span class="ser-kind">영어 · 프롬프트 140개</span>
+          </div>
+          <h3>AI Prompt Bundle: 140 Copy-Paste Prompts — Everyday Life, Small Business &amp; Office Work</h3>
+          <p>60 Everyday Prompts, 40 Small Business Prompts, 40 Office Worker Prompts — 영어판 3종을 PDF 3권으로 묶고, 자영업·직장인 팩의 엑셀 검색표까지 함께 받는 구성입니다. 단품으로 하나씩 받으면 합계 $21인데, 번들은 $19입니다.</p>
+          <div class="ser-meta">
+            <span>PDF 3권 · 140 prompts</span>
+            <span>엑셀 검색표 2종</span>
+            <span>English</span>
+          </div>
+          <div class="ser-foot">
+            <span class="ser-price">$19<small>USD</small></span>
+            <span class="ser-save">단품 합계 $21 → $2 절약</span>
+            <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/tngucb" target="_blank" rel="noopener">영어판 번들 받기 (Gumroad · $19)</a>
           </div>
         </article>
 
@@ -1301,6 +1347,7 @@
           <div class="answer">
             <p>같은 방식으로 만든 별도 자료입니다. 자영업 40선은 홍보 문구·고객 응대·메뉴와 상품 설명·리뷰 답변·운영 정리 5개 분야, 직장인 40선은 보고서와 이메일·회의·일정과 업무 정리·자료 조사·커리어 5개 분야로 각 8쪽입니다.</p>
             <p>60선에 있는 일상·돈·쇼핑·수익 실험 분야는 60선에만 있습니다. 영어판 자영업 40선(PDF 11쪽 + 엑셀 검색표)과 영어판 직장인 40선(PDF 10쪽 + 엑셀 검색표)도 따로 있으며, 모두 검로드에서 $7입니다.</p>
+            <p>영어판 세 권(60선·자영업 40선·직장인 40선)을 한 번에 받는 영어판 풀번들 140선($19)도 있고, 먼저 써 볼 수 있는 무료 맛보기 10선($0)도 있습니다.</p>
           </div>
         </details>
 
@@ -1364,7 +1411,7 @@
           <a class="btn btn-ghost" href="diagnosis.html">1분 AI 비서 진단 해보기 →</a>
           <a class="btn btn-ghost" href="#preview">10개 분야 미리보기</a>
         </div>
-        <p class="fine">STANDARD 10,000원 · DELUXE 15,000원 · PREMIUM 20,000원 · 검로드 $7 즉시 구매<br>영어판은 <a href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">Gumroad · $7</a>, 자영업·직장인 40선과 영어판 자영업·직장인 40선은 <a href="#series">검로드 10종</a>에서 따로 받습니다<br>세 권을 한 번에 받는 <a href="https://whimsical67034.gumroad.com/l/pmgxwp" target="_blank" rel="noopener">140선 번들 · $19</a>와 가계부 템플릿·쇼츠 대본팩·역사 퀴즈 워크북($5~$9)도 있습니다<br>활용 사례는 <a href="guide-workflow.html">대괄호만 바꿔 쓰는 실전 프롬프트 60개 활용 가이드</a>에서 먼저 읽어 보실 수 있습니다<br>뭘 물어야 할지 모르겠다면 <a href="diagnosis.html">1분 AI 비서 진단</a>에서 내 유형과 맞춤 무료 프롬프트 3개를 먼저 받아 보세요</p>
+        <p class="fine">STANDARD 10,000원 · DELUXE 15,000원 · PREMIUM 20,000원 · 검로드 $7 즉시 구매<br>영어판은 <a href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">Gumroad · $7</a>, 자영업·직장인 40선과 영어판 자영업·직장인 40선은 <a href="#series">검로드 12종</a>에서 따로 받습니다<br>세 권을 한 번에 받는 <a href="https://whimsical67034.gumroad.com/l/pmgxwp" target="_blank" rel="noopener">140선 번들 · $19</a>·<a href="https://whimsical67034.gumroad.com/l/tngucb" target="_blank" rel="noopener">영어판 풀번들 140선 · $19</a>와 가계부 템플릿·쇼츠 대본팩·역사 퀴즈 워크북($5~$9)도 있습니다<br>처음이라면 <a href="https://whimsical67034.gumroad.com/l/deuxye" target="_blank" rel="noopener">무료 맛보기 10선 · $0</a>으로 먼저 써 보세요<br>활용 사례는 <a href="guide-workflow.html">대괄호만 바꿔 쓰는 실전 프롬프트 60개 활용 가이드</a>에서 먼저 읽어 보실 수 있습니다<br>뭘 물어야 할지 모르겠다면 <a href="diagnosis.html">1분 AI 비서 진단</a>에서 내 유형과 맞춤 무료 프롬프트 3개를 먼저 받아 보세요</p>
       </div>
     </div>
   </section>
