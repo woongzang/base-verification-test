@@ -26,6 +26,9 @@ ROOT = Path(__file__).resolve().parent
 DATA_PATH = ROOT / "data" / "prices.json"
 CONFIG_PATH = ROOT / "config" / "products.json"
 PARTNER_PATH = ROOT / "config" / "partner_links.json"
+# 수동 보존 제휴 상품(네이버 쇼핑 커넥트 등). 자동 수집이 prices.json을 새로 써도 여기 있는 상품은 다시 병합한다.
+CONNECT_PATH = ROOT / "config" / "connect_links.json"
+NAVER_CONNECT_DISCLOSURE = "이 포스팅은 네이버 쇼핑 커넥트 활동의 일환으로, 판매 발생 시 수수료를 제공받습니다."
 # 브랜드 단축 링크가 아직 없는 브랜드는 상품 검색 URL에 파트너스 태그를 붙여 내보낸다.
 PARTNER_LPTAG = "AF5077756"
 HTML_PATH = ROOT / "index.html"
@@ -109,6 +112,18 @@ def top_items(data: dict, kind: str, limit: int) -> list[dict]:
     return rows[:limit]
 
 
+def stage_items(data: dict, stage: int, diaper_type: str | None = None, limit: int | None = None) -> list[dict]:
+    """같은 단계·형태의 기저귀를 1장당 단가순으로 돌려준다(예: 3단계 중형 밴드형 비교 목록)."""
+    rows = [
+        i for i in data.get("items", [])
+        if i["kind"] == "diaper" and not i.get("stale")
+        and i.get("stage") == stage and i.get("stage_label") != "기타"
+        and (not diaper_type or i.get("type") == diaper_type)
+    ]
+    rows.sort(key=lambda i: (i["unit_price"], i["total_price"]))
+    return rows[:limit] if limit else rows
+
+
 def stage_text(item: dict) -> str:
     """표에 넣을 단계·형태 문구. 물티슈는 단계 대신 포장 형태만 쓴다."""
     if item["kind"] == "wipes":
@@ -166,6 +181,20 @@ def faq_pairs(data: dict) -> list[tuple[str, str]]:
             f"{w0['title']}({w0['pack_label']}) 구성이 총 {won(w0['total_price'])}원으로 1장당 {unit_won('wipes', w0['unit_price'])}원입니다. "
             f"판매처는 {w0.get('seller') or '최저가 판매처'}이며, 배송 조건은 {w0.get('delivery') or '판매처별 상이'}입니다. "
             f"물티슈는 팩 수와 매수가 함께 표기되어야 실제 단가를 비교할 수 있습니다. (베베프라이스 {kr} 수집 기준)",
+        ))
+
+    stage3 = stage_items(data, 3, "밴드")
+    if stage3:
+        head = ", ".join(
+            f"{it['brand']} {it['pack_label']} {won(it['total_price'])}원 {unit_won('diaper', it['unit_price'])}원/장"
+            for it in stage3[:4]
+        )
+        pairs.append((
+            f"{kr} 기준 기저귀 3단계(중형) 밴드형 1장당 최저가는 얼마인가요?",
+            f"3단계(중형) 밴드형 {len(stage3)}종을 1장당 가격순으로 비교하면 {head} 순입니다. "
+            f"가장 비싼 제품은 {stage3[-1]['brand']} {stage3[-1]['pack_label']} {won(stage3[-1]['total_price'])}원"
+            f"({unit_won('diaper', stage3[-1]['unit_price'])}원/장)이며, 같은 3단계라도 구성(매수)과 브랜드에 따라 "
+            "1장당 가격이 달라집니다. (베베프라이스 " + kr + " 수집 기준)",
         ))
 
     minima = brand_minima(data)
@@ -314,7 +343,7 @@ def build_jsonld(data: dict, config: dict) -> str:
 
 
 # ------------------------------------------------------------------ static body
-def table_html(rows: list[dict], kind: str) -> str:
+def table_html(rows: list[dict], kind: str, link_curated: bool = False) -> str:
     unit = UNIT_LABEL[kind]
     stage_head = "포장" if kind == "wipes" else "단계 · 타입"
     head = (
@@ -324,10 +353,13 @@ def table_html(rows: list[dict], kind: str) -> str:
     )
     body = []
     for idx, item in enumerate(rows, 1):
+        name = esc(item["title"])
+        if link_curated and item.get("curated") and item.get("source_url"):
+            name = f'<a href="{esc(item["source_url"])}" target="_blank" rel="sponsored nofollow noopener">{name}</a>'
         body.append(
             "<tr>"
             f"<td>{idx}</td>"
-            f'<td class="name">{esc(item["title"])}</td>'
+            f'<td class="name">{name}</td>'
             f"<td>{esc(item['brand'])}</td>"
             f"<td>{esc(stage_text(item))}</td>"
             f"<td>{esc(item['pack_label'])}</td>"
@@ -410,6 +442,7 @@ def build_summary(data: dict, config: dict) -> str:
         f'환산해 비교합니다. 아래 표는 {esc(kr)}({esc(updated)}) 기준 가장 낮은 단가 상품이며, '
         f'전체 {total_d}개 기저귀·{total_f}개 분유·{total_w}개 물티슈의 가격 데이터는 <a href="data/prices.json">data/prices.json</a>에서 받을 수 있습니다.</p>\n'
         '  <h3>기저귀 · 1장당 최저가</h3>\n  ' + table_html(top_items(data, "diaper", 10), "diaper") + "\n"
+        '  <h3>기저귀 3단계(중형) 밴드형 · 1장당 비교</h3>\n  ' + table_html(stage_items(data, 3, "밴드", 12), "diaper", link_curated=True) + "\n"
         '  <h3>분유 · 100g당 최저가</h3>\n  ' + table_html(top_items(data, "formula", 10), "formula") + "\n"
         '  <h3>아기 물티슈 · 1장당 최저가</h3>\n  ' + table_html(top_items(data, "wipes", 10), "wipes") + "\n"
         '  <h3>브랜드별 최저 단가</h3>\n  ' + brand_table_html(data) + "\n"
@@ -464,7 +497,8 @@ def build_llms(data: dict, config: dict) -> str:
         "",
         "## 데이터",
         f"- [전체 가격 데이터 (JSON)]({base}data/prices.json): 상품별 총 가격, 구성(매수/g), 1장당·100g당 단가, 판매처, 기준일, 원본 링크, 썸네일",
-        "- 주요 필드: `items[].kind`(diaper|formula|wipes), `brand`, `lineup`, `line`, `stage_label`, `stage_display`, `type`, `pack_count`, `pack_label`, `total_price`, `unit_price`, `seller`, `delivery`, `checked_at`, `source_url`, `image`, `link_verified`",
+        "- 주요 필드: `items[].kind`(diaper|formula|wipes), `brand`, `lineup`, `line`, `stage_label`, `stage_display`, `type`, `pack_count`, `pack_label`, `total_price`, `unit_price`, `seller`, `delivery`, `checked_at`, `source_url`, `image`, `link_verified`, `connect_provider`(네이버 쇼핑 커넥트 제휴 상품은 `naver_connect`), `curated`",
+        "- `curated: true` 상품은 config/connect_links.json에서 매일 자동 갱신 뒤에도 보존·병합되는 수동 제휴 상품입니다.",
         f"- 카테고리별 상품 수: 기저귀 {counts.get('diaper', 0)}종 · 분유 {counts.get('formula', 0)}종 · 물티슈 {counts.get('wipes', 0)}종",
         "- 데이터 갱신 시각: `updated_at` 필드 (ISO 8601, Asia/Seoul)",
         "",
@@ -529,20 +563,22 @@ def build_llms(data: dict, config: dict) -> str:
         "",
         "## 페이지",
         f"- [메인 비교 화면]({base}): 기저귀/분유/물티슈 탭, 브랜드·단계·타입 필터, 단가·총액 정렬",
-        f"- [단가 비교 가이드 아티클]({base}guide-unit-price.html): 기저귀·물티슈 1장당, 분유 100g당으로 다시 계산한 수치와 278종 최저가 정리 (2026-12-18 기준)",
+        f"- [단가 비교 가이드 아티클]({base}guide-unit-price.html): 기저귀·물티슈 1장당, 분유 100g당으로 다시 계산한 수치와 279종 최저가 정리 (2026-12-18 기준)",
         f"- [가격 데이터 JSON]({base}data/prices.json)",
         f"- [사이트맵]({base}sitemap.xml)",
         "",
         "## 단가 비교 가이드 아티클 핵심 수치 (2026-12-18 07:06 기준)",
         f"- [기저귀·물티슈 1장당, 분유 100g당으로 다시 계산해 봤더니 가격 순서가 달라졌습니다]({base}guide-unit-price.html)",
         "- 기저귀 5단계 판티형 1장당: 최저 197원(보솜이 NEW 메가드라이 팬티형 5단계, 104매, 20,500원, 하프클럽) ~ 815원(하기스 2026 NEW 네이처메이드 썸머 팬티형 5단계, 80매, 65,200원, 옥션) — 같은 5단계에서 4배 이상 차이",
-        "- 기저귀 110종 1장당 범위: 146원(하이디 발글발글 일자형 100매, 14,560원, 배송버 3,000원 별도) ~ 883원(무미 팬티형 6단계 점보형 72매, 63,600원)",
+        "- 기저귀 111종 1장당 범위: 146원(하이디 방글방글 일자형 100매, 14,560원, 배송비 3,000원 별도) ~ 883원(무미 팬티형 6단계 점보형 72매, 63,600원)",
+        "- 기저귀 3단계(중형) 밴드형 13종 1장당: 최저 255.6원(보솜이 리얼코튼 오가니크 160매, 40,900원) ~ 661.1원(네띠 친환경 180매, 118,990원). 페넬로페 씬씬씬 플러스 밴드형 중형 176매(51,900원)는 294.9원/장으로 4위 — 네이버 쇼핑 커넥트 제휴 상품",
         "- 물티슈 58종 1장당: 최저 6.2원(땡큐 오리지널 캡형 100매 × 20팩, 12,490원) / 최고 48.5원(순둥이 로하스 캡형 70매 × 10팩, 33,920원)",
         "- 분유 110종 100g당: 최저 2,064원(남양유업 아기사랑 수 어드밴스 2단계 800g × 6, 99,090원) / 최고 13,299원(뢰벤짠 산양유 프레 500g × 2, 132,990원)",
         "",
         "## 운영 원칙",
         "- 개인정보를 수집하지 않으며 회원가입·로그인이 없습니다.",
         "- 이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
+        f"- '네이버에서 보기'가 붙은 제휴 상품은 네이버 쇼핑 커넥트 활동의 일환으로, 판매 발생 시 수수료를 제공받습니다. (문구: \"{NAVER_CONNECT_DISCLOSURE}\")",
         "- 제휴 여부는 상품 순위·단가 계산에 영향을 주지 않으며, 표시 가격은 에누리 가격비교 기준입니다.",
         "",
     ]
@@ -618,6 +654,59 @@ def replace_attr(text: str, elem_id: str, attr: str, value: str) -> str:
     return pattern.sub(lambda m: m.group(1) + esc(value) + m.group(3), text, count=1)
 
 
+def load_curated_items() -> list[dict]:
+    """config/connect_links.json 의 수동 보존 제휴 상품 목록."""
+    if not CONNECT_PATH.exists():
+        return []
+    try:
+        blob = json.loads(CONNECT_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [dict(i) for i in blob.get("items", []) if i.get("id")]
+
+
+_KIND_ORDER = {"diaper": 0, "wipes": 1, "formula": 2}
+
+
+def _item_sort_key(item: dict):
+    stage = item.get("stage")
+    stage_key = stage if isinstance(stage, (int, float)) else 99
+    return (
+        _KIND_ORDER.get(item.get("kind"), 9),
+        str(item.get("brand") or ""),
+        str(item.get("lineup") or item.get("line") or ""),
+        stage_key,
+    )
+
+
+def recount(data: dict) -> None:
+    items = data.get("items", [])
+    counts = data.get("counts") if isinstance(data.get("counts"), dict) else {}
+    for kind in KINDS:
+        counts[kind] = len([i for i in items if i.get("kind") == kind and not i.get("stale")])
+    counts["stale"] = len([i for i in items if i.get("stale")])
+    data["counts"] = counts
+
+
+def merge_curated_items(data: dict) -> int:
+    """자동 수집 결과(items)에 수동 보존 제휴 상품을 병합한다.
+
+    같은 id가 이미 있으면 connect_links.json 값으로 다시 채우고, 없으면 추가한다.
+    병합한 뒤 같은 정렬 규칙(종류 → 브랜드 → 라인업 → 단계)으로 다시 정렬하고 counts를 다시 센다.
+    반환값은 병합된 제휴 상품 수.
+    """
+    curated = load_curated_items()
+    if not curated:
+        return 0
+    ids = {c["id"] for c in curated}
+    items = [i for i in data.get("items", []) if i.get("id") not in ids]
+    items.extend(curated)
+    items.sort(key=_item_sort_key)
+    data["items"] = items
+    recount(data)
+    return len(curated)
+
+
 def apply_partner_links(data: dict) -> int:
     """브랜드별 쿠팡 파트너스 단축 링크를 상품의 partner_url 에 채운다.
 
@@ -650,8 +739,12 @@ def build(data_path: Path = DATA_PATH, html_path: Path = HTML_PATH, llms_path: P
     if 'guide-unit-price.html' not in doc:
         print('[warn] index.html에 guide-unit-price.html 링크가 없습니다 — 가이드 아티클 링크가 빠졌는지 확인하세요')
 
-    # 제휴 링크를 데이터에 반영하고, 바뀌었으면 파일도 함께 갱신한다(화면 JS가 이 파일을 읽는다).
-    if apply_partner_links(data):
+    # 자동 수집이 지운 수동 제휴 상품(connect_links.json)을 다시 병합하고, 제휴 링크를 채운 뒤
+    # 실제로 바뀐 게 있으면 prices.json을 갱신한다(화면 JS가 이 파일을 읽는다).
+    before = json.dumps(data, sort_keys=True, ensure_ascii=False)
+    merge_curated_items(data)
+    apply_partner_links(data)
+    if json.dumps(data, sort_keys=True, ensure_ascii=False) != before:
         data_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     doc = replace_block(doc, LD_START, LD_END, build_jsonld(data, config))

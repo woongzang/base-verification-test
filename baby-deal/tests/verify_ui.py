@@ -250,7 +250,7 @@ def main() -> int:
         body_text = npage.inner_text("body")
         check("1장당 최저가" in body_text, "no-JS 요약 표 텍스트 노출")
         check("물티슈" in body_text, "no-JS에 물티슈 표 노출")
-        check(npage.locator("#staticSummary table").count() == 5, "no-JS 표 5개(기저귀·분유·물티슈·브랜드별·라인업별)",
+        check(npage.locator("#staticSummary table").count() == 6, "no-JS 표 6개(기저귀·3단계 중형 밴드·분유·물티슈·브랜드별·라인업별)",
               f"{npage.locator('#staticSummary table').count()}개")
         check(npage.locator("#staticSummary tbody tr").count() >= 25, "no-JS 표 행 수",
               f"{npage.locator('#staticSummary tbody tr').count()}행")

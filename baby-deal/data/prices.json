@@ -9,7 +9,7 @@
     "method": "공개 카테고리·브랜드별 인기 상품의 최저가를 수집·검증해 단가로 환산"
   },
   "counts": {
-    "diaper": 110,
+    "diaper": 111,
     "wipes": 58,
     "formula": 110,
     "stale": 0
@@ -3546,6 +3546,45 @@
         "소형",
         "밴드"
       ]
+    },
+    {
+      "id": "diaper-4840740597",
+      "kind": "diaper",
+      "brand": "페넬로페",
+      "lineup": "씬씬씬 플러스",
+      "line": "씬씬씬 플러스",
+      "stage": 3,
+      "stage_label": "중형",
+      "stage_display": "3단계(중형)",
+      "type": "밴드",
+      "title": "페넬로페 씬씬씬 플러스 밴드형 중형",
+      "page_title": "페넬로페 씬씬씬 플러스 밴드 기저귀 중형 176매",
+      "image": "",
+      "image_source": "",
+      "pack_count": 176,
+      "pack_label": "176매",
+      "unit_price": 294.9,
+      "total_price": 51900,
+      "seller": "네이버 브랜드스토어",
+      "delivery": "무료배송 · 내일배송",
+      "offer_count": 0,
+      "description": "기저귀/3단계(중형)/밴드형/176매 · 네이버 쇼핑 커넥트 제휴 상품",
+      "sku": "4840740597",
+      "source_url": "https://naver.me/5Qs6hiex",
+      "link_verified": true,
+      "partner_url": "https://link.coupang.com/a/jvzbG1AEjA",
+      "coupang_url": "https://www.coupang.com/np/search?q=%ED%8E%98%EB%84%AC%EB%A1%9C%ED%8E%98%20%EC%94%AC%EC%94%AC%EC%94%AC%20%ED%94%8C%EB%9F%AC%EC%8A%A4%203%EB%8B%A8%EA%B3%84%20%EB%B0%B4%EB%93%9C",
+      "checked_at": "2026-12-18",
+      "stale": false,
+      "rating": 4.88,
+      "must": [
+        "페넬로페",
+        "씬씬씬",
+        "중형",
+        "밴드"
+      ],
+      "connect_provider": "naver_connect",
+      "curated": true
     },
     {
       "id": "diaper-49462954",

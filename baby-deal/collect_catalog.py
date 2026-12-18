@@ -859,6 +859,16 @@ def main() -> int:
         print("(dry-run: 파일을 쓰지 않았습니다)")
         return 0
 
+    # 수동 보존 제휴 상품(네이버 쇼핑 커넥트 등)은 자동 수집 목록에 없으므로 매번 병합해 둔다.
+    # build_static.build()도 같은 병합을 하므로, 여기서 놓쳐도 다음 단계에서 다시 보존된다.
+    try:
+        import build_static
+        merged = build_static.merge_curated_items(payload)
+        if merged:
+            print(f"· 수동 제휴 상품 {merged}종 병합(보존)")
+    except Exception as exc:  # noqa: BLE001
+        print(f"! 제휴 상품 병합 실패: {exc}", file=sys.stderr)
+
     DATA_PATH.parent.mkdir(parents=True, exist_ok=True)
     DATA_PATH.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
