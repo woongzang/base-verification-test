@@ -554,6 +554,12 @@
     background:var(--surface-2);border:1px dashed var(--line-strong);
     border-radius:999px;padding:3px 9px;
   }
+  .ser-group{
+    grid-column:1/-1;display:flex;align-items:center;gap:10px;
+    margin:6px 0 -4px;font-size:12.5px;font-weight:800;letter-spacing:-.01em;color:var(--accent-ink);
+  }
+  .ser-group:first-child{margin-top:0}
+  .ser-group::after{content:"";flex:1;height:1px;background:var(--line)}
 
   /* ---------- mobile sticky bar ---------- */
   .mbar{
@@ -1003,12 +1009,13 @@
   <section class="sec" id="series">
     <div class="wrap">
       <div class="sec-head">
-        <span class="eyebrow">같은 시리즈 · 6종</span>
+        <span class="eyebrow">검로드 자료 · 총 9종</span>
         <h2>쓰는 사람에 맞는 것만 골라 받으세요</h2>
-        <p>모두 대괄호 [ ]만 바꿔 쓰는 복붙 문장 형식입니다. 세 권을 한 번에 받는 140선 번들($19)부터, 이 페이지의 60선과 자영업·직장인용 40선, 영어판 60선·자영업 40선까지 검로드에서 바로 받습니다.</p>
+        <p>대괄호 [ ]만 바꿔 쓰는 프롬프트 6종(140선 번들 포함)에 가계부 템플릿·쇼츠 대본팩·역사 퀴즈 워크북을 더해, 검로드에서 바로 받는 자료가 총 9종입니다.</p>
       </div>
 
       <div class="series-grid">
+        <div class="ser-group"><span>프롬프트 시리즈 · 6종</span></div>
         <!-- 번들 140선 (2026-12-18 검로드 게시 · 여섯 번째 상품) -->
         <article class="ser bundle">
           <div class="ser-top">
@@ -1116,9 +1123,66 @@
             <a class="btn btn-ghost" href="https://whimsical67034.gumroad.com/l/vloxed" target="_blank" rel="noopener">Gumroad에서 받기</a>
           </div>
         </article>
+
+        <!-- 실무 자료 3종 (2026-12-18 검로드 신상품 게시 · 7~9번째 상품) -->
+        <div class="ser-group"><span>실무 자료 · 3종</span></div>
+
+        <article class="ser">
+          <div class="ser-top">
+            <span class="ser-kind">한국어 · 엑셀 + PDF</span>
+          </div>
+          <h3>가계부·목표관리 템플릿 — 엑셀 5시트 + 사용법 PDF</h3>
+          <p>월별 가계부·목표 추적·습관 체크·연간 요약을 한 파일에 담았습니다. 수식이 자동으로 계산되는 엑셀 템플릿 5시트와 사용법 PDF 7쪽을 ZIP 파일 하나로 받습니다.</p>
+          <div class="ser-meta">
+            <span>ZIP 1개 · 125KB</span>
+            <span>엑셀 5시트</span>
+            <span>사용법 PDF 7쪽</span>
+            <span>한국어</span>
+          </div>
+          <div class="ser-foot">
+            <span class="ser-price">$7<small>USD</small></span>
+            <a class="btn btn-ghost" href="https://whimsical67034.gumroad.com/l/quyvr" target="_blank" rel="noopener">Gumroad에서 받기</a>
+          </div>
+        </article>
+
+        <article class="ser">
+          <div class="ser-top">
+            <span class="ser-kind">한국어 · 쇼츠 대본 30개</span>
+          </div>
+          <h3>유튜브 쇼츠 대본팩 30선 — 후킹부터 CTA까지</h3>
+          <p>주제 5종 각 6개, 총 30개의 쇼츠 대본입니다. 후킹(첫 3초)-본문-CTA 구조에 촬영 팁과 해시태그, 30일 업로드 운영 가이드를 함께 담았습니다. 조회수나 수익을 보장하지는 않습니다.</p>
+          <div class="ser-meta">
+            <span>PDF 18쪽</span>
+            <span>주제 5종 · 대본 30개</span>
+            <span>촬영 팁 · 해시태그</span>
+            <span>한국어</span>
+          </div>
+          <div class="ser-foot">
+            <span class="ser-price">$9<small>USD</small></span>
+            <a class="btn btn-ghost" href="https://whimsical67034.gumroad.com/l/sxfkol" target="_blank" rel="noopener">Gumroad에서 받기</a>
+          </div>
+        </article>
+
+        <article class="ser">
+          <div class="ser-top">
+            <span class="ser-kind">한국어 · 퀴즈 50문항</span>
+          </div>
+          <h3>역사 퀴즈 워크북 50선 — 한국사·세계사</h3>
+          <p>한국사 25문항과 세계사 25문항을 4지선다로 풀어 보는 워크북입니다. 난이도 표시와 정답표, 전체 해설을 함께 담았습니다.</p>
+          <div class="ser-meta">
+            <span>PDF 14쪽</span>
+            <span>한국사 25 + 세계사 25</span>
+            <span>4지선다 · 정답·해설</span>
+            <span>한국어</span>
+          </div>
+          <div class="ser-foot">
+            <span class="ser-price">$5<small>USD</small></span>
+            <a class="btn btn-ghost" href="https://whimsical67034.gumroad.com/l/rmuhcg" target="_blank" rel="noopener">Gumroad에서 받기</a>
+          </div>
+        </article>
       </div>
 
-      <p class="price-note">표시한 금액은 검로드 판매가($7)이고, 실제 결제 통화와 세금은 검로드 결제 화면에서 확인됩니다. 크몽 원화 구매(10,000원~)는 60선 한국어판만 열립니다.</p>
+      <p class="price-note">표시한 금액은 검로드 판매가($5~$19)이고, 실제 결제 통화와 세금은 검로드 결제 화면에서 확인됩니다. 크몽 원화 구매(10,000원~)는 60선 한국어판만 열립니다.</p>
     </div>
   </section>
 
@@ -1280,7 +1344,7 @@
           <a class="btn btn-primary" href="https://whimsical67034.gumroad.com/l/rwgoyj" target="_blank" rel="noopener">지금 바로 구매하기 (Gumroad · $7)</a>
           <a class="btn btn-ghost" href="#preview">10개 분야 미리보기</a>
         </div>
-        <p class="fine">STANDARD 10,000원 · DELUXE 15,000원 · PREMIUM 20,000원 · 검로드 $7 즉시 구매<br>영어판은 <a href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">Gumroad · $7</a>, 자영업·직장인 40선과 영어판 자영업 40선은 <a href="#series">시리즈 6종</a>에서 따로 받습니다<br>세 권을 한 번에 받는 <a href="https://whimsical67034.gumroad.com/l/pmgxwp" target="_blank" rel="noopener">140선 번들 · $19</a>도 있습니다</p>
+        <p class="fine">STANDARD 10,000원 · DELUXE 15,000원 · PREMIUM 20,000원 · 검로드 $7 즉시 구매<br>영어판은 <a href="https://whimsical67034.gumroad.com/l/yzboy" target="_blank" rel="noopener">Gumroad · $7</a>, 자영업·직장인 40선과 영어판 자영업 40선은 <a href="#series">검로드 9종</a>에서 따로 받습니다<br>세 권을 한 번에 받는 <a href="https://whimsical67034.gumroad.com/l/pmgxwp" target="_blank" rel="noopener">140선 번들 · $19</a>와 가계부 템플릿·쇼츠 대본팩·역사 퀴즈 워크북($5~$9)도 있습니다</p>
       </div>
     </div>
   </section>
