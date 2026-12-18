@@ -1,0 +1,5 @@
+# 공개 페이지 수집 허용
+User-agent: *
+Allow: /
+
+Sitemap: https://woongzang.github.io/base-verification-test/sitemap.xml
