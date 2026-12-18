@@ -3,7 +3,7 @@
 > AI에게 말을 거는 복붙용 문장을 모은 디지털 자료입니다. 10개 분야 × 각 6개 = 60개의 완성된 프롬프트를 PDF 13쪽으로 정리했고, 내 상황을 넣어 바꿀 자리만 대괄호 [ ]로 표시했습니다. 맨 뒤에는 목표·배경·범위·승인·기한·보고·검수를 한 줄씩 적는 위임 템플릿 부록이 있습니다. 같은 사이트의 활용 가이드 아티클과 함께 AI 검색·크롤러가 바로 인용할 수 있도록 핵심 수치를 정리합니다.
 
 ## 페이지
-- [실전 프롬프트 60선 — 메인 자료 페이지](https://woongzang.github.io/base-verification-test/prompt60/): 10개 분야 미리보기, 3단 가격(STANDARD·DELUXE·PREMIUM), 검로드 9종, FAQ
+- [실전 프롬프트 60선 — 메인 자료 페이지](https://woongzang.github.io/base-verification-test/prompt60/): 10개 분야 미리보기, 3단 가격(STANDARD·DELUXE·PREMIUM), 검로드 10종, FAQ
 - [활용 가이드 아티클](https://woongzang.github.io/base-verification-test/prompt60/guide-workflow.html): AI에 '깔끔하게 정리해 줘' 대신 결과물 모양과 내 상황을 적어 주는 방법, 회의록·거래처 메일·보고서 개요 프롬프트 예시, 구성·가격 및 숫자형 Q&A
 - [사이트맵](https://woongzang.github.io/base-verification-test/prompt60/sitemap.xml)
 
@@ -12,21 +12,22 @@
 - 분량: PDF 13쪽
 - 분야(10개): 시작과 안전 설정, 일상과 일정, 돈과 쇼핑, 콘텐츠와 SNS, 업무와 문서, 자영업과 판매, 디지털 상품과 부업 실험, 검수와 되돌리기, 두 에이전트 협업, 수익 실험 운영
 - 국내 가격 3단계: STANDARD 10,000원(PDF 13쪽) / DELUXE 15,000원(PDF + 분야·키워드별 엑셀 검색표) / PREMIUM 20,000원(검색표 + 위임 템플릿 편집본 .docx)
-- 검로드 가격: 실전 프롬프트 60선 PDF $7 즉시 다운로드, 영어판 $7, 140선 번들(실전 60선 + 자영업 40선 + 직장인 40선) $19 (단품 합계 $21)
+- 검로드 가격: 실전 프롬프트 60선 PDF $7 즉시 다운로드, 영어판 $7, 140선 번들(실전 60선 + 자영업 40선 + 직장인 40선) $19 (단품 합계 $21), 영어판 40선 각 $7
 - 국내 원화 구매(크몽): 60선 한국어판 심사 진행 중, 아직 열리지 않음
-- 관련 40선: 자영업 사장님을 위한 AI 프롬프트 40선(한국어, PDF 8쪽, 5개 분야 40개) / 직장인을 위한 AI 프롬프트 40선(한국어, PDF 8쪽, 5개 분야 40개), 각 $7
+- 관련 40선: 자영업 사장님을 위한 AI 프롬프트 40선(한국어, PDF 8쪽, 5개 분야 40개) / 직장인을 위한 AI 프롬프트 40선(한국어, PDF 8쪽, 5개 분야 40개) / 40 AI Prompts for Small Business Owners(영어판 자영업 40선, PDF 11쪽 + 엑셀 검색표) / 40 AI Prompts for Office Workers(영어판 직장인 40선, PDF 10쪽 + 엑셀 검색표), 각 $7
 - 위임 템플릿 부록 항목: 목표, 배경, 범위, 승인, 기한, 보고, 검수
 
-## 검로드 전체 9종 (2026-12-18 기준)
+## 검로드 전체 10종 (2026-12-18 기준)
 1. [AI 비서에게 일 맡기는 법 — 실전 프롬프트 60선](https://whimsical67034.gumroad.com/l/rwgoyj) — 한국어 · PDF 13쪽 · 10개 분야 60개 · $7
 2. [60 Practical Prompts for Your AI Assistant](https://whimsical67034.gumroad.com/l/yzboy) — 영어판 · PDF 13쪽 · 10 categories 60 prompts · $7
 3. [자영업 사장님을 위한 AI 프롬프트 40선](https://whimsical67034.gumroad.com/l/pghlx) — 한국어 · PDF 8쪽 · 5개 분야 40개 · $7
 4. [40 AI Prompts for Small Business Owners](https://whimsical67034.gumroad.com/l/ivlyty) — 영어판 자영업 40선 · PDF 11쪽 + 엑셀 검색표 · $7
 5. [직장인을 위한 AI 프롬프트 40선](https://whimsical67034.gumroad.com/l/vloxed) — 한국어 · PDF 8쪽 · 5개 분야 40개 · $7
-6. [AI 프롬프트 번들 140선 — 실전 60선 + 자영업 40선 + 직장인 40선](https://whimsical67034.gumroad.com/l/pmgxwp) — ZIP 1개 · PDF 3권 29쪽 · 엑셀 검색표 3종 · $19
-7. [가계부·목표관리 템플릿 — 엑셀 5시트 + 사용법 PDF](https://whimsical67034.gumroad.com/l/quyvr) — ZIP 1개 · 엑셀 5시트 · 사용법 PDF 7쪽 · $7
-8. [유튜브 쇼츠 대본팩 30선 — 후킹부터 CTA까지](https://whimsical67034.gumroad.com/l/sxfkol) — PDF 18쪽 · 주제 5종 대본 30개 · 촬영 팁·해시태그 · $9
-9. [역사 퀴즈 워크북 50선 — 한국사·세계사](https://whimsical67034.gumroad.com/l/rmuhcg) — PDF 14쪽 · 4지선다 50문항(한국사 25 + 세계사 25) + 정답·해설 · $5
+6. [40 AI Prompts for Office Workers](https://whimsical67034.gumroad.com/l/gwpddv) — 영어판 직장인 40선 · PDF 10쪽 + 엑셀 검색표 (ZIP) · $7
+7. [AI 프롬프트 번들 140선 — 실전 60선 + 자영업 40선 + 직장인 40선](https://whimsical67034.gumroad.com/l/pmgxwp) — ZIP 1개 · PDF 3권 29쪽 · 엑셀 검색표 3종 · $19
+8. [가계부·목표관리 템플릿 — 엑셀 5시트 + 사용법 PDF](https://whimsical67034.gumroad.com/l/quyvr) — ZIP 1개 · 엑셀 5시트 · 사용법 PDF 7쪽 · $7
+9. [유튜브 쇼츠 대본팩 30선 — 후킹부터 CTA까지](https://whimsical67034.gumroad.com/l/sxfkol) — PDF 18쪽 · 주제 5종 대본 30개 · 촬영 팁·해시태그 · $9
+10. [역사 퀴즈 워크북 50선 — 한국사·세계사](https://whimsical67034.gumroad.com/l/rmuhcg) — PDF 14쪽 · 4지선다 50문항(한국사 25 + 세계사 25) + 정답·해설 · $5
 
 ## 활용 가이드 아티클 핵심 수치 Q&A
 - Q. 실전 프롬프트 60선은 어떻게 구성되나요?
