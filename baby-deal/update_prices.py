@@ -39,9 +39,10 @@ CATALOG_URL = "https://mobile.enuri.com/catalog/{sku}"
 # 상품 상세 페이지 검증에서 '없는 상품'으로 판정하는 신호(에누리가 200으로 내려주는 404 화면)
 NOT_FOUND_TITLE = "에누리 가격비교"
 
+# 2026-12-22: iOS 17.0 UA는 에누리(Akamai)가 HTTP 403으로 막아 iOS 18.2 모바일 Safari UA로 변경(모바일 목록 HTML 유지).
 UA = (
-    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
-    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) "
+    "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1"
 )
 HEADERS = {
     "User-Agent": UA,
