@@ -16,7 +16,7 @@
 
   const TYPE_BADGE = {
     ema: 'MA', sma: 'MA', bb: 'BB', cloud: '☁', scalp: '↯',
-    sr: 'S/R', whale: '◆', fvg: 'FVG', rsi: 'RSI', macd: 'M'
+    sr: 'S/R', whale: '◆', fvg: 'FVG', rsi: 'RSI', macd: 'M', aio: 'ALL'
   };
 
   const PRESETS = {
@@ -33,6 +33,10 @@
     ict: {
       name: 'ICT 구조', tf: '15m',
       make: function () { return [ZT.newInd('fvg'), ZT.newInd('sr')]; }
+    },
+    allinone: {
+      name: '통합지표 세트', tf: '15m',
+      make: function () { return [ZT.newInd('aio')]; }
     }
   };
 
@@ -479,9 +483,16 @@
     if (c && c.busy) return;
     sigCache[sym] = { at: c ? c.at : 0, busy: true, signals: c ? c.signals : [] };
     ZT.Feed.candles(sym, '5m', 200).then(function (rows) {
-      sigCache[sym] = { at: Date.now(), signals: ZT.Ind.signals(rows, {}), len: rows.length };
+      const aio = ZT.Ind.allInOne(rows, {});
+      sigCache[sym] = {
+        at: Date.now(), signals: ZT.Ind.signals(rows, {}),
+        aioSignals: aio.signals || [], len: rows.length
+      };
     }).catch(function () {
-      sigCache[sym] = { at: Date.now() - 20000, signals: c ? c.signals : [], len: c ? c.len : 0 };
+      sigCache[sym] = {
+        at: Date.now() - 20000, signals: c ? c.signals : [],
+        aioSignals: c ? (c.aioSignals || []) : [], len: c ? c.len : 0
+      };
     });
   }
 
@@ -522,6 +533,20 @@
           a.baseline = latest;
           dirty = true;
           fire(a, (a.side === 'long' ? 'LONG' : 'SHORT') + ' 시그널 발생 · ' + U.fmtPrice(last.price));
+          return;
+        }
+        /* 통합지표(BEST·MAIN·SUB) — closed-bar confirmed signals also watched */
+        const aioSig = c.aioSignals && c.aioSignals.length ? c.aioSignals[c.aioSignals.length - 1] : null;
+        const aioLatest = aioSig ? aioSig.time : 0;
+        if (a.baselineAio === undefined || a.baselineAio === null) {
+          a.baselineAio = aioLatest;
+          dirty = true;
+          return;
+        }
+        if (aioSig && aioSig.time > a.baselineAio && (aioSig.side === 'buy' ? 'long' : 'short') === a.side) {
+          a.baselineAio = aioLatest;
+          dirty = true;
+          fire(a, '통합지표 ' + aioSig.kind + (aioSig.side === 'buy' ? ' BUY' : ' SELL') + ' · ' + U.fmtPrice(aioSig.price));
         }
       }
     });
@@ -598,6 +623,7 @@
       // no cached signal yet -> learn the current baseline on the first check
       // (otherwise an old signal would fire the alert the moment it is created)
       a.baseline = c && c.signals && c.signals.length ? c.signals[c.signals.length - 1].time : null;
+      a.baselineAio = c && c.aioSignals && c.aioSignals.length ? c.aioSignals[c.aioSignals.length - 1].time : null;
       refreshSignals(sym);
     }
     const arr = alerts();
@@ -749,6 +775,7 @@
       case 'fvg': return 'ICT FVG';
       case 'rsi': return 'RSI ' + p.period;
       case 'macd': return 'MACD ' + p.fast + '/' + p.slow + '/' + p.signal;
+      case 'aio': return '통합지표 · ' + p.period + '봉 · ATR ' + p.atr + ' ×' + p.mult;
       default: return inst.type;
     }
   }
@@ -784,6 +811,10 @@
         const def = ZT.IND_TYPES[inst.type] || { name: inst.type, color: '#8b94a6', params: [] };
         const params = def.params.map(function (p) {
           const v = inst.params[p.key];
+          if (p.type === 'bool') {
+            return '<button type="button" class="ir-param ir-bool' + (v ? ' on' : '') + '" data-btoggle="' + p.key +
+              '" title="레이어 켜기/끄기"><label>' + U.esc(p.label) + '</label><i></i></button>';
+          }
           return '<span class="ir-param"><label>' + U.esc(p.label) + '</label>' +
             '<input type="number" data-param="' + p.key + '" value="' + v + '" min="' + p.min +
             '" max="' + p.max + '" step="' + p.step + '" inputmode="decimal"></span>';
@@ -856,6 +887,18 @@
     });
 
     U.on($('#indList'), 'click', function (e) {
+      const btg = e.target.closest('[data-btoggle]');
+      if (btg) {
+        const row = btg.closest('.ind-row');
+        const inst = row ? paneFor().inds.filter(function (i) { return i.id === row.dataset.id; })[0] : null;
+        if (!inst) return;
+        const key = btg.dataset.btoggle;
+        inst.params[key] = inst.params[key] ? 0 : 1;
+        btg.classList.toggle('on', !!inst.params[key]);
+        applyToChart(false);
+        U.beep(inst.params[key] ? 880 : 520, 0.05, 0.02);
+        return;
+      }
       const tg = e.target.closest('[data-toggle]');
       if (tg) {
         const inst = paneFor().inds.filter(function (i) { return i.id === tg.dataset.toggle; })[0];
@@ -891,9 +934,10 @@
         const meta = (def.params || []).filter(function (p) { return p.key === key; })[0];
         let v = parseFloat(input.value);
         if (!isFinite(v)) v = meta ? meta.def : 1;
-        if (meta) v = U.clamp(v, meta.min, meta.max);
-        if (meta && meta.step >= 1) v = Math.round(v);
-        else if (meta) v = Math.round(v / meta.step) * meta.step;
+        if (meta && meta.min !== undefined) v = U.clamp(v, meta.min, meta.max);
+        if (meta && meta.type === 'bool') v = v ? 1 : 0;
+        else if (meta && meta.step >= 1) v = Math.round(v);
+        else if (meta && meta.step) v = Math.round(v / meta.step) * meta.step;
         inst.params[key] = v;
         input.value = v;
       }

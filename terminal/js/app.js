@@ -265,7 +265,7 @@
     if (!tab) return null;
     const on = tab.inds.filter(function (i) { return i.on; })
       .map(function (i) { return i.type; }).sort().join(',');
-    const map = { scalp: 'scalp,sr,whale', swing: 'cloud,ema,sr', ict: 'fvg,sr' };
+    const map = { scalp: 'scalp,sr,whale', swing: 'cloud,ema,sr', ict: 'fvg,sr', allinone: 'aio' };
     const hit = Object.keys(map).filter(function (k) { return map[k] === on; })[0];
     return hit || null;
   };

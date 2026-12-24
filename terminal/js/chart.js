@@ -38,6 +38,247 @@
     };
   }
 
+  function roundRectPath(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  /* ==================================================================
+     통합지표 (All-in-One) canvas renderer
+     regime bg → order blocks → Donchian band → prev-day pivot →
+     trailing stops → SMC structure → BEST/MAIN/SUB signal labels
+     ================================================================== */
+  function drawAIO(ctx, aio, candles, i0, i1, px, py, rightEdge, w, h, prec) {
+    const n = candles.length;
+    const dU = aio.donchian.upper, dL = aio.donchian.lower, dM = aio.donchian.mid;
+    const stepX = function (i) {
+      const a = px(candles[i].time);
+      const b = i + 1 < n ? px(candles[i + 1].time) : null;
+      if (a !== null && b !== null) return b - a;
+      return 6;
+    };
+
+    /* 1) big-flow regime background (pink = up, sky = down) */
+    let runStart = -1, runDir = 0;
+    const flushRun = function (s, e, dir) {
+      if (s < 0 || !dir) return;
+      const xa = px(candles[s].time), xb = px(candles[e].time);
+      if (xa === null || xb === null) return;
+      const half = Math.abs(stepX(s)) / 2 || 3;
+      const x0 = Math.max(-2, xa - half), x1 = Math.min(rightEdge + 2, xb + half);
+      if (x1 <= x0) return;
+      ctx.fillStyle = dir > 0 ? 'rgba(255, 105, 170, 0.055)' : 'rgba(84, 160, 255, 0.065)';
+      ctx.fillRect(x0, 0, x1 - x0, h);
+    };
+    for (let i = i0; i <= i1; i++) {
+      const d = aio.regime[i] || 0;
+      if (d !== runDir) {
+        if (runDir) flushRun(runStart, i - 1, runDir);
+        runStart = i; runDir = d;
+      }
+    }
+    if (runDir) flushRun(runStart, i1, runDir);
+
+    /* 2) order blocks: demand = blue box, supply = red box */
+    aio.obs.forEach(function (ob) {
+      if (ob.i > i1 + 40) return;
+      const x1 = px(ob.t1);
+      const yT = py(ob.top), yB = py(ob.bottom);
+      if (x1 === null || yT === null || yB === null) return;
+      const lastX = px(candles[n - 1].time);
+      const x2 = Math.min(rightEdge, (lastX === null ? rightEdge : lastX + 28));
+      if (x2 <= x1) return;
+      const top = Math.min(yT, yB), hh = Math.max(2, Math.abs(yB - yT));
+      const demand = ob.dir === 'demand';
+      ctx.fillStyle = demand ? 'rgba(91, 147, 255, 0.16)' : 'rgba(239, 83, 80, 0.16)';
+      ctx.fillRect(x1, top, x2 - x1, hh);
+      ctx.strokeStyle = demand ? 'rgba(120, 170, 255, 0.78)' : 'rgba(255, 120, 120, 0.78)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 2]);
+      ctx.strokeRect(x1 + 0.5, top + 0.5, x2 - x1 - 1, hh - 1);
+      ctx.setLineDash([]);
+    });
+
+    /* 3) Donchian channel band + thin orange mid line */
+    if (dU.length) {
+      const sl = [];
+      for (let i = Math.max(i0, 0); i <= Math.min(i1, n - 1); i++) {
+        if (dU[i] === null || dL[i] === null) continue;
+        const x = px(candles[i].time);
+        const yu = py(dU[i]), yl = py(dL[i]), ym = py(dM[i]);
+        if (x === null || yu === null || yl === null || ym === null) continue;
+        sl.push({ x: x, u: yu, l: yl, m: ym });
+      }
+      if (sl.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(sl[0].x, sl[0].u);
+        for (let k = 1; k < sl.length; k++) ctx.lineTo(sl[k].x, sl[k].u);
+        for (let k = sl.length - 1; k >= 0; k--) ctx.lineTo(sl[k].x, sl[k].l);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(91, 147, 255, 0.075)';
+        ctx.fill();
+        [['u', 'rgba(91,147,255,0.78)', 1.1], ['l', 'rgba(91,147,255,0.78)', 1.1],
+          ['m', 'rgba(255,159,26,0.8)', 1.0]].forEach(function (p) {
+          ctx.beginPath();
+          for (let k = 0; k < sl.length; k++) {
+            if (k === 0) ctx.moveTo(sl[k].x, sl[k][p[0]]); else ctx.lineTo(sl[k].x, sl[k][p[0]]);
+          }
+          ctx.strokeStyle = p[1];
+          ctx.lineWidth = p[2];
+          ctx.stroke();
+        });
+      }
+    }
+
+    /* 4) previous-day pivot: thick orange horizontal line */
+    if (aio.pivot !== null && aio.pivot !== undefined) {
+      const y = py(aio.pivot);
+      if (y !== null && y >= -4 && y <= h + 4) {
+        ctx.beginPath();
+        ctx.moveTo(0, Math.round(y) + 0.5);
+        ctx.lineTo(rightEdge, Math.round(y) + 0.5);
+        ctx.strokeStyle = 'rgba(255, 159, 26, 0.95)';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+        ctx.font = '700 7.5px -apple-system,sans-serif';
+        ctx.fillStyle = 'rgba(255, 185, 80, 0.95)';
+        ctx.fillText('전일 기준가 ' + U.fmtPrice(aio.pivot, prec), 4, Math.round(y) - 4);
+      }
+    }
+
+    /* 5) ratchet trailing stop lines (green = buy / red = sell) */
+    aio.trails.forEach(function (tr) {
+      if (tr.points.length < 2) return;
+      ctx.beginPath();
+      let st = false;
+      tr.points.forEach(function (pt) {
+        const x = px(pt.time), y = py(pt.price);
+        if (x === null || y === null) return;
+        if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+      });
+      if (!st) return;
+      const lp = tr.points[tr.points.length - 1];
+      const lx = px(lp.time), ly = py(lp.price);
+      if (!tr.ended && lx !== null && ly !== null && lx < rightEdge - 2) ctx.lineTo(rightEdge, ly);
+      ctx.strokeStyle = tr.dir === 1 ? 'rgba(46, 230, 160, 0.95)' : 'rgba(255, 91, 91, 0.95)';
+      ctx.lineWidth = 1.7;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    });
+
+    /* 6) SMC structure: BOS / CHoCH lines & labels, swing labels */
+    aio.breaks.forEach(function (b) {
+      if (b.i < i0 - 60 || b.i > i1 + 20) return;
+      const x1 = px(b.fromTime), x2 = px(b.time), y = py(b.price);
+      if (x1 === null || x2 === null || y === null) return;
+      if (x2 < 0 || x1 > rightEdge) return;
+      if (y < -10 || y > h + 10) return;
+      const col = b.kind === 'CHoCH' ? 'rgba(139, 123, 255, 0.95)' :
+        (b.dir === 1 ? 'rgba(46, 230, 160, 0.9)' : 'rgba(255, 91, 91, 0.9)');
+      ctx.beginPath();
+      ctx.moveTo(x1, y);
+      ctx.lineTo(x2, y);
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      const label = b.kind;
+      ctx.font = '700 7.5px -apple-system,sans-serif';
+      const tw = ctx.measureText(label).width;
+      const lx = Math.min(rightEdge - tw - 10, Math.max(2, (x1 + x2) / 2 + (b.dir === 1 ? 6 : -tw - 10)));
+      const ly = b.dir === 1 ? y - 12 : y + 2;
+      roundRectPath(ctx, lx, ly, tw + 6, 10, 2.5);
+      ctx.fillStyle = b.kind === 'CHoCH' ? 'rgba(139,123,255,0.22)' :
+        (b.dir === 1 ? 'rgba(46,230,160,0.18)' : 'rgba(255,91,91,0.18)');
+      ctx.fill();
+      ctx.fillStyle = col;
+      ctx.fillText(label, lx + 3, ly + 7.5);
+    });
+
+    aio.swings.forEach(function (s) {
+      if (s.i < i0 - 6 || s.i > i1 + 6) return;
+      const x = px(s.time);
+      if (x === null || x < -6 || x > rightEdge + 6) return;
+      const isH = s.side === 'H';
+      const yp = py(s.price);
+      if (yp === null) return;
+      const y = isH ? yp - 4 : yp + 11;
+      if (y < 8 || y > h - 2) return;
+      ctx.font = '700 7px -apple-system,sans-serif';
+      ctx.fillStyle = s.label === 'HH' ? 'rgba(255, 122, 168, 0.95)' :
+        s.label === 'HL' ? 'rgba(46, 230, 160, 0.95)' :
+        s.label === 'LH' ? 'rgba(255, 178, 63, 0.95)' : 'rgba(122, 168, 255, 0.95)';
+      ctx.fillText(s.label, x - 5, y);
+    });
+
+    /* 7) BEST / MAIN / SUB signal labels (closed-bar confirmed) */
+    let lastBuyY = -999, lastBuyX = -999, lastSellY = 999, lastSellX = -999;
+    aio.signals.forEach(function (s) {
+      if (s.i < i0 - 4 || s.i > i1 + 4) return;
+      const x = px(s.time);
+      const yp = py(s.price);
+      if (x === null || yp === null) return;
+      if (s.kind === 'BEST') {
+        const buy = s.side === 'buy';
+        const bw = 35, bh = 21;
+        let bx = x - bw / 2;
+        let by = buy ? yp + 10 : yp - 10 - bh;
+        if (buy) {
+          if (Math.abs(x - lastBuyX) < 39 && by < lastBuyY + bh + 3) by = lastBuyY + bh + 3;
+          by = Math.min(by, h - bh - 2); lastBuyY = by; lastBuyX = x;
+        } else {
+          if (Math.abs(x - lastSellX) < 39 && by + bh > lastSellY - 3) by = lastSellY - bh - 3;
+          by = Math.max(by, 2); lastSellY = by; lastSellX = x;
+        }
+        bx = Math.max(2, Math.min(rightEdge - bw - 2, bx));
+        const col = buy ? '#16c172' : '#e5484d';
+        ctx.beginPath();
+        if (buy) { ctx.moveTo(x, yp + 10); ctx.lineTo(x - 4, by); ctx.lineTo(x + 4, by); }
+        else { ctx.moveTo(x, yp - 10); ctx.lineTo(x - 4, by + bh); ctx.lineTo(x + 4, by + bh); }
+        ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+        roundRectPath(ctx, bx, by, bw, bh, 4);
+        ctx.fillStyle = col; ctx.fill();
+        ctx.font = '800 7.5px -apple-system,sans-serif';
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.fillText('BEST', bx + bw / 2, by + 9);
+        ctx.fillText(buy ? 'BUY' : 'SELL', bx + bw / 2, by + 17.5);
+        ctx.textAlign = 'left';
+      } else if (s.kind === 'MAIN') {
+        const buy = s.side === 'buy';
+        const cy = buy ? yp + 9 : yp - 9;
+        if (cy < 4 || cy > h - 4) return;
+        ctx.beginPath();
+        ctx.arc(x, cy, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = buy ? '#ef4444' : '#3b82f6';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      } else {
+        const buy = s.side === 'buy';
+        const cy = buy ? yp + 9 : yp - 9;
+        if (cy < 5 || cy > h - 5) return;
+        const r = 4.2;
+        ctx.beginPath();
+        ctx.moveTo(x - r, cy - r); ctx.lineTo(x + r, cy + r);
+        ctx.moveTo(x + r, cy - r); ctx.lineTo(x - r, cy + r);
+        ctx.strokeStyle = buy ? '#ff5fa2' : '#3b82f6';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+    });
+  }
+
   function toData(candles, values) {
     const out = [];
     for (let i = 0; i < values.length && i < candles.length; i++) {
@@ -348,7 +589,7 @@
       if (!this.candles.length) return;
       const self = this;
       const closes = this.closes;
-      const calc = { ma: {}, bb: {}, cloud: null, sr: [], whales: [], fvgs: [], signals: [], atr: ZT.Ind.atr(this.candles, 14) };
+      const calc = { ma: {}, bb: {}, cloud: null, sr: [], whales: [], fvgs: [], signals: [], aio: null, atr: ZT.Ind.atr(this.candles, 14) };
       const seen = {};
 
       this.inds.forEach(function (inst) {
@@ -376,6 +617,12 @@
           calc.fvgs = ZT.Ind.fvgs(self.candles);
         } else if (inst.type === 'scalp') {
           calc.signals = ZT.Ind.signals(self.candles, { sens: p.sens, rsi: p.rsi });
+        } else if (inst.type === 'aio') {
+          calc.aio = ZT.Ind.allInOne(self.candles, {
+            period: p.period, atr: p.atr, mult: p.mult, swing: p.swing,
+            ch: p.ch, piv: p.piv, bg: p.bg, trail: p.trail, smc: p.smc, ob: p.ob,
+            best: p.best, main: p.main, sub: p.sub
+          });
         }
       });
 
@@ -638,6 +885,13 @@
           const fresh = last && (li - last.i) <= 3 ? last : null;
           name = 'Signal';
           val = fresh ? (fresh.side === 'long' ? '▲ LONG' : '▼ SHORT') : '대기';
+        } else if (inst.type === 'aio' && this.calc.aio && this.calc.aio.ready) {
+          const aio = this.calc.aio;
+          const last = aio.last;
+          const fresh = last && (aio.closedEnd - last.i) <= 3 ? last : null;
+          name = '통합';
+          val = (aio.dir === 1 ? '▲ 상승' : '▼ 하락') +
+            (fresh ? ' · ' + fresh.kind + ' ' + (fresh.side === 'buy' ? 'BUY' : 'SELL') : '');
         }
         if (!name) return;
         const vcls = /▲/.test(val) ? 'up' : /▼/.test(val) ? 'down' : '';
@@ -798,6 +1052,11 @@
       const i1 = Math.min(this.candles.length - 1, Math.ceil(range.to) + 2);
       const calc = this.calc;
       const prec = precisionFor(this.candles[this.candles.length - 1].close);
+
+      /* --- 통합지표 (All-in-One) full set --- */
+      if (calc.aio && calc.aio.ready) {
+        drawAIO(ctx, calc.aio, this.candles, i0, i1, px, py, rightEdge, w, h, prec);
+      }
 
       /* --- ICT FVG boxes --- */
       if (calc.fvgs.length) {

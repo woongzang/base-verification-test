@@ -339,6 +339,268 @@
   }
 
   /* ==================================================================
+     통합지표 (All-in-One) — open-source standard logic set
+       · Donchian channel (N-bar high/low + mid)
+       · previous-day pivot (H+L+C)/3
+       · Supertrend regime (big-flow background)
+       · ATR ratchet trailing stop spawned by BEST signals
+       · SMC swing structure (HH/HL/LH/LL), BOS/CHoCH, order blocks
+       · BEST / MAIN / SUB signals — CONFIRMED ON CLOSED BARS ONLY
+         (the last candle is the forming bar and never emits a signal,
+          so nothing repaints after the bar closes)
+     ================================================================== */
+  function prevDayPivot(candles) {
+    const n = candles.length;
+    if (n < 2) return null;
+    const last = candles[n - 1];
+    const dayLast = Math.floor(last.time / 86400);
+    let hi = -Infinity, lo = Infinity, cl = null, cnt = 0;
+    for (let i = n - 2; i >= 0; i--) {
+      const d = Math.floor(candles[i].time / 86400);
+      if (d === dayLast - 1) {
+        if (candles[i].high > hi) hi = candles[i].high;
+        if (candles[i].low < lo) lo = candles[i].low;
+        cl = candles[i].close;
+        cnt++;
+      } else if (cnt) break;
+    }
+    if (cnt >= 1 && cl !== null) return (hi + lo + cl) / 3;
+    const p = candles[n - 2];
+    return (p.high + p.low + p.close) / 3;
+  }
+
+  function allInOne(candles, opts) {
+    const o = opts || {};
+    const P = Math.max(2, Math.round(o.period || 20));
+    const AP = Math.max(2, Math.round(o.atr || 14));
+    const M = o.mult === undefined || o.mult === null ? 2.5 : +o.mult;
+    const SW = Math.max(2, Math.round(o.swing || 5));
+    const flag = function (k) { return o[k] === undefined || o[k] === null ? 1 : (+o[k] ? 1 : 0); };
+    const layer = { ch: flag('ch'), piv: flag('piv'), bg: flag('bg'), trail: flag('trail'), smc: flag('smc'),
+      ob: flag('ob'), best: flag('best'), main: flag('main'), sub: flag('sub') };
+    const n = candles.length;
+    const empty = { ready: false, period: P, pivot: null, closedEnd: -1, dir: 1, last: null,
+      donchian: { upper: [], lower: [], mid: [] }, regime: [], trails: [], swings: [], breaks: [], obs: [], signals: [] };
+    if (n < 30) return empty;
+    const closedEnd = n - 2;   // last CLOSED bar — the last candle is still forming
+
+    /* ---- Donchian channel ---- */
+    const dUpper = new Array(n).fill(null), dLower = new Array(n).fill(null), dMid = new Array(n).fill(null);
+    for (let i = P - 1; i < n; i++) {
+      let hi = -Infinity, lo = Infinity;
+      for (let j = i - P + 1; j <= i; j++) {
+        if (candles[j].high > hi) hi = candles[j].high;
+        if (candles[j].low < lo) lo = candles[j].low;
+      }
+      dUpper[i] = hi; dLower[i] = lo; dMid[i] = (hi + lo) / 2;
+    }
+
+    /* ---- ATR + Supertrend regime (closed bars only) ---- */
+    const atrArr = atr(candles, AP);
+    const dirs = new Array(n).fill(0);
+    let fUp = null, fLo = null, stDir = 1;
+    for (let i = AP; i <= closedEnd; i++) {
+      const a = atrArr[i];
+      if (a === null || a === undefined) continue;
+      const hl2 = (candles[i].high + candles[i].low) / 2;
+      const bu = hl2 + M * a, bl = hl2 - M * a;
+      if (fUp === null) {
+        fUp = bu; fLo = bl; stDir = candles[i].close >= bl ? 1 : -1;
+      } else {
+        const pc = candles[i - 1].close;
+        const nUp = (bu < fUp || pc > fUp) ? bu : fUp;
+        const nLo = (bl > fLo || pc < fLo) ? bl : fLo;
+        if (stDir === 1) stDir = candles[i].close < nLo ? -1 : 1;
+        else stDir = candles[i].close > nUp ? 1 : -1;
+        fUp = nUp; fLo = nLo;
+      }
+      dirs[i] = stDir;
+    }
+    let lastDir = 0;
+    for (let i = 0; i < n; i++) {
+      if (i > closedEnd) { dirs[i] = lastDir || 1; continue; }
+      if (dirs[i]) lastDir = dirs[i];
+    }
+
+    /* ---- previous-day pivot ---- */
+    const pivot = layer.piv ? prevDayPivot(candles) : null;
+
+    /* ---- SMC swing pivots (left/right SW bars, closed bars only) ---- */
+    const rawSwings = [];
+    for (let i = SW; i <= closedEnd - SW; i++) {
+      let isH = true, isL = true;
+      const c = candles[i];
+      for (let j = i - SW; j <= i + SW; j++) {
+        if (j === i) continue;
+        if (candles[j].high >= c.high) isH = false;
+        if (candles[j].low <= c.low) isL = false;
+      }
+      if (isH) rawSwings.push({ i: i, time: c.time, price: c.high, side: 'H' });
+      if (isL) rawSwings.push({ i: i, time: c.time, price: c.low, side: 'L' });
+    }
+    rawSwings.sort(function (a, b) { return a.i - b.i; });
+    const swings = [];
+    let prevH = null, prevL = null;
+    rawSwings.forEach(function (s) {
+      if (s.side === 'H') {
+        s.label = prevH === null ? 'HH' : (s.price > prevH ? 'HH' : 'LH');
+        prevH = s.price;
+      } else {
+        s.label = prevL === null ? 'LL' : (s.price < prevL ? 'LL' : 'HL');
+        prevL = s.price;
+      }
+      swings.push(s);
+    });
+    const confirmAt = {};
+    swings.forEach(function (s) {
+      const at = s.i + SW;
+      if (!confirmAt[at]) confirmAt[at] = [];
+      confirmAt[at].push(s);
+    });
+
+    /* ---- main pass over closed bars: structure, OB, signals, trailing ---- */
+    let trend = 0, activeH = null, activeL = null;
+    const breaks = [], obs = [], signals = [], trails = [];
+    const lastBest = { buy: -999, sell: -999 };
+    const lastMain = { buy: -999, sell: -999 };
+    const lastSub = { buy: -999, sell: -999 };
+    const start = Math.max(P + 1, AP + 2, SW * 2 + 2, 30);
+
+    for (let i = start; i <= closedEnd; i++) {
+      const c = candles[i];
+      const a = atrArr[i] || (c.close * 0.005);
+      const bull = c.close > c.open, bear = c.close < c.open;
+
+      if (confirmAt[i]) {
+        confirmAt[i].forEach(function (s) { if (s.side === 'H') activeH = s; else activeL = s; });
+      }
+      if (!trend) trend = dirs[i] || 1;
+
+      /* structure break: BOS = continuation, CHoCH = reversal */
+      let brk = null;
+      if (activeH && c.close > activeH.price) {
+        brk = { i: i, time: c.time, price: activeH.price, fromIdx: activeH.i, fromTime: candles[activeH.i].time,
+          kind: trend === 1 ? 'BOS' : 'CHoCH', dir: 1 };
+        trend = 1; activeH = null;
+      } else if (activeL && c.close < activeL.price) {
+        brk = { i: i, time: c.time, price: activeL.price, fromIdx: activeL.i, fromTime: candles[activeL.i].time,
+          kind: trend === -1 ? 'BOS' : 'CHoCH', dir: -1 };
+        trend = -1; activeL = null;
+      }
+      if (brk) {
+        breaks.push(brk);
+        /* order block = last opposite candle before the break */
+        let obIdx = -1;
+        for (let j = i - 1; j >= Math.max(0, i - 15); j--) {
+          const cj = candles[j];
+          if (brk.dir === 1 && cj.close < cj.open) { obIdx = j; break; }
+          if (brk.dir === -1 && cj.close > cj.open) { obIdx = j; break; }
+        }
+        if (obIdx >= 0) {
+          const oc = candles[obIdx];
+          const obDir = brk.dir === 1 ? 'demand' : 'supply';
+          const lastOb = obs[obs.length - 1];
+          if (!lastOb || lastOb.dir !== obDir || brk.i - lastOb.createdIdx > 2) {
+            obs.push({ i: obIdx, t1: oc.time, createdIdx: brk.i, top: oc.high, bottom: oc.low, dir: obDir });
+          }
+        }
+      }
+
+      /* ---- signals (closed bar only) ---- */
+      const prevUp = dUpper[i - 1], prevLo = dLower[i - 1], prevMid = dMid[i - 1];
+      let sig = null;
+      if (prevMid !== null && prevUp !== null) {
+        const pc = candles[i - 1].close;
+        const mainBuy = dirs[i - 1] === -1 && (c.close > prevUp || (brk && brk.dir === 1));
+        const mainSell = dirs[i - 1] === 1 && (c.close < prevLo || (brk && brk.dir === -1));
+        const bestBuy = dirs[i] === 1 && c.low <= prevMid && c.close > prevMid && bull && c.close > pc;
+        const bestSell = dirs[i] === -1 && c.high >= prevMid && c.close < prevMid && bear && c.close < pc;
+        const subBuy = c.low < prevLo && c.close > prevLo && bull && (Math.min(c.open, c.close) - c.low) >= 0;
+        const subSell = c.high > prevUp && c.close < prevUp && bear;
+
+        if (layer.main && mainBuy && i - lastMain.buy >= 6 && !bestSell) {
+          sig = { i: i, time: c.time, kind: 'MAIN', side: 'buy', price: c.low }; lastMain.buy = i;
+        } else if (layer.main && mainSell && i - lastMain.sell >= 6 && !bestBuy) {
+          sig = { i: i, time: c.time, kind: 'MAIN', side: 'sell', price: c.high }; lastMain.sell = i;
+        } else if (layer.best && bestBuy && i - lastBest.buy >= 4) {
+          sig = { i: i, time: c.time, kind: 'BEST', side: 'buy', price: c.low }; lastBest.buy = i;
+        } else if (layer.best && bestSell && i - lastBest.sell >= 4) {
+          sig = { i: i, time: c.time, kind: 'BEST', side: 'sell', price: c.high }; lastBest.sell = i;
+        } else if (layer.sub && subBuy && i - lastSub.buy >= 6) {
+          sig = { i: i, time: c.time, kind: 'SUB', side: 'buy', price: c.low }; lastSub.buy = i;
+        } else if (layer.sub && subSell && i - lastSub.sell >= 6) {
+          sig = { i: i, time: c.time, kind: 'SUB', side: 'sell', price: c.high }; lastSub.sell = i;
+        }
+      }
+      if (sig) signals.push(sig);
+
+      /* ---- ratchet trailing stop: advance active trails on this bar ---- */
+      for (let t = 0; t < trails.length; t++) {
+        const tr = trails[t];
+        if (tr.ended || i < tr.startIdx) continue;
+        if (!tr.points.length) {
+          /* first bar after the signal bar — seed the stop, never ends on its birth bar */
+          tr.stop = tr.dir === 1 ? Math.max(tr.seed, c.low - a * M) : Math.min(tr.seed, c.high + a * M);
+          tr.points.push({ i: i, time: c.time, price: tr.stop });
+          continue;
+        }
+        const touched = tr.dir === 1 ? c.low <= tr.stop : c.high >= tr.stop;
+        if (touched) {
+          tr.points.push({ i: i, time: c.time, price: tr.stop });
+          tr.ended = true; tr.endIdx = i;
+          continue;
+        }
+        tr.stop = tr.dir === 1 ? Math.max(tr.stop, c.low - a * M) : Math.min(tr.stop, c.high + a * M);
+        tr.points.push({ i: i, time: c.time, price: tr.stop });
+      }
+
+      /* ---- spawn a trail after a BEST signal (only if none in that direction) ---- */
+      if (sig && sig.kind === 'BEST' && layer.trail) {
+        const dir = sig.side === 'buy' ? 1 : -1;
+        const same = trails.some(function (t) { return !t.ended && t.dir === dir; });
+        if (!same) {
+          trails.forEach(function (t) { if (!t.ended && t.dir === -dir) { t.ended = true; t.endIdx = i; } });
+          trails.push({
+            dir: dir, startIdx: i + 1, seed: dir === 1 ? c.low - a * M : c.high + a * M,
+            stop: null, points: [], ended: false, sigIdx: i, sigTime: c.time
+          });
+        }
+      }
+    }
+
+    /* extend still-active trails to the forming bar (no ratchet until the bar closes) */
+    trails.forEach(function (tr) {
+      if (tr.ended || !tr.points.length || tr.stop === null) return;
+      const lastPt = tr.points[tr.points.length - 1];
+      if (lastPt.i < n - 1) {
+        tr.points.push({ i: n - 1, time: candles[n - 1].time, price: tr.stop, live: true });
+      }
+    });
+
+    /* ---- order blocks: drop broken ones, keep the 2 most recent per side ---- */
+    const liveObs = [];
+    obs.forEach(function (ob) {
+      let broken = false;
+      for (let k = ob.createdIdx + 1; k <= closedEnd; k++) {
+        if (ob.dir === 'demand' && candles[k].close < ob.bottom) { broken = true; break; }
+        if (ob.dir === 'supply' && candles[k].close > ob.top) { broken = true; break; }
+      }
+      if (!broken) liveObs.push(ob);
+    });
+    const demandObs = liveObs.filter(function (o) { return o.dir === 'demand'; }).slice(-2);
+    const supplyObs = liveObs.filter(function (o) { return o.dir === 'supply'; }).slice(-2);
+    const keptObs = demandObs.concat(supplyObs).sort(function (a, b) { return a.i - b.i; });
+
+    const lastSig = signals.length ? signals[signals.length - 1] : null;
+    return {
+      ready: true, period: P, pivot: pivot, closedEnd: closedEnd,
+      dir: dirs[closedEnd] || 1, last: lastSig,
+      donchian: { upper: dUpper, lower: dLower, mid: dMid },
+      regime: dirs, trails: trails, swings: swings, breaks: breaks, obs: keptObs, signals: signals
+    };
+  }
+
+  /* ==================================================================
      indicator catalogue — the user picks, adds, tunes and removes these
      ================================================================== */
   const IND_TYPES = {
@@ -405,6 +667,25 @@
         { key: 'slow', label: '장기', min: 3, max: 200, step: 1, def: 26 },
         { key: 'signal', label: '시그널', min: 2, max: 100, step: 1, def: 9 }
       ]
+    },
+    aio: {
+      name: '통합지표', ko: 'All-in-One 세트', kind: 'overlay', color: '#5b93ff', multi: false,
+      sub: '돈치안 띠·전일 기준가·큰 흐름 배경·추적선·SMC 구조·오더블록·BEST/MAIN/SUB 신호를 한 세트로. 신호는 봉 마감 확정 기준(미마감 봉 미확정).',
+      params: [
+        { key: 'period', label: '돈치안 N', min: 5, max: 120, step: 1, def: 20 },
+        { key: 'atr', label: 'ATR', min: 5, max: 50, step: 1, def: 14 },
+        { key: 'mult', label: '추적 배수', min: 0.5, max: 6, step: 0.1, def: 2.5 },
+        { key: 'swing', label: '스윙', min: 2, max: 15, step: 1, def: 5 },
+        { key: 'ch', label: '돈치안', type: 'bool', def: 1 },
+        { key: 'piv', label: '기준가', type: 'bool', def: 1 },
+        { key: 'bg', label: '배경', type: 'bool', def: 1 },
+        { key: 'trail', label: '추적선', type: 'bool', def: 1 },
+        { key: 'smc', label: '구조', type: 'bool', def: 1 },
+        { key: 'ob', label: '오더블록', type: 'bool', def: 1 },
+        { key: 'best', label: 'BEST', type: 'bool', def: 1 },
+        { key: 'main', label: 'MAIN', type: 'bool', def: 1 },
+        { key: 'sub', label: 'SUB', type: 'bool', def: 1 }
+      ]
     }
   };
 
@@ -463,7 +744,7 @@
   ZT.Ind = {
     sma: sma, ema: ema, rsi: rsi, atr: atr, analyze: analyze,
     bbands: bbands, macd: macd, signals: signals, whales: whales,
-    fvgs: fvgs, levels: levels
+    fvgs: fvgs, levels: levels, allInOne: allInOne, prevDayPivot: prevDayPivot
   };
   ZT.IND_TYPES = IND_TYPES;
   ZT.newInd = newInd;

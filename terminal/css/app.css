@@ -446,7 +446,7 @@ svg{width:16px;height:16px;fill:currentColor;display:block}
 /* indicator manager */
 .ind-card{width:min(660px,100%)}
 .ind-scroll{overflow-y:auto;flex:1;min-height:0;-webkit-overflow-scrolling:touch}
-.preset-row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 14px 4px}
+.preset-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 14px 4px}
 .preset-row button{
   text-align:left;padding:9px 10px;border-radius:8px;background:#1b2231;border:1px solid #2a3346;display:flex;flex-direction:column;gap:3px;
 }
@@ -482,6 +482,14 @@ svg{width:16px;height:16px;fill:currentColor;display:block}
 .ind-row .ir-params{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .ind-row .ir-param{display:flex;align-items:center;gap:3px;background:#0d1119;border:1px solid #212a3a;border-radius:5px;padding:2px 5px}
 .ind-row .ir-param label{font-size:8.5px;color:var(--muted)}
+.ind-row .ir-bool{cursor:pointer;gap:4px;transition:.15s}
+.ind-row .ir-bool i{width:16px;height:9px;border-radius:5px;background:#2a3140;position:relative;flex:0 0 auto;transition:.15s}
+.ind-row .ir-bool i::after{content:"";position:absolute;top:1px;left:1px;width:7px;height:7px;border-radius:50%;background:#8b94a6;transition:.15s}
+.ind-row .ir-bool label{color:#7f8899}
+.ind-row .ir-bool.on{border-color:#2c4a7d;background:#122036}
+.ind-row .ir-bool.on label{color:#bcd4ff}
+.ind-row .ir-bool.on i{background:#1f4f8f}
+.ind-row .ir-bool.on i::after{left:8px;background:#cfe0ff}
 .ind-row .ir-param input[type=number]{
   width:42px;height:20px;background:none;border:0;font-family:var(--mono);font-size:10.5px;color:var(--text);padding:0;
   -moz-appearance:textfield;
@@ -690,7 +698,7 @@ svg{width:16px;height:16px;fill:currentColor;display:block}
   .modal-card{max-height:92dvh;border-radius:14px 14px 0 0;width:100%}
   .modal-head{padding:12px 12px}
   .mh-title{font-size:14px}
-  .preset-row{grid-template-columns:1fr 1fr 1fr;gap:6px;padding:10px 10px 2px}
+  .preset-row{grid-template-columns:1fr 1fr;gap:6px;padding:10px 10px 2px}
   .preset-row button{padding:7px 7px;gap:2px}
   .preset-row button b{font-size:10.5px}
   .preset-row button em{display:none}
