@@ -194,15 +194,20 @@
     return fetchUpbitMarkets(0);
   }
 
+  let upbitTickerBusy = false;
   function loadUpbitTickers() {
-    if (!upbitReady) return;
+    if (!upbitReady || upbitTickerBusy) return;
     const markets = [];
     Object.keys(Feed.upbitMarkets).forEach(function (base) {
       if (CATALOG[base] && Feed.available[base]) markets.push(Feed.upbitMarkets[base]);
     });
     if (!markets.length) return;
+    upbitTickerBusy = true;
+    // Upbit 은 48종목 묶음 ticker 호출에 초당 쿼터가 빡빡해서 연속 호출 시 429 가 떨어진다.
+    // 시세 갱신은 한 번에 하나만 보내고, 실패하면 잠시 뒤 조용히 다시 시도한다.
     HTTP.get('https://api.upbit.com/v1/ticker?markets=' + markets.join(','), 9000)
       .then(function (rows) {
+        upbitTickerBusy = false;
         if (!Array.isArray(rows)) return;
         rows.forEach(function (r) {
           const base = r.market.slice(4);
@@ -216,7 +221,10 @@
         });
         emit('upbit', Feed.upbit);
       })
-      .catch(function () { /* ignore */ });
+      .catch(function () {
+        upbitTickerBusy = false;
+        setTimeout(loadUpbitTickers, 12000);
+      });
   }
 
   function premium(sym) {
@@ -645,7 +653,7 @@
 
     snapshot();
     later('snap', snapshot, 6000);
-    loadUpbitMarkets().then(function () { loadUpbitTickers(); });
+    loadUpbitMarkets().then(function () { setTimeout(loadUpbitTickers, 2000); });
     later('upbit', loadUpbitTickers, 7000);
     loadFx();
 
