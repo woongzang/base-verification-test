@@ -264,17 +264,52 @@
 
   /* ---------- stats strip ---------- */
   .stats{margin-top:44px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  .stats .wrap{display:grid;grid-template-columns:repeat(4,1fr);gap:0}
+  .stats .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
   .stat{padding:20px 18px;border-left:1px solid var(--line)}
   .stat:first-child{border-left:0;padding-left:0}
   .stat b{display:block;font-size:clamp(20px,2.4vw,26px);font-weight:800;letter-spacing:-.04em;line-height:1.2}
   .stat span{display:block;font-size:12.5px;color:var(--ink-3);margin-top:3px;letter-spacing:0}
   @media (max-width:640px){
-    .stats .wrap{grid-template-columns:repeat(2,1fr)}
-    .stat{padding:16px 14px}
-    .stat:nth-child(odd){border-left:0;padding-left:0}
-    .stat:nth-child(-n+2){border-bottom:1px solid var(--line)}
+    .stats .wrap{grid-template-columns:repeat(3,1fr)}
+    .stat{padding:14px 10px}
+    .stat b{font-size:clamp(16px,4.6vw,22px)}
+    .stat span{font-size:11.5px;line-height:1.45}
   }
+
+  /* ---------- 30초 추천 코스 ---------- */
+  .course{padding-top:66px}
+  .course-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:34px;align-items:stretch}
+  @media (max-width:940px){.course-grid{grid-template-columns:1fr}}
+  .course-card{
+    display:flex;flex-direction:column;
+    background:var(--surface);border:1px solid var(--line);border-radius:18px;
+    padding:22px 20px 20px;box-shadow:var(--shadow-sm);
+  }
+  .course-card .ct-tag{
+    display:inline-flex;align-self:flex-start;
+    font-size:12px;font-weight:800;letter-spacing:.01em;
+    color:var(--accent-ink);background:var(--accent-soft);
+    border-radius:999px;padding:4px 11px;
+  }
+  .course-card h3{font-size:17.5px;margin-top:14px;letter-spacing:-.03em;line-height:1.4}
+  .course-card > p{font-size:13.3px;color:var(--ink-2);margin-top:8px;line-height:1.66}
+  .course-links{margin-top:16px;display:grid;gap:8px}
+  .course-links li{display:flex}
+  .course-links a{
+    display:flex;align-items:flex-start;gap:10px;width:100%;
+    background:var(--surface-2);border:1px solid var(--line);border-radius:12px;
+    padding:11px 12px;transition:border-color .18s,transform .18s,background .18s;
+  }
+  .course-links a:hover{border-color:var(--line-strong);background:var(--surface);transform:translateY(-1px)}
+  .course-links .step{
+    flex:0 0 auto;width:20px;height:20px;border-radius:50%;
+    display:grid;place-items:center;margin-top:1px;
+    background:var(--btn-bg);color:var(--btn-ink);font-size:11px;font-weight:800;line-height:1;
+  }
+  .course-links .ct-txt{flex:1 1 auto;min-width:0}
+  .course-links b{display:block;font-size:13.4px;letter-spacing:-.02em;line-height:1.42}
+  .course-links em{display:block;font-style:normal;font-size:12px;color:var(--ink-3);margin-top:2px;line-height:1.5}
+  .course-links .go{flex:0 0 auto;align-self:center;color:var(--ink-3);font-size:13px}
 
   /* ---------- section basics ---------- */
   section{scroll-margin-top:80px}
@@ -658,12 +693,59 @@
       </div>
     </div>
 
-    <div class="stats">
+    <!-- 3숫자 요약 바 -->
+    <div class="stats" aria-label="3숫자 요약">
       <div class="wrap">
-        <div class="stat"><b>60</b><span>복붙 프롬프트</span></div>
-        <div class="stat"><b>10</b><span>분야</span></div>
-        <div class="stat"><b>13</b><span>쪽 PDF</span></div>
-        <div class="stat"><b>1</b><span>번 결제로 계속 소장</span></div>
+        <div class="stat"><b>60</b><span>개 실전 문장 · 10개 분야</span></div>
+        <div class="stat"><b>13</b><span>쪽 전자책 PDF</span></div>
+        <div class="stat"><b>10,000원~</b><span>크몽 국내 구매 · 3단 구성</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 30초 추천 코스 -->
+  <section class="sec course" id="course">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">30초 추천 코스</span>
+        <h2>지금 내 상황에 맞는 길 하나만 고르세요</h2>
+        <p>무엇부터 볼지 고민될 때, 세 갈래 중 하나를 누르면 무료 도구로 먼저 확인하고 맞는 자료로 바로 이어집니다.</p>
+      </div>
+      <div class="course-grid">
+
+        <article class="course-card">
+          <span class="ct-tag">직장인</span>
+          <h3>보고서·회의·일정 정리, 초안은 AI에게</h3>
+          <p>매주 반복되는 주간 보고, 회의록, 일정 정리, 자료 조사 문장부터 씁니다.</p>
+          <ul class="course-links">
+            <li><a href="diagnosis.html"><span class="step">1</span><span class="ct-txt"><b>1분 AI 비서 진단</b><em>5개 질문으로 내 유형과 무료 프롬프트 3개 받기</em></span><span class="go" aria-hidden="true">→</span></a></li>
+            <li><a href="https://kmong.com/gig/941320" target="_blank" rel="noopener"><span class="step">2</span><span class="ct-txt"><b>실전 프롬프트 60선 · 크몽 10,000원~</b><em>업무·문서 포함 10개 분야 60개 문장 · 13쪽 PDF</em></span><span class="go" aria-hidden="true">→</span></a></li>
+            <li><a href="https://whimsical67034.gumroad.com/l/vloxed" target="_blank" rel="noopener"><span class="step">3</span><span class="ct-txt"><b>직장인 AI 프롬프트 40선 · $7</b><em>업무 5개 분야 40개만 따로 · PDF 8쪽</em></span><span class="go" aria-hidden="true">→</span></a></li>
+          </ul>
+        </article>
+
+        <article class="course-card">
+          <span class="ct-tag">자영업</span>
+          <h3>가게 홍보·리뷰 답글, 바로 쓸 문구가 필요하다면</h3>
+          <p>인스타 게시글, 리뷰 답글, 메뉴 소개, 이벤트 공지까지 손님에게 나가는 문구를 바로 씁니다.</p>
+          <ul class="course-links">
+            <li><a href="review-reply.html"><span class="step">1</span><span class="ct-txt"><b>자영업 리뷰 답글 생성기 · 무료</b><em>별점·리뷰만 넣으면 답글 3안을 바로</em></span><span class="go" aria-hidden="true">→</span></a></li>
+            <li><a href="https://kmong.com/gig/941320" target="_blank" rel="noopener"><span class="step">2</span><span class="ct-txt"><b>실전 프롬프트 60선 · 크몽 10,000원~</b><em>자영업과 판매 포함 10개 분야 60개 문장 · 13쪽 PDF</em></span><span class="go" aria-hidden="true">→</span></a></li>
+            <li><a href="https://whimsical67034.gumroad.com/l/pghlx" target="_blank" rel="noopener"><span class="step">3</span><span class="ct-txt"><b>자영업 사장님 AI 프롬프트 40선 · $7</b><em>홍보·고객응대·메뉴·운영·전략 5개 분야 40개 · PDF 8쪽</em></span><span class="go" aria-hidden="true">→</span></a></li>
+          </ul>
+        </article>
+
+        <article class="course-card">
+          <span class="ct-tag">초보 입문</span>
+          <h3>AI가 처음이라 뭘 물어야 할지 모르겠다면</h3>
+          <p>결제 없이 무료 맛보기로 먼저 써 보고, 진단으로 내 유형에 맞는 문장부터 골라 보세요.</p>
+          <ul class="course-links">
+            <li><a href="https://whimsical67034.gumroad.com/l/deuxye" target="_blank" rel="noopener"><span class="step">1</span><span class="ct-txt"><b>무료 맛보기 10선 · $0</b><em>한국어 PDF · 프롬프트 10개와 활용 팁</em></span><span class="go" aria-hidden="true">→</span></a></li>
+            <li><a href="diagnosis.html"><span class="step">2</span><span class="ct-txt"><b>1분 AI 비서 진단</b><em>5개 질문으로 내 유형과 무료 프롬프트 3개 받기</em></span><span class="go" aria-hidden="true">→</span></a></li>
+            <li><a href="https://kmong.com/gig/941320" target="_blank" rel="noopener"><span class="step">3</span><span class="ct-txt"><b>실전 프롬프트 60선 · 크몽 10,000원~</b><em>대괄호만 바꿔 복붙하는 문장 60개 · 13쪽 PDF</em></span><span class="go" aria-hidden="true">→</span></a></li>
+          </ul>
+        </article>
+
       </div>
     </div>
   </section>
