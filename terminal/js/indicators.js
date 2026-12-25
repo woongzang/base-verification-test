@@ -369,6 +369,75 @@
     return (p.high + p.low + p.close) / 3;
   }
 
+  /* ==================================================================
+     Volume Profile (시각 참고용) — tests/best_vp_filter_backtest.py 와 동일 정의
+       · 직전 lookback봉(확정봉 endIdx 까지, look-ahead 없음)의 low~high 를 nbins 등폭 bin 으로 분할
+       · 각 봉 거래량은 봉 [low, high] 와 겹치는 bin 에 겹침 비율만큼 비례 배분
+       · POC = 거래량 최대 bin 의 중심
+       · 가치영역(VA, 70%) = POC bin 에서 시작해 위/아래 이웃 bin 중 큰 쪽을 더해가며 누적 70% 도달까지 확장
+       · VAH = 포함된 최상단 bin 의 위 경계, VAL = 최하단 bin 의 아래 경계
+     ================================================================== */
+  const VP_LOOKBACK = 100, VP_BINS = 48, VP_VA_PCT = 0.70;
+  function volumeProfile(candles, endIdx, lookback, nbins, vaPct) {
+    const start = endIdx - lookback + 1;
+    if (start < 0 || endIdx >= candles.length) return null;
+    let lo = Infinity, hi = -Infinity;
+    for (let i = start; i <= endIdx; i++) {
+      const b = candles[i];
+      if (b.low < lo) lo = b.low;
+      if (b.high > hi) hi = b.high;
+    }
+    if (!(hi > lo)) return null;
+    const w = (hi - lo) / nbins;
+    const vols = new Array(nbins).fill(0);
+    for (let i = start; i <= endIdx; i++) {
+      const b = candles[i];
+      const v = b.volume || 0;
+      if (v <= 0) continue;
+      const bl = b.low, bh = b.high;
+      if (bh <= bl) {
+        const k = Math.min(nbins - 1, Math.max(0, Math.floor((b.close - lo) / w)));
+        vols[k] += v;
+        continue;
+      }
+      const k0 = Math.max(0, Math.floor((bl - lo) / w));
+      const k1 = Math.min(nbins - 1, Math.floor((bh - lo) / w));
+      const rng = bh - bl;
+      for (let k = k0; k <= k1; k++) {
+        const bLo = lo + k * w, bHi = bLo + w;
+        const ov = Math.min(bh, bHi) - Math.max(bl, bLo);
+        if (ov > 0) vols[k] += v * ov / rng;
+      }
+    }
+    let tot = 0, pocK = 0;
+    for (let k = 0; k < nbins; k++) {
+      tot += vols[k];
+      if (vols[k] > vols[pocK]) pocK = k;
+    }
+    if (tot <= 0) return null;
+    let vaLo = pocK, vaHi = pocK, acc = vols[pocK];
+    let up = pocK + 1, dn = pocK - 1;
+    while (acc < vaPct * tot && (up < nbins || dn >= 0)) {
+      const uv = up < nbins ? vols[up] : -1;
+      const dv = dn >= 0 ? vols[dn] : -1;
+      if (uv >= dv) {
+        if (up > vaHi) vaHi = up;
+        acc += vols[up];
+        up++;
+      } else {
+        if (dn < vaLo) vaLo = dn;
+        acc += vols[dn];
+        dn--;
+      }
+    }
+    return {
+      lookback: lookback, nbins: nbins, lo: lo, hi: hi, binW: w,
+      poc: lo + (pocK + 0.5) * w, pocK: pocK,
+      vah: lo + (vaHi + 1) * w, val: lo + vaLo * w,
+      vaLoK: vaLo, vaHiK: vaHi, vaFrac: acc / tot, total: tot
+    };
+  }
+
   function allInOne(candles, opts) {
     const o = opts || {};
     const P = Math.max(2, Math.round(o.period || 20));
@@ -377,9 +446,11 @@
     const SW = Math.max(2, Math.round(o.swing || 5));
     const flag = function (k) { return o[k] === undefined || o[k] === null ? 1 : (+o[k] ? 1 : 0); };
     const layer = { ch: flag('ch'), piv: flag('piv'), bg: flag('bg'), trail: flag('trail'), smc: flag('smc'),
-      ob: flag('ob'), best: flag('best'), main: flag('main'), sub: flag('sub') };
+      ob: flag('ob'), best: flag('best'), main: flag('main'), sub: flag('sub'),
+      /* 매물대 선(시각 참고용)은 기본 OFF — 미지정 시 0 */
+      vp: (o.vp === undefined || o.vp === null) ? 0 : (+o.vp ? 1 : 0) };
     const n = candles.length;
-    const empty = { ready: false, period: P, pivot: null, closedEnd: -1, dir: 1, last: null, layers: layer,
+    const empty = { ready: false, period: P, pivot: null, closedEnd: -1, dir: 1, last: null, layers: layer, vp: null,
       donchian: { upper: [], lower: [], mid: [] }, regime: [], trails: [], swings: [], breaks: [], obs: [], signals: [] };
     if (n < 30) return empty;
     const closedEnd = n - 2;   // last CLOSED bar — the last candle is still forming
@@ -424,6 +495,9 @@
 
     /* ---- previous-day pivot ---- */
     const pivot = layer.piv ? prevDayPivot(candles) : null;
+
+    /* ---- volume profile lines (visual reference only, default OFF): last 100 closed bars ---- */
+    const vp = layer.vp ? volumeProfile(candles, closedEnd, VP_LOOKBACK, VP_BINS, VP_VA_PCT) : null;
 
     /* ---- SMC swing pivots (left/right SW bars, closed bars only) ---- */
     const rawSwings = [];
@@ -599,7 +673,7 @@
 
     const lastSig = signals.length ? signals[signals.length - 1] : null;
     return {
-      ready: true, period: P, pivot: pivot, closedEnd: closedEnd, layers: layer,
+      ready: true, period: P, pivot: pivot, closedEnd: closedEnd, layers: layer, vp: vp,
       dir: dirs[closedEnd] || 1, last: lastSig,
       donchian: { upper: dUpper, lower: dLower, mid: dMid },
       regime: dirs, trails: trails, swings: swings, breaks: breaks, obs: keptObs, signals: signals
@@ -676,7 +750,7 @@
     },
     aio: {
       name: '통합지표', ko: 'All-in-One 세트', kind: 'overlay', color: '#5b93ff', multi: false,
-      sub: '깔끔한 기본: 얇은 돈치안 외곽선·은은한 흐름 배경·추적선·BEST BUY/SELL 칩. 전일 기준가·SMC 구조(HH/HL/LH/LL·BOS/CHoCH)·오더블록·MAIN·SUB는 레이어 토글로 켜서 봅니다. 신호는 봉 마감 확정 기준(미마감 봉 미확정).',
+      sub: '깔끔한 기본: 얇은 돈치안 외곽선·은은한 흐름 배경·추적선·BEST BUY/SELL 칩. 전일 기준가·매물대(POC·VAH·VAL, 직전 100봉)·SMC 구조(HH/HL/LH/LL·BOS/CHoCH)·오더블록·MAIN·SUB는 레이어 토글로 켜서 봅니다. 신호는 봉 마감 확정 기준(미마감 봉 미확정).',
       params: [
         { key: 'period', label: '돈치안 N', min: 5, max: 120, step: 1, def: 20 },
         { key: 'atr', label: 'ATR', min: 5, max: 50, step: 1, def: 14 },
@@ -688,6 +762,7 @@
         { key: 'trail', label: '추적선', type: 'bool', def: 1 },
         { key: 'best', label: 'BEST', type: 'bool', def: 1 },
         { key: 'piv', label: '기준가', type: 'bool', def: 0 },
+        { key: 'vp', label: '매물대', type: 'bool', def: 0 },
         { key: 'smc', label: '구조', type: 'bool', def: 0 },
         { key: 'ob', label: '오더블록', type: 'bool', def: 0 },
         { key: 'main', label: 'MAIN', type: 'bool', def: 0 },
@@ -751,7 +826,7 @@
   ZT.Ind = {
     sma: sma, ema: ema, rsi: rsi, atr: atr, analyze: analyze,
     bbands: bbands, macd: macd, signals: signals, whales: whales,
-    fvgs: fvgs, levels: levels, allInOne: allInOne, prevDayPivot: prevDayPivot
+    fvgs: fvgs, levels: levels, allInOne: allInOne, prevDayPivot: prevDayPivot, volumeProfile: volumeProfile
   };
   ZT.IND_TYPES = IND_TYPES;
   ZT.newInd = newInd;

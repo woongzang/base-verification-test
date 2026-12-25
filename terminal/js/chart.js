@@ -56,12 +56,13 @@
   /* ==================================================================
      통합지표 (All-in-One) canvas renderer
      regime bg → order blocks → Donchian band → prev-day pivot →
+     volume profile lines (POC/VAH/VAL, default OFF) →
      trailing stops → SMC structure → BEST/MAIN/SUB signal labels
      ================================================================== */
   function drawAIO(ctx, aio, candles, i0, i1, px, py, rightEdge, w, h, prec) {
     const n = candles.length;
     const dU = aio.donchian.upper, dL = aio.donchian.lower, dM = aio.donchian.mid;
-    const L = aio.layers || { ch: 1, piv: 1, bg: 1, trail: 1, smc: 1, ob: 1, best: 1, main: 1, sub: 1 };
+    const L = aio.layers || { ch: 1, piv: 1, bg: 1, trail: 1, smc: 1, ob: 1, best: 1, main: 1, sub: 1, vp: 0 };
     const compact = w < 640;                       // mobile / narrow pane
     const stepX = function (i) {
       const a = px(candles[i].time);
@@ -79,6 +80,29 @@
         const a = occ[k];
         if (!a) continue;
         for (let m = 0; m < a.length; m++) if (y0 < a[m][1] + 2 && y1 > a[m][0] - 2) return true;
+      }
+      return false;
+    };
+
+    /* right-side label chips (전일 기준가 · POC/VAH/VAL) — never stack on another chip,
+       on a candle wick/body in the same columns, or on a signal/structure label */
+    const chipRects = [];
+    const chipHit = function (x, y, w, h) {
+      for (let k = 0; k < chipRects.length; k++) {
+        const r = chipRects[k];
+        if (x < r.x + r.w + 2 && x + w > r.x - 2 && y < r.y + r.h + 2 && y + h > r.y - 2) return true;
+      }
+      return false;
+    };
+    const spanHit = function (x, y, w, h) {
+      for (let i = i0; i <= i1; i++) {
+        const cx = px(candles[i].time);
+        if (cx === null) continue;
+        const half = Math.abs(stepX(i)) / 2 || 3;
+        if (cx + half < x || cx - half > x + w) continue;
+        const yh = py(candles[i].high), yl = py(candles[i].low);
+        if (yh !== null && yl !== null && y < Math.max(yh, yl) + 2 && y + h > Math.min(yh, yl) - 2) return true;
+        if (occHit(i, y, y + h, 0)) return true;
       }
       return false;
     };
@@ -187,7 +211,76 @@
         ctx.stroke();
         ctx.fillStyle = 'rgba(255, 196, 102, 0.98)';
         ctx.fillText(txt, cx + 5, cy + ch / 2 + (compact ? 2.4 : 2.7));
+        chipRects.push({ x: cx, y: cy, w: cw, h: ch });
       }
+    }
+
+    /* 4b) volume profile lines (visual reference only, default OFF):
+          POC = thin amber solid line + chip, VAH/VAL = very faint slate dashed line + chip.
+          Chips sit at the right price axis and shift vertically when they would overlap
+          the 전일 기준가 chip, another VP chip, a candle, or a signal/structure label. */
+    if (L.vp && aio.vp) {
+      const vp = aio.vp;
+      const cols = {
+        poc: { line: 'rgba(255, 179, 63, 0.90)', lw: 1.4, dash: [],
+          fill: 'rgba(46, 28, 6, 0.88)', stroke: 'rgba(255, 179, 63, 0.78)', ink: 'rgba(255, 206, 122, 0.98)' },
+        va: { line: 'rgba(148, 163, 184, 0.42)', lw: 0.9, dash: [3, 3],
+          fill: 'rgba(17, 24, 39, 0.82)', stroke: 'rgba(148, 163, 184, 0.45)', ink: 'rgba(186, 199, 217, 0.88)' }
+      };
+      const lv = [
+        { label: 'VAH', price: vp.vah, txt: 'VAH', c: cols.va },
+        { label: 'VAL', price: vp.val, txt: 'VAL', c: cols.va },
+        { label: 'POC', price: vp.poc, txt: 'POC ' + U.fmtPrice(vp.poc, prec), c: cols.poc }
+      ];
+      /* lines: faint VAH/VAL first, amber POC on top */
+      lv.forEach(function (d) {
+        const y = py(d.price);
+        if (y === null || y < -4 || y > h + 4) return;
+        ctx.beginPath();
+        ctx.moveTo(0, Math.round(y) + 0.5);
+        ctx.lineTo(rightEdge, Math.round(y) + 0.5);
+        ctx.strokeStyle = d.c.line;
+        ctx.lineWidth = d.c.lw;
+        ctx.setLineDash(d.c.dash);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+      /* chips: POC first (keeps the level), then VAH / VAL */
+      const fs = (compact ? '700 7px' : '700 7.5px') + ' -apple-system,sans-serif';
+      ctx.font = fs;
+      const chipH = compact ? 12 : 14;
+      [lv[2], lv[0], lv[1]].forEach(function (d) {
+        const y = py(d.price);
+        if (y === null || y < -2 || y > h + 2) return;
+        const tw = ctx.measureText(d.txt).width;
+        const cw = Math.ceil(tw) + 10;
+        const cx = Math.max(2, rightEdge - cw - 4);
+        const y0 = Math.round(y) - chipH / 2;
+        const hitAt = function (yy) {
+          return yy < 2 || yy + chipH > h - 2 || chipHit(cx, yy, cw, chipH) || spanHit(cx, yy, cw, chipH);
+        };
+        let cy = y0;
+        if (hitAt(cy)) {
+          let placed = false;
+          for (let step = 1; step <= 6 && !placed; step++) {
+            const cand = [y0 - step * (chipH + 3), y0 + step * (chipH + 3)];
+            for (let q = 0; q < cand.length; q++) {
+              if (!hitAt(cand[q])) { cy = cand[q]; placed = true; break; }
+            }
+          }
+        }
+        cy = Math.max(2, Math.min(h - chipH - 2, cy));
+        chipRects.push({ x: cx, y: cy, w: cw, h: chipH });
+        roundRectPath(ctx, cx, cy, cw, chipH, chipH / 2);
+        ctx.fillStyle = d.c.fill;
+        ctx.fill();
+        ctx.strokeStyle = d.c.stroke;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.font = fs;
+        ctx.fillStyle = d.c.ink;
+        ctx.fillText(d.txt, cx + 5, cy + chipH / 2 + (compact ? 2.4 : 2.7));
+      });
     }
 
     /* 5) ratchet trailing stop lines (green = buy / red = sell) */
@@ -704,7 +797,7 @@
           calc.aio = ZT.Ind.allInOne(self.candles, {
             period: p.period, atr: p.atr, mult: p.mult, swing: p.swing,
             ch: p.ch, piv: p.piv, bg: p.bg, trail: p.trail, smc: p.smc, ob: p.ob,
-            best: p.best, main: p.main, sub: p.sub
+            best: p.best, main: p.main, sub: p.sub, vp: p.vp
           });
         }
       });
