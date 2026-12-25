@@ -140,6 +140,7 @@ STOP_PARTS = (
 )
 MEASURE = re.compile(r"^\d+(?:\.\d+)?\s*(?:매|장|팩|개|캔|박스|통|g|kg|ml|l)$", re.I)
 
+KST = dt.timezone(dt.timedelta(hours=9))
 _TLS = threading.local()
 
 
@@ -584,10 +585,14 @@ def collect_kind(kind: str, queries: list[str], delay: float, workers: int,
     """
     cache: dict[str, list[dict]] = {}
     if cache_path and cache_path.exists():
-        try:
-            cache = json.loads(cache_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            cache = {}
+        # 캐시는 만든 날에만 쓴다. 다음 날 실행하면 새로 조회한다(--use-cache 를 주면 무시).
+        mtime = dt.datetime.fromtimestamp(cache_path.stat().st_mtime, KST)
+        fresh = mtime.date() == dt.datetime.now(KST).date()
+        if fresh or use_cache:
+            try:
+                cache = json.loads(cache_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                cache = {}
     if not isinstance(cache, dict):
         cache = {}
     todo = [q for q in queries if not isinstance(cache.get(q), list)]
