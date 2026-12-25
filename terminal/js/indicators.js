@@ -379,7 +379,7 @@
     const layer = { ch: flag('ch'), piv: flag('piv'), bg: flag('bg'), trail: flag('trail'), smc: flag('smc'),
       ob: flag('ob'), best: flag('best'), main: flag('main'), sub: flag('sub') };
     const n = candles.length;
-    const empty = { ready: false, period: P, pivot: null, closedEnd: -1, dir: 1, last: null,
+    const empty = { ready: false, period: P, pivot: null, closedEnd: -1, dir: 1, last: null, layers: layer,
       donchian: { upper: [], lower: [], mid: [] }, regime: [], trails: [], swings: [], breaks: [], obs: [], signals: [] };
     if (n < 30) return empty;
     const closedEnd = n - 2;   // last CLOSED bar — the last candle is still forming
@@ -506,35 +506,8 @@
         }
       }
 
-      /* ---- signals (closed bar only) ---- */
-      const prevUp = dUpper[i - 1], prevLo = dLower[i - 1], prevMid = dMid[i - 1];
-      let sig = null;
-      if (prevMid !== null && prevUp !== null) {
-        const pc = candles[i - 1].close;
-        const mainBuy = dirs[i - 1] === -1 && (c.close > prevUp || (brk && brk.dir === 1));
-        const mainSell = dirs[i - 1] === 1 && (c.close < prevLo || (brk && brk.dir === -1));
-        const bestBuy = dirs[i] === 1 && c.low <= prevMid && c.close > prevMid && bull && c.close > pc;
-        const bestSell = dirs[i] === -1 && c.high >= prevMid && c.close < prevMid && bear && c.close < pc;
-        const subBuy = c.low < prevLo && c.close > prevLo && bull && (Math.min(c.open, c.close) - c.low) >= 0;
-        const subSell = c.high > prevUp && c.close < prevUp && bear;
-
-        if (layer.main && mainBuy && i - lastMain.buy >= 6 && !bestSell) {
-          sig = { i: i, time: c.time, kind: 'MAIN', side: 'buy', price: c.low }; lastMain.buy = i;
-        } else if (layer.main && mainSell && i - lastMain.sell >= 6 && !bestBuy) {
-          sig = { i: i, time: c.time, kind: 'MAIN', side: 'sell', price: c.high }; lastMain.sell = i;
-        } else if (layer.best && bestBuy && i - lastBest.buy >= 4) {
-          sig = { i: i, time: c.time, kind: 'BEST', side: 'buy', price: c.low }; lastBest.buy = i;
-        } else if (layer.best && bestSell && i - lastBest.sell >= 4) {
-          sig = { i: i, time: c.time, kind: 'BEST', side: 'sell', price: c.high }; lastBest.sell = i;
-        } else if (layer.sub && subBuy && i - lastSub.buy >= 6) {
-          sig = { i: i, time: c.time, kind: 'SUB', side: 'buy', price: c.low }; lastSub.buy = i;
-        } else if (layer.sub && subSell && i - lastSub.sell >= 6) {
-          sig = { i: i, time: c.time, kind: 'SUB', side: 'sell', price: c.high }; lastSub.sell = i;
-        }
-      }
-      if (sig) signals.push(sig);
-
-      /* ---- ratchet trailing stop: advance active trails on this bar ---- */
+      /* ---- ratchet trailing stop: advance active trails on this bar (before signals,
+              so 'a live trail in this direction' is judged at this bar's close) ---- */
       for (let t = 0; t < trails.length; t++) {
         const tr = trails[t];
         if (tr.ended || i < tr.startIdx) continue;
@@ -554,8 +527,41 @@
         tr.points.push({ i: i, time: c.time, price: tr.stop });
       }
 
-      /* ---- spawn a trail after a BEST signal (only if none in that direction) ---- */
-      if (sig && sig.kind === 'BEST' && layer.trail) {
+      /* ---- signals (closed bar only) ---- */
+      const prevUp = dUpper[i - 1], prevLo = dLower[i - 1], prevMid = dMid[i - 1];
+      let sig = null;
+      if (prevMid !== null && prevUp !== null) {
+        const pc = candles[i - 1].close;
+        const mainBuy = dirs[i - 1] === -1 && (c.close > prevUp || (brk && brk.dir === 1));
+        const mainSell = dirs[i - 1] === 1 && (c.close < prevLo || (brk && brk.dir === -1));
+        const bestBuy = dirs[i] === 1 && c.low <= prevMid && c.close > prevMid && bull && c.close > pc;
+        const bestSell = dirs[i] === -1 && c.high >= prevMid && c.close < prevMid && bear && c.close < pc;
+        const subBuy = c.low < prevLo && c.close > prevLo && bull && (Math.min(c.open, c.close) - c.low) >= 0;
+        const subSell = c.high > prevUp && c.close < prevUp && bear;
+        /* BEST: same-direction cooldown 10 bars + suppress while a live same-direction trail exists */
+        const liveLong = trails.some(function (t) { return !t.ended && t.dir === 1; });
+        const liveShort = trails.some(function (t) { return !t.ended && t.dir === -1; });
+        const BEST_CD = 10;
+
+        if (layer.main && mainBuy && i - lastMain.buy >= 6 && !bestSell) {
+          sig = { i: i, time: c.time, kind: 'MAIN', side: 'buy', price: c.low }; lastMain.buy = i;
+        } else if (layer.main && mainSell && i - lastMain.sell >= 6 && !bestBuy) {
+          sig = { i: i, time: c.time, kind: 'MAIN', side: 'sell', price: c.high }; lastMain.sell = i;
+        } else if (layer.best && bestBuy && i - lastBest.buy >= BEST_CD && !liveLong) {
+          sig = { i: i, time: c.time, kind: 'BEST', side: 'buy', price: c.low }; lastBest.buy = i;
+        } else if (layer.best && bestSell && i - lastBest.sell >= BEST_CD && !liveShort) {
+          sig = { i: i, time: c.time, kind: 'BEST', side: 'sell', price: c.high }; lastBest.sell = i;
+        } else if (layer.sub && subBuy && i - lastSub.buy >= 6) {
+          sig = { i: i, time: c.time, kind: 'SUB', side: 'buy', price: c.low }; lastSub.buy = i;
+        } else if (layer.sub && subSell && i - lastSub.sell >= 6) {
+          sig = { i: i, time: c.time, kind: 'SUB', side: 'sell', price: c.high }; lastSub.sell = i;
+        }
+      }
+      if (sig) signals.push(sig);
+
+      /* ---- spawn a trail after a BEST signal (only if none in that direction) ----
+              trails are always tracked (they are the exit logic); the '추적선' layer only toggles drawing */
+      if (sig && sig.kind === 'BEST') {
         const dir = sig.side === 'buy' ? 1 : -1;
         const same = trails.some(function (t) { return !t.ended && t.dir === dir; });
         if (!same) {
@@ -593,7 +599,7 @@
 
     const lastSig = signals.length ? signals[signals.length - 1] : null;
     return {
-      ready: true, period: P, pivot: pivot, closedEnd: closedEnd,
+      ready: true, period: P, pivot: pivot, closedEnd: closedEnd, layers: layer,
       dir: dirs[closedEnd] || 1, last: lastSig,
       donchian: { upper: dUpper, lower: dLower, mid: dMid },
       regime: dirs, trails: trails, swings: swings, breaks: breaks, obs: keptObs, signals: signals
@@ -670,21 +676,22 @@
     },
     aio: {
       name: '통합지표', ko: 'All-in-One 세트', kind: 'overlay', color: '#5b93ff', multi: false,
-      sub: '돈치안 띠·전일 기준가·큰 흐름 배경·추적선·SMC 구조·오더블록·BEST/MAIN/SUB 신호를 한 세트로. 신호는 봉 마감 확정 기준(미마감 봉 미확정).',
+      sub: '깔끔한 기본: 얇은 돈치안 외곽선·은은한 흐름 배경·추적선·BEST BUY/SELL 칩. 전일 기준가·SMC 구조(HH/HL/LH/LL·BOS/CHoCH)·오더블록·MAIN·SUB는 레이어 토글로 켜서 봅니다. 신호는 봉 마감 확정 기준(미마감 봉 미확정).',
       params: [
         { key: 'period', label: '돈치안 N', min: 5, max: 120, step: 1, def: 20 },
         { key: 'atr', label: 'ATR', min: 5, max: 50, step: 1, def: 14 },
         { key: 'mult', label: '추적 배수', min: 0.5, max: 6, step: 0.1, def: 2.5 },
         { key: 'swing', label: '스윙', min: 2, max: 15, step: 1, def: 5 },
+        /* 깔끔한 기본값: 핵심만 ON, 세부 레이어는 토글로 켬 */
         { key: 'ch', label: '돈치안', type: 'bool', def: 1 },
-        { key: 'piv', label: '기준가', type: 'bool', def: 1 },
         { key: 'bg', label: '배경', type: 'bool', def: 1 },
         { key: 'trail', label: '추적선', type: 'bool', def: 1 },
-        { key: 'smc', label: '구조', type: 'bool', def: 1 },
-        { key: 'ob', label: '오더블록', type: 'bool', def: 1 },
         { key: 'best', label: 'BEST', type: 'bool', def: 1 },
-        { key: 'main', label: 'MAIN', type: 'bool', def: 1 },
-        { key: 'sub', label: 'SUB', type: 'bool', def: 1 }
+        { key: 'piv', label: '기준가', type: 'bool', def: 0 },
+        { key: 'smc', label: '구조', type: 'bool', def: 0 },
+        { key: 'ob', label: '오더블록', type: 'bool', def: 0 },
+        { key: 'main', label: 'MAIN', type: 'bool', def: 0 },
+        { key: 'sub', label: 'SUB', type: 'bool', def: 0 }
       ]
     }
   };

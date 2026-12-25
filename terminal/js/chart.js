@@ -61,6 +61,8 @@
   function drawAIO(ctx, aio, candles, i0, i1, px, py, rightEdge, w, h, prec) {
     const n = candles.length;
     const dU = aio.donchian.upper, dL = aio.donchian.lower, dM = aio.donchian.mid;
+    const L = aio.layers || { ch: 1, piv: 1, bg: 1, trail: 1, smc: 1, ob: 1, best: 1, main: 1, sub: 1 };
+    const compact = w < 640;                       // mobile / narrow pane
     const stepX = function (i) {
       const a = px(candles[i].time);
       const b = i + 1 < n ? px(candles[i + 1].time) : null;
@@ -68,49 +70,66 @@
       return 6;
     };
 
-    /* 1) big-flow regime background (pink = up, sky = down) */
-    let runStart = -1, runDir = 0;
-    const flushRun = function (s, e, dir) {
-      if (s < 0 || !dir) return;
-      const xa = px(candles[s].time), xb = px(candles[e].time);
-      if (xa === null || xb === null) return;
-      const half = Math.abs(stepX(s)) / 2 || 3;
-      const x0 = Math.max(-2, xa - half), x1 = Math.min(rightEdge + 2, xb + half);
-      if (x1 <= x0) return;
-      ctx.fillStyle = dir > 0 ? 'rgba(255, 105, 170, 0.055)' : 'rgba(84, 160, 255, 0.065)';
-      ctx.fillRect(x0, 0, x1 - x0, h);
-    };
-    for (let i = i0; i <= i1; i++) {
-      const d = aio.regime[i] || 0;
-      if (d !== runDir) {
-        if (runDir) flushRun(runStart, i - 1, runDir);
-        runStart = i; runDir = d;
+    /* per-bar vertical occupancy — markers (●/×), BOS/CHoCH chips, swing labels and
+       BEST chips on the same bar never stack on top of each other (≥14px separation) */
+    const occ = {};
+    const occAdd = function (i, y0, y1) { (occ[i] || (occ[i] = [])).push([y0, y1]); };
+    const occHit = function (i, y0, y1, near) {
+      for (let k = i - (near || 0); k <= i + (near || 0); k++) {
+        const a = occ[k];
+        if (!a) continue;
+        for (let m = 0; m < a.length; m++) if (y0 < a[m][1] + 2 && y1 > a[m][0] - 2) return true;
       }
+      return false;
+    };
+
+    /* 1) big-flow regime background — barely-there tint so candles stay crisp */
+    if (L.bg) {
+      let runStart = -1, runDir = 0;
+      const flushRun = function (s, e, dir) {
+        if (s < 0 || !dir) return;
+        const xa = px(candles[s].time), xb = px(candles[e].time);
+        if (xa === null || xb === null) return;
+        const half = Math.abs(stepX(s)) / 2 || 3;
+        const x0 = Math.max(-2, xa - half), x1 = Math.min(rightEdge + 2, xb + half);
+        if (x1 <= x0) return;
+        ctx.fillStyle = dir > 0 ? 'rgba(255, 105, 170, 0.022)' : 'rgba(84, 160, 255, 0.028)';
+        ctx.fillRect(x0, 0, x1 - x0, h);
+      };
+      for (let i = i0; i <= i1; i++) {
+        const d = aio.regime[i] || 0;
+        if (d !== runDir) {
+          if (runDir) flushRun(runStart, i - 1, runDir);
+          runStart = i; runDir = d;
+        }
+      }
+      if (runDir) flushRun(runStart, i1, runDir);
     }
-    if (runDir) flushRun(runStart, i1, runDir);
 
     /* 2) order blocks: demand = blue box, supply = red box */
-    aio.obs.forEach(function (ob) {
-      if (ob.i > i1 + 40) return;
-      const x1 = px(ob.t1);
-      const yT = py(ob.top), yB = py(ob.bottom);
-      if (x1 === null || yT === null || yB === null) return;
-      const lastX = px(candles[n - 1].time);
-      const x2 = Math.min(rightEdge, (lastX === null ? rightEdge : lastX + 28));
-      if (x2 <= x1) return;
-      const top = Math.min(yT, yB), hh = Math.max(2, Math.abs(yB - yT));
-      const demand = ob.dir === 'demand';
-      ctx.fillStyle = demand ? 'rgba(91, 147, 255, 0.16)' : 'rgba(239, 83, 80, 0.16)';
-      ctx.fillRect(x1, top, x2 - x1, hh);
-      ctx.strokeStyle = demand ? 'rgba(120, 170, 255, 0.78)' : 'rgba(255, 120, 120, 0.78)';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 2]);
-      ctx.strokeRect(x1 + 0.5, top + 0.5, x2 - x1 - 1, hh - 1);
-      ctx.setLineDash([]);
-    });
+    if (L.ob) {
+      aio.obs.forEach(function (ob) {
+        if (ob.i > i1 + 40) return;
+        const x1 = px(ob.t1);
+        const yT = py(ob.top), yB = py(ob.bottom);
+        if (x1 === null || yT === null || yB === null) return;
+        const lastX = px(candles[n - 1].time);
+        const x2 = Math.min(rightEdge, (lastX === null ? rightEdge : lastX + 28));
+        if (x2 <= x1) return;
+        const top = Math.min(yT, yB), hh = Math.max(2, Math.abs(yB - yT));
+        const demand = ob.dir === 'demand';
+        ctx.fillStyle = demand ? 'rgba(91, 147, 255, 0.18)' : 'rgba(239, 83, 80, 0.18)';
+        ctx.fillRect(x1, top, x2 - x1, hh);
+        ctx.strokeStyle = demand ? 'rgba(120, 170, 255, 0.62)' : 'rgba(255, 120, 120, 0.62)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 2]);
+        ctx.strokeRect(x1 + 0.5, top + 0.5, x2 - x1 - 1, hh - 1);
+        ctx.setLineDash([]);
+      });
+    }
 
-    /* 3) Donchian channel band + thin orange mid line */
-    if (dU.length) {
+    /* 3) Donchian channel: thin outer lines + minimal fill + faint dashed mid */
+    if (L.ch && dU.length) {
       const sl = [];
       for (let i = Math.max(i0, 0); i <= Math.min(i1, n - 1); i++) {
         if (dU[i] === null || dL[i] === null) continue;
@@ -125,149 +144,159 @@
         for (let k = 1; k < sl.length; k++) ctx.lineTo(sl[k].x, sl[k].u);
         for (let k = sl.length - 1; k >= 0; k--) ctx.lineTo(sl[k].x, sl[k].l);
         ctx.closePath();
-        ctx.fillStyle = 'rgba(91, 147, 255, 0.075)';
+        ctx.fillStyle = 'rgba(91, 147, 255, 0.026)';
         ctx.fill();
-        [['u', 'rgba(91,147,255,0.78)', 1.1], ['l', 'rgba(91,147,255,0.78)', 1.1],
-          ['m', 'rgba(255,159,26,0.8)', 1.0]].forEach(function (p) {
+        [['u', 'rgba(91,147,255,0.62)', 1.0, false], ['l', 'rgba(91,147,255,0.62)', 1.0, false],
+          ['m', 'rgba(255,159,26,0.30)', 0.9, true]].forEach(function (p) {
           ctx.beginPath();
           for (let k = 0; k < sl.length; k++) {
             if (k === 0) ctx.moveTo(sl[k].x, sl[k][p[0]]); else ctx.lineTo(sl[k].x, sl[k][p[0]]);
           }
+          ctx.setLineDash(p[3] ? [2, 3] : []);
           ctx.strokeStyle = p[1];
           ctx.lineWidth = p[2];
           ctx.stroke();
+          ctx.setLineDash([]);
         });
       }
     }
 
-    /* 4) previous-day pivot: thick orange horizontal line */
-    if (aio.pivot !== null && aio.pivot !== undefined) {
+    /* 4) previous-day pivot: orange line + small chip at the right price axis
+          (moved off the left edge so signal chips never cover it) */
+    if (L.piv && aio.pivot !== null && aio.pivot !== undefined) {
       const y = py(aio.pivot);
       if (y !== null && y >= -4 && y <= h + 4) {
         ctx.beginPath();
         ctx.moveTo(0, Math.round(y) + 0.5);
         ctx.lineTo(rightEdge, Math.round(y) + 0.5);
-        ctx.strokeStyle = 'rgba(255, 159, 26, 0.95)';
-        ctx.lineWidth = 2.4;
+        ctx.strokeStyle = 'rgba(255, 159, 26, 0.90)';
+        ctx.lineWidth = 1.8;
         ctx.stroke();
-        ctx.font = '700 7.5px -apple-system,sans-serif';
-        ctx.fillStyle = 'rgba(255, 185, 80, 0.95)';
-        ctx.fillText('전일 기준가 ' + U.fmtPrice(aio.pivot, prec), 4, Math.round(y) - 4);
+        const txt = '전일 기준가 ' + U.fmtPrice(aio.pivot, prec);
+        ctx.font = (compact ? '700 7px' : '700 7.5px') + ' -apple-system,sans-serif';
+        const tw = ctx.measureText(txt).width;
+        const cw = Math.ceil(tw) + 10, ch = compact ? 12 : 14;
+        const cx = Math.max(2, rightEdge - cw - 4);
+        let cy = Math.round(y) - ch - 4;
+        if (cy < 2) cy = Math.min(h - ch - 2, Math.round(y) + 4);
+        roundRectPath(ctx, cx, cy, cw, ch, ch / 2);
+        ctx.fillStyle = 'rgba(46, 28, 6, 0.86)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 159, 26, 0.72)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 196, 102, 0.98)';
+        ctx.fillText(txt, cx + 5, cy + ch / 2 + (compact ? 2.4 : 2.7));
       }
     }
 
     /* 5) ratchet trailing stop lines (green = buy / red = sell) */
-    aio.trails.forEach(function (tr) {
-      if (tr.points.length < 2) return;
-      ctx.beginPath();
-      let st = false;
-      tr.points.forEach(function (pt) {
-        const x = px(pt.time), y = py(pt.price);
-        if (x === null || y === null) return;
-        if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+    if (L.trail) {
+      aio.trails.forEach(function (tr) {
+        if (tr.points.length < 2) return;
+        ctx.beginPath();
+        let st = false;
+        tr.points.forEach(function (pt) {
+          const x = px(pt.time), y = py(pt.price);
+          if (x === null || y === null) return;
+          if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+        });
+        if (!st) return;
+        const lp = tr.points[tr.points.length - 1];
+        const lx = px(lp.time), ly = py(lp.price);
+        if (!tr.ended && lx !== null && ly !== null && lx < rightEdge - 2) ctx.lineTo(rightEdge, ly);
+        ctx.strokeStyle = tr.dir === 1 ? 'rgba(46, 230, 160, 0.95)' : 'rgba(255, 91, 91, 0.95)';
+        ctx.lineWidth = 1.6;
+        ctx.lineJoin = 'round';
+        ctx.stroke();
       });
-      if (!st) return;
-      const lp = tr.points[tr.points.length - 1];
-      const lx = px(lp.time), ly = py(lp.price);
-      if (!tr.ended && lx !== null && ly !== null && lx < rightEdge - 2) ctx.lineTo(rightEdge, ly);
-      ctx.strokeStyle = tr.dir === 1 ? 'rgba(46, 230, 160, 0.95)' : 'rgba(255, 91, 91, 0.95)';
-      ctx.lineWidth = 1.7;
-      ctx.lineJoin = 'round';
-      ctx.stroke();
-    });
+    }
 
-    /* 6) SMC structure: BOS / CHoCH lines & labels, swing labels */
-    aio.breaks.forEach(function (b) {
-      if (b.i < i0 - 60 || b.i > i1 + 20) return;
-      const x1 = px(b.fromTime), x2 = px(b.time), y = py(b.price);
-      if (x1 === null || x2 === null || y === null) return;
-      if (x2 < 0 || x1 > rightEdge) return;
-      if (y < -10 || y > h + 10) return;
-      const col = b.kind === 'CHoCH' ? 'rgba(139, 123, 255, 0.95)' :
-        (b.dir === 1 ? 'rgba(46, 230, 160, 0.9)' : 'rgba(255, 91, 91, 0.9)');
-      ctx.beginPath();
-      ctx.moveTo(x1, y);
-      ctx.lineTo(x2, y);
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 1.1;
-      ctx.stroke();
-      const label = b.kind;
-      ctx.font = '700 7.5px -apple-system,sans-serif';
-      const tw = ctx.measureText(label).width;
-      const lx = Math.min(rightEdge - tw - 10, Math.max(2, (x1 + x2) / 2 + (b.dir === 1 ? 6 : -tw - 10)));
-      const ly = b.dir === 1 ? y - 12 : y + 2;
-      roundRectPath(ctx, lx, ly, tw + 6, 10, 2.5);
-      ctx.fillStyle = b.kind === 'CHoCH' ? 'rgba(139,123,255,0.22)' :
-        (b.dir === 1 ? 'rgba(46,230,160,0.18)' : 'rgba(255,91,91,0.18)');
-      ctx.fill();
-      ctx.fillStyle = col;
-      ctx.fillText(label, lx + 3, ly + 7.5);
-    });
-
-    aio.swings.forEach(function (s) {
-      if (s.i < i0 - 6 || s.i > i1 + 6) return;
-      const x = px(s.time);
-      if (x === null || x < -6 || x > rightEdge + 6) return;
-      const isH = s.side === 'H';
-      const yp = py(s.price);
-      if (yp === null) return;
-      const y = isH ? yp - 4 : yp + 11;
-      if (y < 8 || y > h - 2) return;
-      ctx.font = '700 7px -apple-system,sans-serif';
-      ctx.fillStyle = s.label === 'HH' ? 'rgba(255, 122, 168, 0.95)' :
-        s.label === 'HL' ? 'rgba(46, 230, 160, 0.95)' :
-        s.label === 'LH' ? 'rgba(255, 178, 63, 0.95)' : 'rgba(122, 168, 255, 0.95)';
-      ctx.fillText(s.label, x - 5, y);
-    });
-
-    /* 7) BEST / MAIN / SUB signal labels (closed-bar confirmed) */
-    let lastBuyY = -999, lastBuyX = -999, lastSellY = 999, lastSellX = -999;
+    /* 6) signal markers — placed first so SMC labels can dodge them on the same bar */
+    const sigs = [];
     aio.signals.forEach(function (s) {
       if (s.i < i0 - 4 || s.i > i1 + 4) return;
-      const x = px(s.time);
-      const yp = py(s.price);
+      const x = px(s.time), yp = py(s.price);
       if (x === null || yp === null) return;
-      if (s.kind === 'BEST') {
+      const d = { s: s, x: x, yp: yp };
+      if (s.kind !== 'BEST') {
         const buy = s.side === 'buy';
-        const bw = 35, bh = 21;
+        const r = s.kind === 'MAIN' ? 7 : 6;
+        let cy = buy ? yp + 9 : yp - 9;
+        let g = 0;
+        while (occHit(s.i, cy - r, cy + r, 0) && g < 6) { cy += buy ? 14 : -14; g++; }
+        if (cy < 4 || cy > h - 4) return;
+        d.cy = cy;
+        occAdd(s.i, cy - r, cy + r);
+      }
+      sigs.push(d);
+    });
+
+    let lastBuyY = -999, lastBuyX = -999, lastSellY = 999, lastSellX = -999;
+    sigs.forEach(function (d) {
+      const s = d.s, x = d.x, yp = d.yp;
+      if (s.kind === 'BEST') {
+        /* compact rounded pill + short stem + anchor dot — no long balloon tails */
+        const buy = s.side === 'buy';
+        const fs = compact ? '800 6.5px -apple-system,sans-serif' : '800 7.5px -apple-system,sans-serif';
+        ctx.font = fs;
+        const label = compact ? (buy ? 'B' : 'S') : (buy ? 'BUY' : 'SELL');
+        const tw = ctx.measureText(label).width;
+        const bw = Math.ceil(tw) + (compact ? 7 : 10);
+        const bh = compact ? 11 : 14;
+        const gap = compact ? 4 : 6;
         let bx = x - bw / 2;
-        let by = buy ? yp + 10 : yp - 10 - bh;
+        let by = buy ? yp + gap : yp - gap - bh;
         if (buy) {
-          if (Math.abs(x - lastBuyX) < 39 && by < lastBuyY + bh + 3) by = lastBuyY + bh + 3;
-          by = Math.min(by, h - bh - 2); lastBuyY = by; lastBuyX = x;
+          if (Math.abs(x - lastBuyX) < bw + 6 && by < lastBuyY + bh + 4) by = lastBuyY + bh + 4;
+          let g = 0;
+          while (occHit(s.i, by, by + bh, 1) && g < 8) { by += 14; g++; }
+          by = Math.min(by, h - bh - 2);
+          lastBuyY = by; lastBuyX = x;
         } else {
-          if (Math.abs(x - lastSellX) < 39 && by + bh > lastSellY - 3) by = lastSellY - bh - 3;
-          by = Math.max(by, 2); lastSellY = by; lastSellX = x;
+          if (Math.abs(x - lastSellX) < bw + 6 && by + bh > lastSellY - 4) by = lastSellY - bh - 4;
+          let g = 0;
+          while (occHit(s.i, by, by + bh, 1) && g < 8) { by -= 14; g++; }
+          by = Math.max(by, 2);
+          lastSellY = by; lastSellX = x;
         }
         bx = Math.max(2, Math.min(rightEdge - bw - 2, bx));
+        occAdd(s.i, by, by + bh);
         const col = buy ? '#16c172' : '#e5484d';
+        const ay = buy ? yp + 2 : yp - 2;          // anchor dot at the signal price
         ctx.beginPath();
-        if (buy) { ctx.moveTo(x, yp + 10); ctx.lineTo(x - 4, by); ctx.lineTo(x + 4, by); }
-        else { ctx.moveTo(x, yp - 10); ctx.lineTo(x - 4, by + bh); ctx.lineTo(x + 4, by + bh); }
-        ctx.closePath(); ctx.fillStyle = col; ctx.fill();
-        roundRectPath(ctx, bx, by, bw, bh, 4);
-        ctx.fillStyle = col; ctx.fill();
-        ctx.font = '800 7.5px -apple-system,sans-serif';
+        ctx.moveTo(x, ay);
+        ctx.lineTo(x, buy ? by : by + bh);
+        ctx.strokeStyle = buy ? 'rgba(22,193,114,0.9)' : 'rgba(229,72,77,0.9)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, ay, 1.7, 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.fill();
+        roundRectPath(ctx, bx, by, bw, bh, bh / 2);
+        ctx.fillStyle = col;
+        ctx.fill();
+        ctx.font = fs;
         ctx.fillStyle = '#fff';
         ctx.textAlign = 'center';
-        ctx.fillText('BEST', bx + bw / 2, by + 9);
-        ctx.fillText(buy ? 'BUY' : 'SELL', bx + bw / 2, by + 17.5);
+        ctx.fillText(label, bx + bw / 2, by + bh / 2 + (compact ? 2.3 : 2.7));
         ctx.textAlign = 'left';
       } else if (s.kind === 'MAIN') {
+        const cy = d.cy;
+        if (cy === undefined) return;
         const buy = s.side === 'buy';
-        const cy = buy ? yp + 9 : yp - 9;
-        if (cy < 4 || cy > h - 4) return;
         ctx.beginPath();
         ctx.arc(x, cy, 5.5, 0, Math.PI * 2);
         ctx.fillStyle = buy ? '#ef4444' : '#3b82f6';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)';
         ctx.lineWidth = 1;
         ctx.stroke();
       } else {
+        const cy = d.cy;
+        if (cy === undefined) return;
         const buy = s.side === 'buy';
-        const cy = buy ? yp + 9 : yp - 9;
-        if (cy < 5 || cy > h - 5) return;
         const r = 4.2;
         ctx.beginPath();
         ctx.moveTo(x - r, cy - r); ctx.lineTo(x + r, cy + r);
@@ -277,6 +306,60 @@
         ctx.stroke();
       }
     });
+
+    /* 7) SMC structure: BOS / CHoCH lines & chips, swing labels
+          (same-bar markers push these out by ≥14px) */
+    if (L.smc) {
+      aio.breaks.forEach(function (b) {
+        if (b.i < i0 - 60 || b.i > i1 + 20) return;
+        const x1 = px(b.fromTime), x2 = px(b.time), y = py(b.price);
+        if (x1 === null || x2 === null || y === null) return;
+        if (x2 < 0 || x1 > rightEdge) return;
+        if (y < -10 || y > h + 10) return;
+        const col = b.kind === 'CHoCH' ? 'rgba(139, 123, 255, 0.95)' :
+          (b.dir === 1 ? 'rgba(46, 230, 160, 0.9)' : 'rgba(255, 91, 91, 0.9)');
+        ctx.beginPath();
+        ctx.moveTo(x1, y);
+        ctx.lineTo(x2, y);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 0.9;
+        ctx.stroke();
+        const label = b.kind;
+        ctx.font = '700 7.5px -apple-system,sans-serif';
+        const tw = ctx.measureText(label).width;
+        let ly = b.dir === 1 ? y - 12 : y + 2;
+        let g = 0;
+        while (occHit(b.i, ly, ly + 10, 1) && g < 8) { ly += b.dir === 1 ? -14 : 14; g++; }
+        if (ly < 2 || ly > h - 12) return;
+        occAdd(b.i, ly, ly + 10);
+        const lx = Math.min(rightEdge - tw - 10, Math.max(2, (x1 + x2) / 2 + (b.dir === 1 ? 6 : -tw - 10)));
+        roundRectPath(ctx, lx, ly, tw + 6, 10, 2.5);
+        ctx.fillStyle = b.kind === 'CHoCH' ? 'rgba(139,123,255,0.22)' :
+          (b.dir === 1 ? 'rgba(46,230,160,0.18)' : 'rgba(255,91,91,0.18)');
+        ctx.fill();
+        ctx.fillStyle = col;
+        ctx.fillText(label, lx + 3, ly + 7.5);
+      });
+
+      aio.swings.forEach(function (s) {
+        if (s.i < i0 - 6 || s.i > i1 + 6) return;
+        const x = px(s.time);
+        if (x === null || x < -6 || x > rightEdge + 6) return;
+        const isH = s.side === 'H';
+        const yp = py(s.price);
+        if (yp === null) return;
+        let y = isH ? yp - 4 : yp + 11;
+        let g = 0;
+        while (occHit(s.i, y - 8, y + 1, 1) && g < 8) { y += isH ? -14 : 14; g++; }
+        if (y < 8 || y > h - 2) return;
+        occAdd(s.i, y - 8, y + 1);
+        ctx.font = '700 7px -apple-system,sans-serif';
+        ctx.fillStyle = s.label === 'HH' ? 'rgba(255, 122, 168, 0.95)' :
+          s.label === 'HL' ? 'rgba(46, 230, 160, 0.95)' :
+          s.label === 'LH' ? 'rgba(255, 178, 63, 0.95)' : 'rgba(122, 168, 255, 0.95)';
+        ctx.fillText(s.label, x - 5, y);
+      });
+    }
   }
 
   function toData(candles, values) {
@@ -375,18 +458,18 @@
         height: this.host.clientHeight || 400,
         layout: {
           background: { type: 'solid', color: '#0b0e14' },
-          textColor: '#7d8698',
+          textColor: '#93a0b8',
           fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif',
-          fontSize: small ? 9 : 10,
+          fontSize: small ? 10 : 11,
           attributionLogo: false
         },
         grid: {
-          vertLines: { color: '#161b26' },
-          horzLines: { color: '#161b26' }
+          vertLines: { color: small ? '#0f131b' : '#10141c' },
+          horzLines: { color: small ? '#0f131b' : '#10141c' }
         },
         rightPriceScale: {
           borderColor: '#232936',
-          scaleMargins: { top: 0.09, bottom: 0.22 },
+          scaleMargins: small ? { top: 0.12, bottom: 0.20 } : { top: 0.09, bottom: 0.20 },
           entireTextOnly: true,
           ticksVisible: !small
         },
@@ -394,7 +477,7 @@
           borderColor: '#232936',
           timeVisible: true,
           secondsVisible: false,
-          rightOffset: 4,
+          rightOffset: small ? 6 : 4,
           barSpacing: 6,
           minBarSpacing: 1.2
         },
@@ -741,12 +824,12 @@
           height: host.clientHeight || 80,
           layout: {
             background: { type: 'solid', color: '#0b0e14' },
-            textColor: '#7d8698',
+            textColor: '#93a0b8',
             fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
-            fontSize: 9,
+            fontSize: 10,
             attributionLogo: false
           },
-          grid: { vertLines: { color: '#161b26' }, horzLines: { color: '#141924' } },
+          grid: { vertLines: { color: '#10141c' }, horzLines: { color: '#0f131b' } },
           rightPriceScale: {
             borderColor: '#232936', entireTextOnly: true, ticksVisible: false,
             scaleMargins: { top: 0.12, bottom: 0.12 }
