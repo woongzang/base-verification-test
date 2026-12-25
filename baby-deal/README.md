@@ -4,8 +4,9 @@
 구성이 달라도 같은 기준으로 최저가를 비교합니다.
 
 - 정적 웹앱: `index.html` + `data/prices.json` + `img/` (빌드 도구·프레임워크 없음)
-- 가격 수집: `collect_catalog.py` — 에누리 기저귀·물티슈·분유 **카테고리와 브랜드 목록을 병렬로 순회**해
-  인기 상품을 모으고, 상품명에서 브랜드·라인업·단계·매수(g/장)를 파싱해 단가를 계산합니다.
+- 가격 수집: `collect_naver.py` — **네이버 모바일 통합검색의 쇼핑 결과**를 브랜드·라인업 검색어로 병렬 조회해
+  상품 카드를 모으고, 상품명에서 브랜드·라인업·단계·매수(g/장)를 파싱해 단가를 계산합니다.
+  (2026-12-25 전환: 에누리·다나와가 서버 IP를 HTTP 403으로 막아 네이버 쇼핑 검색으로 바꿨습니다. 기존 `collect_catalog.py`는 에누리용 레거시로 남겨 둡니다.)
   상품 썸네일도 함께 내려받아 `img/<sku>.jpg`(220px, ≒10KB)로 보관하므로 외부 CDN 차단·지연 없이 항상 뜹니다.
 - AI 검색 최적화: JSON-LD, `llms.txt`, `robots.txt`, `sitemap.xml`, JS 없이 읽히는 정적 요약 표
 
@@ -18,6 +19,7 @@ apps/baby-deal/
 ├── img/<sku>.jpg       # 상품 썸네일 220px JPEG(수집 시 1회 저장, 이후 재사용)
 ├── config/products.json# 수집 결과 색인(상품 id·브랜드·라인업·단계·검증 토큰), site_url
 ├── config/gen_products.py # prices.json → products.json 색인 생성기(수동 목록 없음)
+├── collect_naver.py    # 네이버 쇼핑 검색 기반 수집기(현행)
 ├── collect_catalog.py  # 카테고리·브랜드 자동 수집 + 링크 전수 검증 → prices.json 저장
 ├── update_prices.py    # (보조) 기존 상품 단건 재수집용
 ├── build_static.py     # JSON-LD·정적 표·FAQ·llms.txt·robots.txt·sitemap.xml 생성
@@ -36,14 +38,14 @@ apps/baby-deal/
 ```bash
 cd apps/baby-deal
 
-# 1) 카테고리·브랜드 자동 수집 + 상세 페이지 전수 검증 + 정적 산출물 갱신
-python3 collect_catalog.py                 # 기저귀 + 물티슈 + 분유 전체(2~3분, 병렬 수집)
-python3 collect_catalog.py --kind wipes    # 물티슈만(다른 카테고리 데이터는 유지)
-python3 collect_catalog.py --kind formula  # 분유만
-python3 collect_catalog.py --workers 8     # 병렬 스레드 수(기본 6)
-python3 collect_catalog.py --dry-run --no-verify --show   # 파싱 결과만 미리 확인
-python3 collect_catalog.py --use-listings  # 방금 모은 목록(tmp/) 재사용해 검증만 다시
-python3 collect_catalog.py --max-per-kind 105   # 종류별 상한(인기·주요 라인업 우선)
+# 1) 네이버 쇼핑 검색 자동 수집 + 정적 산출물 갱신 (update_prices.py 가 이 수집기를 부른다)
+python3 collect_naver.py                 # 기저귀 + 물티슈 + 분유 전체(3~4분, 병렬 수집)
+python3 collect_naver.py --kind wipes    # 물티슈만(다른 카테고리 데이터는 유지)
+python3 collect_naver.py --kind formula  # 분유만
+python3 collect_naver.py --workers 2     # 병렬 스레드 수(기본 4, 차단이 잦으면 2로)
+python3 collect_naver.py --dry-run --show   # 파싱 결과만 미리 확인
+python3 collect_naver.py --use-cache     # tmp/naver_raw_<kind>.json 캐시로 파싱만 다시
+python3 collect_naver.py --max-per-kind 105   # 종류별 상한(인기·주요 라인업 우선)
 
 # 2) 정적 산출물만 다시 만들기 (가격 데이터는 그대로)
 python3 build_static.py
@@ -62,28 +64,29 @@ python3 tests/verify_links.py --live     # 배포된 prices.json
 
 ### 수집 동작 (자동)
 
-- **수집 경로**: 에누리 `price.enuri.com/list?category=...`(기저귀 1007, 분유 100506·국내분유·해외분유·
-  압타밀·힙·산양분유·특수분유·임페리얼·앱솔루트·아이엠마더)의 인기순 목록과, 그 페이지에 함께 실린
-  **브랜드 필터 목록**으로 `search?keyword=<브랜드>`를 돌린 결과를 합집합(SKU 중복 제거)으로 모읍니다.
-  목록 페이지는 페이지네이션 URL을 제공하지 않아 카테고리·하위 카테고리·브랜드 검색을 합쳐 폭을 확보합니다.
-- **상품명 파싱**: 상품명에서 브랜드(카테고리 브랜드 목록과 최장 일치), 라인업, 단계(1~8단계·신생아·프레·
-  킨더밀쉬·소/중/대/특대형), 타입(밴드·팬티·일자형), 구성(`[208매]`, `800g [3개]`)을 뽑습니다.
-  `연도·NEW·프리미엄` 같은 마케팅 문구는 라인업에서 제거해 같은 제품이 여러 이름으로 갈라지지 않게 합니다.
-- **단가**: 총 가격 ÷ 총 매수(또는 총 g×100). 정상 범위(기저귀 140~1,000원/장, 분유 1,600~14,000원/100g)를
+- **수집 경로**: 네이버 모바일 통합검색 `m.search.naver.com/search.naver?query=<검색어>` 결과 페이지 안의
+  `naver.search.ext.newshopping["shopping"]._INITIAL_STATE`(JSON)에서 쇼핑 상품 카드(검색어당 최대 80개)를 읽습니다.
+  브랜드 검색어(`BRANDS`)와 직전 데이터의 (브랜드+라인업) 검색어, 보강 검색어(`EXTRA_QUERIES`)를 합쳐
+  기저귀 135 · 물티슈 96 · 분유 112개 검색어를 병렬(기본 4스레드)로 조회하고 nvMid 기준으로 중복을 제거합니다.
+  카드 종류는 `CATALOG_CARD`(네이버 가격비교 — 옵션별 최저가 `purchaseOptions` 포함), `ORGANIC_CARD`/`AD_CARD`(판매처 상품 링크)입니다.
+  가격비교 카드는 같은 상품의 다른 규격(예: 50매/200매, 1개/3개)도 옵션 최저가로 후보에 넣습니다.
+- **상품명 파싱**: 상품명에서 브랜드(`BRANDS` 최장 일치, 표기 별칭 `BRAND_ALIASES`), 라인업(직전 데이터의 라인업 사전 →
+  없으면 브랜드 뒤 1~2단어), 단계(1~8단계·신생아·프레·킨더밀쉬·소/중/대/특대형), 타입(밴드·팬티·일자형·캡형/리필형),
+  총 매수(`120매`, `24매x6팩`, `44매X2팩`, `총288매`, `10팩+10팩`)와 분유 총량(`800g × 3`, `6개 800g`)을 뽑습니다.
+  `3/4/6캔`, `1~4단계`, `2팩 120매`처럼 총량을 알 수 없는 표기는 제외합니다.
+- **단가**: 총 가격 ÷ 총 매수(또는 총 g×100). 정상 범위(기저귀 140~1,000원/장, 물티슈 1.5~60원/장, 분유 1,600~14,000원/100g)를
   벗어난 후보는 옵션 불일치·오표기로 보고 버립니다.
-- **이상치 방어**: 같은 브랜드·라인업의 단계별 단가 중앙값 대비 62% 미만인 분유(예: 1캔 가격을 3캔 제목으로
-  표기한 옵션 오류)는 제외하고, 다량 구성이면서 판매처가 1곳뿐인 후보는 후순위로 미룹니다.
-- **선택**: 주요 라인업(노발락 골드/AC/IT/AR, 카브리타, 홀레, 압타밀 프로푸트라·프로누트라·킨더밀쉬,
-  앱솔루트 명작/궁/센서티브, 임페리얼, 아이엠마더, 트루맘, 위드맘, 하기스 네이처메이드/맥스드라이, 팸퍼스,
-  마미포코, 모모래빗 등)과 브랜드별 대표를 먼저 보장하고, 나머지는 판매처 수(인기) 순으로 채웁니다.
-- **상품 링크 검증**: 상품별 최저가 후보부터 상세 페이지를 실제로 받아, `<title>`이 그 상품명인지·
-  `Product` 구조화 데이터와 최저가가 있는지·필수 토큰(브랜드·라인업·단계·타입)이 제목에 모두 있는지
-  확인한 뒤에만 저장합니다. 검증은 병렬(기본 4)로 처리하고, 실패하면 다음 후보로 넘어갑니다.
-  에누리는 만료·삭제 상품코드에도 HTTP 200과 "존재하지 않는 상품입니다." 화면을 내려주기 때문에
-  상태 코드만으로는 살아 있는 링크인지 알 수 없습니다. 검증에 실패하면 다음 후보로 넘어갑니다.
-- 가장 낮은 단가 후보의 상세 페이지에서 최저 판매처·배송 조건·가격 유효일을 확인해 저장합니다.
-- 이번 실행에서 실패한 상품은 **기존 값을 유지**하고 `stale: true` 로 표시하며 `errors` 에 사유를 남깁니다.
-- 요청 간 1초 내외 대기, 실패 시 3회 재시도. 과도한 요청을 보내지 않습니다.
+- **이상치 방어**: 같은 판매처·같은 가격이 서로 다른 상품 3개 이상에 반복되면 옵션가 오염(예: 모든 규격에 같은 가격)으로 보고 제외합니다.
+  분유는 같은 브랜드·라인업의 단계별 단가 중앙값 대비 62% 미만이면 옵션 매칭 오류로 제외합니다.
+- **선택**: 주요 라인업(`KEY_LINEUPS`)과 브랜드별 대표를 먼저 보장하고, 나머지는 리뷰 수(인기) 순으로 채웁니다.
+  같은 (브랜드·단계·타입·규격·가격) 상품이 라인업 표기만 다르게 겹치면 한 번만 담습니다.
+- **링크**: 가격비교 카드는 `https://search.shopping.naver.com/catalog/<nvMid>`, 판매처 카드는 네이버가 준 판매처 상품 URL을 씁니다.
+  수집 시점에 네이버 쇼핑 검색 결과에 노출된 상품 링크이므로 `link_verified: true` 로 저장합니다.
+- **썸네일**: 네이버 이미지 CDN(`shopping-phinf.pstatic.net`)에서 `img/<sku>.jpg`(220px)로 내려받아 보관합니다.
+- **수동 제휴 보존**: `config/connect_links.json`(페넬로페 네이버 쇼핑 커넥트)의 상품과 같은 (브랜드·라인업·단계·타입) 그룹은
+  자동 수집에서 제외해 중복 없이 한 개만 남기고, `build_static.merge_curated_items` 가 매일 다시 병합합니다.
+- **요청 예절**: 검색어당 0.3초 안팎 간격(스레드별)으로 조회하고, 네이버가 HTTP 403을 내면 점점 길게 쉬었다 재시도합니다.
+  검색 결과(카드)는 `tmp/naver_raw_<kind>.json` 에 캐시해 같은 검색어를 다시 부르지 않습니다.
 
 ## 데이터 형식 (`data/prices.json`)
 
@@ -100,7 +103,7 @@ python3 tests/verify_links.py --live     # 배포된 prices.json
       "pack_count": 104, "pack_label": "104매",
       "total_price": 51210, "unit_price": 492.4,
       "seller": "옥션", "delivery": "무료배송",
-      "source_url": "https://mobile.enuri.com/catalog/...",
+      "source_url": "https://search.shopping.naver.com/catalog/...",
       "link_verified": true,
       "partner_url": null,
       "coupang_url": "https://www.coupang.com/np/search?q=...",

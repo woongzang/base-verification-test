@@ -3,7 +3,7 @@
 
     python3 config/gen_products.py     # config/products.json 다시 쓰기 (보통 collect_catalog.py 가 호출)
 
-수집은 `collect_catalog.py` 가 에누리 카테고리·브랜드 목록을 순회해 자동으로 한다.
+수집은 `collect_naver.py` 가 네이버 쇼핑 검색 결과를 순회해 자동으로 한다.
 이 파일은 그 결과(prices.json)에서 링크 검증·단건 갱신에 필요한 색인만 뽑아낸다.
 `must` 토큰은 상품명에서 파싱한 브랜드·라인업·단계·타입으로 자동 생성된다.
 """
@@ -65,7 +65,7 @@ def build() -> dict:
         })
     payload = {
         "site_url": "https://woongzang.github.io/base-verification-test/baby-deal/",
-        "source": {"name": "에누리 가격비교", "url": "https://www.enuri.com"},
+        "source": {"name": "네이버 쇼핑", "url": "https://search.shopping.naver.com"},
         "generated_from": "data/prices.json",
         "products": products,
     }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """베베프라이스 - 기저귀·분유 장당/100g당 최저가 수집 스크립트.
 
-공개 가격비교 페이지(에누리)에서 오늘의 최저가를 읽어 data/prices.json 을 갱신한다.
+전체 갱신은 collect_naver.py(네이버 쇼핑 검색)가 담당하고, 이 파일은 파싱·단가·링크 규칙과 단건(--only) 경로를 가진다.
 
 - 상품별 검색어(config/products.json)로 검색 결과를 받아
   상품명에 브랜드·단계·타입이 모두 들어있는 후보만 남기고,
@@ -377,12 +377,13 @@ def main() -> int:
     ap.add_argument("--merge", action="store_true", help="이번에 처리하지 않은 상품의 기존 값을 유지하고 합친다")
     args = ap.parse_args()
 
-    # 상품 목록을 손으로 관리하지 않으므로, 전체 갱신은 카테고리 자동 수집기로 넘긴다.
+    # 상품 목록을 손으로 관리하지 않으므로, 전체 갱신은 자동 수집기로 넘긴다.
+    # 2026-12-25: 에누리(Akamai 403) 대신 네이버 쇼핑 검색 기반 수집기(collect_naver.py)로 전환.
     if not args.only:
-        cmd = [sys.executable, "-u", str(ROOT / "collect_catalog.py"), "--delay", str(args.delay)]
+        cmd = [sys.executable, "-u", str(ROOT / "collect_naver.py"), "--delay", str(min(args.delay, 1.0))]
         if args.dry_run:
             cmd.append("--dry-run")
-        print("→ 카테고리 자동 수집(collect_catalog.py)으로 실행합니다", file=sys.stderr)
+        print("→ 자동 수집(collect_naver.py, 네이버 쇼핑)으로 실행합니다", file=sys.stderr)
         import subprocess
         return subprocess.call(cmd, cwd=str(ROOT))
 

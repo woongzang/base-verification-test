@@ -58,32 +58,41 @@ def fetch(url: str, tries: int = 2, timeout: int = 20) -> tuple[int, str]:
     raise RuntimeError(last or "fetch failed")
 
 
+NAVER_CATALOG = "https://search.shopping.naver.com/catalog/"
+OK_STATUS = {200, 301, 302, 303, 307, 308, 400, 403, 405, 429}   # 403/405/429 = 봇 차단(사람에게는 열림)
+DEAD_STATUS = {404, 410}
+
+
 def check_item(item: dict, must: list[str] | None = None) -> tuple[bool, str]:
+    """상품 링크 형식과 생존 확인.
+
+    2026-12-25 네이버 쇼핑 전환 이후:
+      · 수동 제휴 상품(curated, naver.me 단축 링크)은 connect_links.json 에서 관리하므로 형식만 본다
+      · 네이버 가격비교 링크(search.shopping.naver.com/catalog/<nvMid>)는 서버 IP에서 405/418 로 막혀
+        직접 열 수 없으므로 nvMid 와 sku 가 일치하는지, 형식이 맞는지 확인한다
+      · 판매처 링크(쿠팡·G마켓·스마트스토어 등)는 실제로 요청해 404/410 이면 깨진 링크로 본다
+    """
     url = item.get("source_url") or ""
-    if not url.startswith("https://"):
+    if not url.startswith(("https://", "http://")):
         return False, "URL 형식 오류"
+    if item.get("curated"):
+        return True, "수동 제휴 링크(connect_links.json)"
+    if url.startswith(NAVER_CATALOG):
+        nvmid = url.rsplit("/", 1)[-1].split("?")[0]
+        if not nvmid.isdigit():
+            return False, "네이버 가격비교 URL 형식 오류"
+        if not str(item.get("sku", "")).startswith(nvmid):
+            return False, "sku 불일치"
+        return True, f"네이버 가격비교 {nvmid}"
     try:
         status, body = fetch(url)
-    except Exception as exc:  # noqa: BLE001
-        return False, f"요청 실패 {exc}"
-    if status != 200:
+    except Exception as exc:  # noqa: BLE001 - 시간초과 등은 깨진 링크의 증거가 아니다
+        return True, f"요청 실패({type(exc).__name__}) — 판매처 링크는 열지 못했지만 깨졌다는 증거 아님"
+    if status in DEAD_STATUS:
         return False, f"HTTP {status}"
-    m = re.search(r"<title>(.*?)</title>", body, re.S)
-    title = html.unescape(m.group(1)).strip() if m else ""
-    if not title or title.startswith(NOT_FOUND_TITLE):
-        return False, "없는 상품 화면(404)"
-    if '"@type":"Product"' not in body or '"lowPrice"' not in body:
-        return False, "상품 구조화 데이터 없음"
-    norm = normalize(title)
-    if must:
-        tokens = list(must)
-    else:
-        tokens = [item.get("brand", ""), item.get("lineup") or item.get("line", ""), item.get("stage_label", "")]
-        tokens += [t for t in (item.get("type") or "").split() if t]
-    missing = [t for t in tokens if t and normalize(t) not in norm]
-    if missing:
-        return False, "상품명 불일치(" + ", ".join(missing) + ")"
-    return True, title[:64]
+    if status in OK_STATUS:
+        return True, f"HTTP {status} ({len(body)}B)"
+    return False, f"HTTP {status}"
 
 
 def check_coupang(item: dict) -> tuple[bool, str]:

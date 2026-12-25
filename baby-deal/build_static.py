@@ -448,7 +448,7 @@ def build_summary(data: dict, config: dict) -> str:
         '  <h3>브랜드별 최저 단가</h3>\n  ' + brand_table_html(data) + "\n"
         '  <h3>브랜드 · 라인업별 최저 단가</h3>\n  ' + lineup_table_html(data) + "\n"
         '  <h3>자주 묻는 질문</h3>\n  ' + faq_html(faq_pairs(data)) + "\n"
-        '  <p class="foot-note">가격 출처: 에누리 가격비교 공개 최저가 · 표시 가격은 수집 시점 기준이며 배송비·쿠폰·재고에 따라 달라질 수 있습니다. '
+        f'  <p class="foot-note">가격 출처: {esc(config.get("source", {}).get("name", "네이버 쇼핑"))} 공개 최저가 · 표시 가격은 수집 시점 기준이며 배송비·쿠폰·재고에 따라 달라질 수 있습니다. '
         '비교 방법과 데이터 설명은 <a href="llms.txt">llms.txt</a>를 참고하세요.</p>\n'
         "</section>"
     )
@@ -484,9 +484,9 @@ def build_llms(data: dict, config: dict) -> str:
         "",
         "## 사이트 목적",
         "- 육아 필수품(기저귀·분유·물티슈)의 **단위당 가격**을 같은 기준으로 비교해, 대용량·소용량 구성이 섞여도 실제로 더 싼 상품을 고를 수 있게 합니다.",
-        "- 기저귀: 에누리 기저귀 카테고리의 인기 브랜드·라인업 전체(하기스·팸퍼스·페넬로페·킨도·보솜이·마미포코·모모래빗·리베로 등) / 신생아~7단계 / 밴드·팬티·일자형",
-        "- 분유: 에누리 분유 카테고리의 인기 브랜드·라인업 전체(압타밀·노발락·카브리타·홀레·힙·매일유업·남양유업·일동후디스·파스퇴르 등) / 프레~킨더밀쉬·특수분유",
-        "- 물티슈: 에누리 물티슈 카테고리의 아기 물티슈(베베숲·페넬로페·브라운·순둥이·아이러브베베·앙블랑·미엘·땡큐·깨끗한나라·크리넥스 등) / 캡형·리필형·휴대용",
+        "- 기저귀: 네이버 쇼핑 검색 결과의 인기 브랜드·라인업 전체(하기스·팸퍼스·페넬로페·킨도·보솜이·마미포코·모모래빗·리베로 등) / 신생아~7단계 / 밴드·팬티·일자형",
+        "- 분유: 네이버 쇼핑 검색 결과의 인기 브랜드·라인업 전체(압타밀·노발락·카브리타·홀레·힙·매일유업·남양유업·일동후디스·파스퇴르 등) / 프레~킨더밀쉬·특수분유",
+        "- 물티슈: 네이버 쇼핑 검색 결과의 아기 물티슈(베베숲·페넬로페·브라운·순둥이·아이러브베베·앙블랑·미엘·땡큐·깨끗한나라·크리넥스 등) / 캡형·리필형·휴대용",
         "",
         "## 비교 기준",
         "- 기저귀·물티슈 1장당 가격 = 총 가격 ÷ 총 매수 (예: 71,900원 ÷ 180매 = 399원/장)",
@@ -579,7 +579,7 @@ def build_llms(data: dict, config: dict) -> str:
         "- 개인정보를 수집하지 않으며 회원가입·로그인이 없습니다.",
         "- 이 사이트는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.",
         f"- '네이버에서 보기'가 붙은 제휴 상품은 네이버 쇼핑 커넥트 활동의 일환으로, 판매 발생 시 수수료를 제공받습니다. (문구: \"{NAVER_CONNECT_DISCLOSURE}\")",
-        "- 제휴 여부는 상품 순위·단가 계산에 영향을 주지 않으며, 표시 가격은 에누리 가격비교 기준입니다.",
+        "- 제휴 여부는 상품 순위·단가 계산에 영향을 주지 않으며, 표시 가격은 네이버 쇼핑 기준입니다.",
         "",
     ]
     return "\n".join(lines)
@@ -779,7 +779,7 @@ def build(data_path: Path = DATA_PATH, html_path: Path = HTML_PATH, llms_path: P
     # 자바스크립트가 없어도 기준 시각·출처가 보이도록 정적 문구도 함께 갱신
     doc = replace_inner(doc, "stampText", esc(display_date(data.get("updated_at", ""))) + " 기준", "span")
     doc = replace_inner(doc, "footUpdated", "마지막 업데이트 " + esc(display_date(data.get("updated_at", ""))), "span")
-    doc = replace_inner(doc, "footSource", esc(config.get("source", {}).get("name", "에누리 가격비교")), "strong")
+    doc = replace_inner(doc, "footSource", esc(config.get("source", {}).get("name", "네이버 쇼핑")), "strong")
 
     html_path.write_text(doc, encoding="utf-8")
     llms_path.write_text(build_llms(data, config), encoding="utf-8")
