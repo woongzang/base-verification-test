@@ -701,7 +701,9 @@
     });
     return bg.then(function () {
       Feed.ready = true;
-      return loadUpbitMarkets();
+      /* Upbit (김프·KRW) is optional: never hold app start on its quota / outage */
+      loadUpbitMarkets().catch(function () {});
+      return true;
     });
   }
 
