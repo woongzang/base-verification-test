@@ -1,5 +1,5 @@
 /* ============================================================
-   Zetro Terminal — feeds.js
+   ChartFlow — feeds.js
    public data: OKX · Gate.io (WS) · Upbit · FX
    everything runs in the browser, no backend.
    ============================================================ */

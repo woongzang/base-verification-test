@@ -2,13 +2,13 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>Zetro Terminal — FREE</title>
+<title>ChartFlow — 크립토 차트 터미널</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0b0e14">
-<meta name="description" content="Zetro Terminal Free — 무료 풀버전 크립토 트레이딩 터미널. 실시간 차트, 커스텀 지표, 스크리너, 호가창, 가격·RSI·시그널 알림.">
+<meta name="theme-color" content="#131722">
+<meta name="description" content="ChartFlow — 깔끔한 크립토 차트 터미널. 실시간 캔들 차트, 커스텀 지표, 멀티뷰, 스크리너, 호가창, 가격·RSI·시그널 알림.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Zetro">
+<meta name="apple-mobile-web-app-title" content="ChartFlow">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -17,50 +17,55 @@
 <body>
 <div id="app" class="app">
 
-  <!-- ===================== TOP BAR ===================== -->
-  <header class="topbar">
-    <div class="brand" title="Zetro Terminal">
-      <span class="brand-mark">Z</span>
-      <span class="brand-name">Zetro<span class="brand-dim">Terminal</span></span>
-      <span class="pill pill-free">FREE</span>
+  <!-- ===================== SINGLE SLIM TOOLBAR (44px) ===================== -->
+  <header class="toolbar" id="toolbar">
+    <div class="tb-left">
+      <button class="tb-sym" id="symBtn" title="종목 검색">
+        <span class="tb-sym-ico" id="mbIco">₿</span>
+        <b id="mbSym">BTCUSDT</b><em>.P</em>
+        <svg class="tb-caret" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5H7Z"/></svg>
+      </button>
+      <div class="tb-tf" id="tfGroup">
+        <button data-tf="15m">15m</button>
+        <button data-tf="1h">1h</button>
+        <button data-tf="4h">4h</button>
+        <button data-tf="1D">1D</button>
+        <button class="tb-tf-more" id="tfMore" title="다른 타임프레임">▾</button>
+        <div class="tb-menu" id="tfMenu" hidden>
+          <button data-tf="1m">1m</button>
+          <button data-tf="5m">5m</button>
+          <button data-tf="1W">1W</button>
+        </div>
+      </div>
     </div>
-    <div class="wtabs" id="wsTabs"></div>
-    <button class="tab-add" id="tabAdd" title="새 워크스페이스">+</button>
-    <div class="top-actions">
-      <span class="conn" id="connState"><i></i><span>LIVE</span></span>
-      <button class="tbtn" id="btnSound" title="알림음">
-        <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.5 16h15L18 12.6V9a6 6 0 0 0-6-6Zm0 18a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 21Z"/></svg>
-      </button>
-      <button class="tbtn" id="btnFull" title="전체화면">
-        <svg viewBox="0 0 24 24"><path d="M4 9V4h5v2H6v3H4Zm10-5h5v5h-2V6h-3V4ZM4 15h2v3h3v2H4v-5Zm14 0h2v5h-5v-2h3v-3Z"/></svg>
-      </button>
-      <span class="kst" id="kstClock">--:--:--</span>
+
+    <div class="tb-center">
+      <button class="tb-btn" id="btnInd" title="지표 매니저"><span class="fx">fx</span><span class="tb-lbl"> 지표</span></button>
+      <button class="tb-btn" id="btnAio" title="통합지표 켜기/끄기"><span class="tb-full">통합지표</span><span class="tb-short">통합</span></button>
+      <button class="tb-btn" id="btnAlerts" title="알림">🔔<span class="tb-lbl"> 알림</span><i class="tb-badge" id="tbAlertBadge" hidden>0</i></button>
+    </div>
+
+    <div class="tb-right">
+      <button class="tb-btn" id="btnDetail" title="현재가·상세 정보">ⓘ<span class="tb-lbl"> 상세</span></button>
+      <div class="split-group tb-desktop" id="splitGroup">
+        <button data-split="1" class="on" title="1분할">1</button>
+        <button data-split="2" title="2분할">2</button>
+        <button data-split="4" title="4분할">4</button>
+      </div>
+      <button class="tb-btn tb-desktop" id="btnDual" title="1h + 15m 2분할 프리셋">1h·15m</button>
+      <button class="tb-btn tb-desktop" id="btnMulti" title="4H/1H/15m 멀티뷰">4H·1H·15m</button>
+      <button class="tb-btn tb-shot" id="btnShot" title="스크린샷 저장">📷</button>
+      <button class="tb-btn" id="btnSettings" title="설정">⚙</button>
     </div>
   </header>
 
-  <!-- ===================== MARKET BAR ===================== -->
-  <section class="marketbar" id="marketbar">
-    <div class="mb-symbol">
-      <button class="sym-btn" id="symBtn">
-        <span class="sym-ico" id="mbIco">₿</span>
-        <span class="sym-text"><b id="mbSym">BTC</b><em>USDT perp</em></span>
-        <svg class="sym-caret" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5H7Z"/></svg>
-      </button>
-      <span class="venue" id="mbVenue">OKX</span>
+  <!-- ===================== DETAILS DROPDOWN / SHEET ===================== -->
+  <section class="details-pop" id="detailsPop" hidden aria-label="시세 상세">
+    <div class="dp-head">
+      <div class="dp-sym"><b id="dpSym">BTCUSDT</b><span class="dp-venue" id="mbVenue">OKX · perp</span></div>
+      <div class="dp-price"><b id="mbPrice">—</b><span id="mbChg" class="chg">—</span></div>
     </div>
-
-    <div class="mb-price">
-      <b id="mbPrice">—</b>
-      <span id="mbChg" class="chg">—</span>
-    </div>
-
-    <div class="mb-prem-chip" id="mbPremChipWrap" title="김치프리미엄 (Upbit KRW vs USDT perp)">
-      <i>김프</i><b id="mbPremChip">—</b>
-    </div>
-
-    <button class="mb-detail-toggle" id="btnDetail">상세 <span class="car">▾</span></button>
-
-    <div class="mb-details" id="mbDetails">
+    <div class="dp-grid">
       <div class="mb-stat mb-range">
         <div class="mb-label">24h range</div>
         <div class="range-line"><span id="mbLow">—</span><span id="mbHigh">—</span></div>
@@ -69,25 +74,23 @@
       <div class="mb-stat"><div class="mb-label">24h 거래대금</div><div class="mb-val" id="mbTurnover">—</div></div>
       <div class="mb-stat"><div class="mb-label">미결제약정</div><div class="mb-val" id="mbOI">—</div></div>
       <div class="mb-stat"><div class="mb-label">펀딩 <span id="mbFundCd" class="cd">—:—:—</span></div><div class="mb-val" id="mbFund">—</div></div>
-      <div class="mb-stat"><div class="mb-label">김프</div><div class="mb-val" id="mbPrem">—</div></div>
+      <div class="mb-stat"><div class="mb-label">김프 <span class="dim">(Upbit KRW)</span></div><div class="mb-val" id="mbPrem">—</div></div>
       <div class="mb-stat"><div class="mb-label">USD/KRW</div><div class="mb-val" id="mbFx">—</div></div>
     </div>
-
-    <div class="mb-right">
-      <div class="split-group" id="splitGroup">
-        <button data-split="1" class="on" title="1분할">1</button>
-        <button data-split="2" title="2분할">2</button>
-        <button data-split="4" title="4분할">4</button>
-      </div>
-      <button class="tbtn" id="btnInd" title="지표 매니저 (Ctrl+I)">
-        <svg viewBox="0 0 24 24"><path d="m12 2.6 2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.5 6.1 20.6l1.2-6.5L2.5 9.5l6.6-.9 2.9-6Z"/></svg>
-        <span>지표</span>
-      </button>
-      <button class="tbtn icon-only" id="btnPanel" title="패널 접기">
-        <svg viewBox="0 0 24 24"><path d="M4 4h16v16H4V4Zm2 2v12h12V6H6Zm2 2h3v8H8V8Z"/></svg>
-      </button>
+    <div class="dp-foot">
+      <button class="dp-btn" id="dpMulti">4H/1H/15m 멀티뷰</button>
+      <button class="dp-btn" id="dpSettings">⚙ 설정</button>
     </div>
   </section>
+
+  <!-- ===================== MOBILE MULTIVIEW 1-TAP BAR ===================== -->
+  <div class="mv-bar" id="mvBar" hidden>
+    <span class="mv-sym" id="mvSym">BTCUSDT</span>
+    <button data-mv="4h">4H 방향</button>
+    <button data-mv="1h">1H 자리</button>
+    <button data-mv="15m">15m 신호</button>
+    <button class="mv-x" id="mvClose" title="멀티뷰 끄기">✕</button>
+  </div>
 
   <!-- ===================== WORK AREA ===================== -->
   <main class="workarea" id="workarea">
@@ -113,23 +116,19 @@
         <svg viewBox="0 0 24 24"><path d="M6 7h12l-1 13H7L6 7Zm3-4h6l1 2H8l1-2Zm-6 3h18v2H3V6Z"/></svg>
       </button>
       <div class="tool-spacer"></div>
-      <button class="tool" data-tool="panel" id="toolPanelMobile" title="패널">
-        <svg viewBox="0 0 24 24"><path d="M3 5h18v2H3V5Zm0 6h18v2H3v-2Zm0 6h18v2H3v-2Z"/></svg>
-      </button>
+      <button class="tool tool-close" id="drawClose" title="닫기">✕</button>
     </aside>
 
     <section class="chartarea" id="chartArea">
       <div class="panes split-1" id="panes"></div>
+      <button class="draw-fab" id="drawFab" title="작도 도구">✎</button>
     </section>
 
     <aside class="sidebar" id="sidebar">
       <button class="sb-close" id="sbClose" title="닫기">✕</button>
       <nav class="panelrail" id="panelRail">
-        <button class="prail on" data-panel="watch" title="관심종목">
+        <button class="prail on" data-panel="watch" title="종목">
           <svg viewBox="0 0 24 24"><path d="M4 5h16v2H4V5Zm0 6h16v2H4v-2Zm0 6h10v2H4v-2Z"/></svg><span>종목</span>
-        </button>
-        <button class="prail" data-panel="scan" title="스크리너">
-          <svg viewBox="0 0 24 24"><path d="M3 20V4h2v14h16v2H3Zm4-3V9h3v8H7Zm5 0V5h3v12h-3Zm5 0v-7h3v7h-3Z"/></svg><span>스캔</span>
         </button>
         <button class="prail" data-panel="book" title="호가">
           <svg viewBox="0 0 24 24"><path d="M4 4h7v7H4V4Zm9 0h7v4h-7V4ZM4 13h7v7H4v-7Zm9 2h7v5h-7v-5Z"/></svg><span>호가</span>
@@ -138,39 +137,45 @@
           <svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-6 6v3.6L4.5 16h15L18 12.6V9a6 6 0 0 0-6-6Zm0 18a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 21Z"/></svg><span>알림</span>
         </button>
         <div class="prail-gap"></div>
-        <button class="prail" data-panel="info" title="설정">
+        <button class="prail prail-set" id="prailSettings" title="설정">
           <svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z"/><path d="M10 2h4l.5 2.4 2.1 1.2 2.3-.9 2 3.4-1.8 1.6v2.6l1.8 1.6-2 3.4-2.3-.9-2.1 1.2L14 22h-4l-.5-2.4-2.1-1.2-2.3.9-2-3.4L4.9 14.3v-2.6L3.1 10.1l2-3.4 2.3.9 2.1-1.2L10 2Z" opacity=".45" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><span>설정</span>
         </button>
       </nav>
 
       <div class="panelbody" id="panelBody">
-        <!-- WATCH -->
+        <!-- WATCH + SCANNER (segmented) -->
         <section class="panel" data-panel="watch">
           <div class="panel-head">
-            <div class="seg" id="watchSeg"><button class="on" data-watch="crypto">Crypto</button><button data-watch="krw">KRW</button></div>
-            <button class="mini-btn" id="watchStarOnly" title="즐겨찾기만">★</button>
+            <div class="seg wseg" id="watchSeg">
+              <button class="on" data-watch="all">전체</button>
+              <button data-watch="star">즐겨찾기</button>
+              <button data-watch="krw">KRW</button>
+              <button data-watch="scan">스캐너</button>
+            </div>
           </div>
-          <div class="searchbox">
-            <svg viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 3.7 10.7l4.6 4.6 1.4-1.4-4.6-4.6A6 6 0 0 0 10 4Zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg>
-            <input id="watchSearch" type="search" placeholder="종목 검색 (BTC, sol, ...)" autocomplete="off" spellcheck="false">
+
+          <div class="watch-body" id="watchBody">
+            <div class="searchbox" id="watchSearchWrap">
+              <svg viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 3.7 10.7l4.6 4.6 1.4-1.4-4.6-4.6A6 6 0 0 0 10 4Zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg>
+              <input id="watchSearch" type="search" placeholder="종목 검색 (BTC, sol, ...)" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="table-head"><span>Symbol</span><span>Price</span><span>24h</span><span>Turnover</span></div>
+            <div class="scr-list" id="watchList"></div>
           </div>
-          <div class="table-head"><span>Symbol</span><span>Price</span><span>24h</span><span>Turnover</span></div>
-          <div class="scr-list" id="watchList"></div>
+
+          <div class="scan-body" id="scanBody" hidden>
+            <div class="scan-top">
+              <div class="seg" id="scanSeg"><button class="on" data-scan="5m">5m</button><button data-scan="15m">15m</button></div>
+              <button class="mini-btn" id="scanRefresh" title="새로고침">↻</button>
+            </div>
+            <div class="scan-note" id="scanNote">실시간 스캔</div>
+            <div class="scan-head"><span>Symbol</span><span>RSI</span><span>Vol</span><span>Score</span></div>
+            <div class="scan-list" id="scanList"></div>
+            <div class="scan-legend">Score = 추세·RSI·거래량·시그널 종합 (롱 +/숏 −)</div>
+          </div>
         </section>
 
-        <!-- SCREENER -->
-        <section class="panel" data-panel="scan" hidden>
-          <div class="panel-head">
-            <div class="seg" id="scanSeg"><button class="on" data-scan="5m">5m</button><button data-scan="15m">15m</button></div>
-            <button class="mini-btn" id="scanRefresh" title="새로고침">↻</button>
-          </div>
-          <div class="scan-note" id="scanNote">실시간 스캔 · 무제한</div>
-          <div class="scan-head"><span>Symbol</span><span>RSI</span><span>Vol</span><span>Score</span></div>
-          <div class="scan-list" id="scanList"></div>
-          <div class="scan-legend">Score = 추세·RSI·거래량·시그널 종합 (롱 +/숏 −)</div>
-        </section>
-
-        <!-- BOOK -->
+        <!-- ORDERBOOK -->
         <section class="panel" data-panel="book" hidden>
           <div class="panel-head">
             <div class="seg" id="bookSeg"><button class="on" data-book="book">Orderbook</button><button data-book="trades">Trades</button></div>
@@ -277,40 +282,16 @@
             </div>
           </div>
         </section>
-
-        <!-- SETTINGS / INFO -->
-        <section class="panel" data-panel="info" hidden>
-          <div class="panel-head"><div class="panel-title">터미널 설정</div></div>
-          <div class="set-row"><span>알림음</span><button class="switch on" id="setSound"></button></div>
-          <div class="set-row"><span>브라우저 알림</span><button class="btn-ghost" id="setNotif">권한 요청</button></div>
-          <div class="set-row"><span>가격 갱신</span><select id="setRate" class="af-sel"><option value="1500">1.5초</option><option value="3000" selected>3초</option><option value="6000">6초</option></select></div>
-          <div class="set-row"><span>데이터 소스</span><span class="set-val" id="setSource">OKX · Gate.io · Upbit</span></div>
-          <div class="set-row"><span>환율</span><span class="set-val" id="setFx">—</span></div>
-          <div class="set-row"><span>저장된 작도</span><button class="btn-ghost" id="setClearDraw">삭제</button></div>
-          <div class="set-row"><span>워크스페이스 초기화</span><button class="btn-ghost" id="setReset">초기화</button></div>
-          <div class="about">
-            <b>Zetro Terminal · FREE</b>
-            <p>구독 제한 없이 쓰는 무료 풀버전 터미널. 데이터는 공개 API(OKX · Gate.io · Upbit · 환율)에서 브라우저가 직접 수신합니다. 거래 실행 기능은 없으며 정보 제공용입니다.</p>
-            <p class="dim">PWA로 설치하면 홈 화면에서 바로 열립니다.</p>
-          </div>
-        </section>
       </div>
     </aside>
 
     <div class="scrim" id="scrim"></div>
   </main>
 
-  <!-- ===================== TICKER BAR ===================== -->
-  <footer class="tickerbar" id="tickerBar">
-    <span class="tk-live"><i></i>LIVE</span>
-    <div class="tk-track" id="tkTrack"></div>
-  </footer>
-
-  <!-- ===================== MOBILE BOTTOM TABS ===================== -->
+  <!-- ===================== MOBILE BOTTOM TABS (4) ===================== -->
   <nav class="bottomnav" id="bottomNav">
     <button data-view="chart" class="on"><span class="bn-ico">📈</span><span class="bn-txt">차트</span></button>
     <button data-view="watch"><span class="bn-ico">📊</span><span class="bn-txt">종목</span></button>
-    <button data-view="scan"><span class="bn-ico">🔍</span><span class="bn-txt">스캐너</span></button>
     <button data-view="book"><span class="bn-ico">📖</span><span class="bn-txt">호가</span></button>
     <button data-view="alerts"><span class="bn-ico">🔔</span><span class="bn-txt">알림</span><i class="nav-badge" id="navAlertBadge" hidden>0</i></button>
   </nav>
@@ -320,15 +301,18 @@
 <div class="modal" id="indModal" hidden>
   <div class="modal-card ind-card" role="dialog" aria-modal="true" aria-label="지표 매니저">
     <header class="modal-head">
-      <div class="mh-title"><span class="star">★</span> 지표 매니저 <span class="pill pill-green" id="indOnCount">0개 켜짐</span></div>
+      <div class="mh-title"><span class="star">fx</span> 지표 매니저 <span class="pill pill-green" id="indOnCount">0개 켜짐</span></div>
       <button class="modal-x" data-close="indModal">✕</button>
     </header>
     <div class="ind-scroll">
       <div class="preset-row" id="presetRow">
+        <button data-preset="mytv" class="preset-hero"><b>내 트레이딩뷰 세트</b><em>VWMA100 · SMA25/50/200/400 · BB · 스토캐스틱 · RSI · 통합지표 풀스택</em></button>
+        <button data-preset="allinone"><b>통합지표 세트</b><em>돈치안·배경·추적선·BEST</em></button>
         <button data-preset="scalp"><b>BTC 5m 스캘핑</b><em>시그널 · 지지저항 · 거래량</em></button>
         <button data-preset="swing"><b>스윙 추세</b><em>구름대 · 지지저항 · EMA 200</em></button>
         <button data-preset="ict"><b>ICT 구조</b><em>FVG · 지지저항</em></button>
-        <button data-preset="allinone"><b>통합지표 세트</b><em>돈치안·배경·추적선·SMC·신호</em></button>
+        <button data-preset="aw"><b>AW 국면 추세</b><em>국면 배지 · S5 돈치안 돌파</em></button>
+        <button data-preset="squeeze"><b>UltraRR 스퀴즈</b><em>스퀴즈 돌파 · ATR 추적</em></button>
       </div>
 
       <div class="ind-add">
@@ -358,6 +342,30 @@
     </header>
     <div class="sym-hint">USDT 무기한 선물 · 24h 거래대금 순</div>
     <div class="sym-list" id="symList"></div>
+  </div>
+</div>
+
+<!-- ===================== SETTINGS ===================== -->
+<div class="modal" id="setModal" hidden>
+  <div class="modal-card set-card" role="dialog" aria-modal="true" aria-label="설정">
+    <header class="modal-head">
+      <div class="mh-title">⚙ 설정</div>
+      <button class="modal-x" data-close="setModal">✕</button>
+    </header>
+    <div class="set-body">
+      <div class="set-row"><span>알림음</span><button class="switch on" id="setSound"></button></div>
+      <div class="set-row"><span>브라우저 알림</span><button class="btn-ghost" id="setNotif">권한 요청</button></div>
+      <div class="set-row"><span>가격 갱신</span><select id="setRate" class="af-sel"><option value="1500">1.5초</option><option value="3000" selected>3초</option><option value="6000">6초</option></select></div>
+      <div class="set-row"><span>데이터 소스</span><span class="set-val" id="setSource">OKX · Gate.io · Upbit</span></div>
+      <div class="set-row"><span>환율</span><span class="set-val" id="setFx">—</span></div>
+      <div class="set-row"><span>저장된 작도</span><button class="btn-ghost" id="setClearDraw">삭제</button></div>
+      <div class="set-row"><span>작업공간 초기화</span><button class="btn-ghost" id="setReset">초기화</button></div>
+      <div class="about">
+        <b>ChartFlow</b>
+        <p>무료로 쓰는 깔끔한 크립토 차트 터미널. 데이터는 공개 API(OKX · Gate.io · Upbit · 환율)에서 브라우저가 직접 수신합니다. 거래 실행 기능은 없으며 모든 지표·시그널은 참고용 정보입니다.</p>
+        <p class="dim">PWA로 설치하면 홈 화면에서 바로 열립니다.</p>
+      </div>
+    </div>
   </div>
 </div>
 

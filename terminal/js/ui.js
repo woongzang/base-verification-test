@@ -1,8 +1,8 @@
 /* ============================================================
-   Zetro Terminal — ui.js
-   market bar · watchlist · screener · orderbook
+   ChartFlow — ui.js
+   details sheet · watchlist+screener · orderbook
    alerts (price / RSI / signal · telegram) · indicator manager
-   symbol picker · ticker bar
+   symbol picker · settings
    ============================================================ */
 (function () {
   'use strict';
@@ -15,11 +15,33 @@
     'TON', 'LTC', 'NEAR', 'APT', 'ARB', 'OP', 'INJ', 'PEPE', 'WIF', 'TIA'];
 
   const TYPE_BADGE = {
-    ema: 'MA', sma: 'MA', bb: 'BB', cloud: '☁', scalp: '↯',
-    sr: 'S/R', whale: '◆', fvg: 'FVG', rsi: 'RSI', macd: 'M', aio: 'ALL'
+    ema: 'MA', sma: 'MA', vwma: 'VW', bb: 'BB', cloud: '☁', scalp: '↯',
+    sr: 'S/R', whale: '◆', fvg: 'FVG', rsi: 'RSI', macd: 'M', stoch: 'ST',
+    aio: 'ALL', aw: 'AW', s5: 'S5', sqz: 'RR'
   };
 
   const PRESETS = {
+    mytv: {
+      name: '내 트레이딩뷰 세트', tf: null,
+      make: function () {
+        const aio = ZT.newInd('aio', { params: { ch: 1, bg: 1, trail: 1, best: 1, piv: 1, vp: 0, smc: 1, ob: 1, main: 1, sub: 1 } });
+        return [
+          aio,
+          ZT.newInd('vwma', { params: { period: 100 }, color: '#ffffff' }),
+          ZT.newInd('sma', { params: { period: 25 }, color: '#ff9800' }),
+          ZT.newInd('sma', { params: { period: 50 }, color: '#4caf50' }),
+          ZT.newInd('sma', { params: { period: 200 }, color: '#ef5350' }),
+          ZT.newInd('sma', { params: { period: 400 }, color: '#26c6da' }),
+          ZT.newInd('bb', { params: { period: 20, mult: 2 }, color: '#5b93ff' }),
+          ZT.newInd('stoch', { params: { k: 25, kSmooth: 4, dSmooth: 4 } }),
+          ZT.newInd('rsi', { params: { period: 14 }, color: '#b388ff' })
+        ];
+      }
+    },
+    allinone: {
+      name: '통합지표 세트', tf: '15m',
+      make: function () { return [ZT.newInd('aio')]; }
+    },
     scalp: {
       name: 'BTC 5m 스캘핑', tf: '5m',
       make: function () { return [ZT.newInd('scalp'), ZT.newInd('sr'), ZT.newInd('whale')]; }
@@ -34,9 +56,13 @@
       name: 'ICT 구조', tf: '15m',
       make: function () { return [ZT.newInd('fvg'), ZT.newInd('sr')]; }
     },
-    allinone: {
-      name: '통합지표 세트', tf: '15m',
-      make: function () { return [ZT.newInd('aio')]; }
+    aw: {
+      name: 'AW 국면 추세', tf: '4h',
+      make: function () { return [ZT.newInd('aw'), ZT.newInd('s5')]; }
+    },
+    squeeze: {
+      name: 'UltraRR 스퀴즈', tf: '1h',
+      make: function () { return [ZT.newInd('sqz'), ZT.newInd('aw')]; }
     }
   };
 
@@ -46,15 +72,16 @@
   let scanTimer = null;
   let scanning = false;
   let stars = ZT.store.get('stars', ['BTC', 'ETH', 'SOL', 'XRP']);
-  let watchMode = 'crypto';
+  let watchMode = 'all';
   let scanTF = '5m';
   let rsiCache = {};
   let sigCache = {};
   let alType = 'price';
   let alSide = 'long';
 
-  /* ================= market bar ================= */
+  /* ================= details sheet ================= */
   function chgEl(node, v) {
+    if (!node) return;
     node.textContent = U.fmtPct(v);
     node.classList.toggle('up', v > 0);
     node.classList.toggle('down', v < 0);
@@ -72,39 +99,48 @@
       ico.style.background = ZT.hexA(meta.color, 0.16);
       ico.style.color = meta.color;
     }
-    $('#mbSym').textContent = sym;
-    $('#mbVenue').textContent = ZT.Feed.venue === 'gate' ? 'GATE' : 'OKX';
-
-    const price = t.last;
-    $('#mbPrice').textContent = U.fmtPrice(price);
-    chgEl($('#mbChg'), t.chg || 0);
-    $('#mbChg').textContent = (t.chg > 0 ? '▲ ' : t.chg < 0 ? '▼ ' : '') + U.fmtPct(t.chg || 0);
+    const dpSym = $('#dpSym');
+    if (dpSym) dpSym.textContent = sym + 'USDT';
+    const venue = $('#mbVenue');
+    if (venue) venue.textContent = (ZT.Feed.venue === 'gate' ? 'Gate.io' : 'OKX') + ' · perp';
+    const priceEl = $('#mbPrice');
+    if (priceEl) priceEl.textContent = U.fmtPrice(t.last);
+    const chg = $('#mbChg');
+    if (chg) {
+      chg.textContent = (t.chg > 0 ? '▲ ' : t.chg < 0 ? '▼ ' : '') + U.fmtPct(t.chg || 0);
+      chg.classList.toggle('up', (t.chg || 0) > 0);
+      chg.classList.toggle('down', (t.chg || 0) < 0);
+    }
 
     const lo = t.low, hi = t.high;
-    $('#mbLow').textContent = U.fmtPrice(lo);
-    $('#mbHigh').textContent = U.fmtPrice(hi);
-    if (isFinite(lo) && isFinite(hi) && hi > lo && isFinite(price)) {
-      const pos = U.clamp(((price - lo) / (hi - lo)) * 100, 0, 100);
-      $('#mbRangeFill').style.width = pos + '%';
-      $('#mbRangeDot').style.left = pos + '%';
+    const lowEl = $('#mbLow'), highEl = $('#mbHigh');
+    if (lowEl) lowEl.textContent = U.fmtPrice(lo);
+    if (highEl) highEl.textContent = U.fmtPrice(hi);
+    if (isFinite(lo) && isFinite(hi) && hi > lo && isFinite(t.last)) {
+      const pos = U.clamp(((t.last - lo) / (hi - lo)) * 100, 0, 100);
+      const fill = $('#mbRangeFill'), dot = $('#mbRangeDot');
+      if (fill) fill.style.width = pos + '%';
+      if (dot) dot.style.left = pos + '%';
     }
-    $('#mbTurnover').textContent = t.turnover ? '$' + U.fmtCompact(t.turnover) : '—';
-    $('#mbOI').textContent = t.oi ? '$' + U.fmtCompact(t.oi) : '—';
+    const set = function (sel, txt) { const el = $(sel); if (el) el.textContent = txt; };
+    set('#mbTurnover', t.turnover ? '$' + U.fmtCompact(t.turnover) : '—');
+    set('#mbOI', t.oi ? '$' + U.fmtCompact(t.oi) : '—');
     const f = t.funding;
-    $('#mbFund').textContent = f === undefined || f === null ? '—' : (f * 100).toFixed(4) + '%';
-    if (f !== undefined && f !== null) $('#mbFund').className = 'mb-val ' + (f >= 0 ? 'up' : 'down');
-    const prem = ZT.Feed.premium(sym);
-    $('#mbPrem').textContent = prem === null ? '—' : U.fmtPct(prem);
-    if (prem !== null) $('#mbPrem').className = 'mb-val ' + (prem >= 0 ? 'up' : 'down');
-    const chip = $('#mbPremChip');
-    if (chip) {
-      chip.textContent = prem === null ? '—' : U.fmtPct(prem);
-      chip.className = prem === null ? '' : (prem >= 0 ? 'up' : 'down');
+    const fundEl = $('#mbFund');
+    if (fundEl) {
+      fundEl.textContent = f === undefined || f === null ? '—' : (f * 100).toFixed(4) + '%';
+      if (f !== undefined && f !== null) fundEl.className = 'mb-val ' + (f >= 0 ? 'up' : 'down');
     }
-    $('#mbFx').textContent = ZT.Feed.fx ? '₩' + U.fmtPrice(ZT.Feed.fx, 2) : '—';
-    $('#setFx').textContent = ZT.Feed.fx ? '₩' + U.fmtPrice(ZT.Feed.fx, 2) + ' (' + (ZT.Feed.fxInfo || '') + ')' : '—';
-    $('#setSource').textContent = (ZT.Feed.venue === 'gate' ? 'Gate.io' : 'OKX') +
-      (ZT.Feed.live ? ' + WS' : '') + ' · Upbit';
+    const prem = ZT.Feed.premium(sym);
+    const premEl = $('#mbPrem');
+    if (premEl) {
+      premEl.textContent = prem === null ? '—' : U.fmtPct(prem);
+      if (prem !== null) premEl.className = 'mb-val ' + (prem >= 0 ? 'up' : 'down');
+    }
+    set('#mbFx', ZT.Feed.fx ? '₩' + U.fmtPrice(ZT.Feed.fx, 2) : '—');
+    set('#setFx', ZT.Feed.fx ? '₩' + U.fmtPrice(ZT.Feed.fx, 2) + ' (' + (ZT.Feed.fxInfo || '') + ')' : '—');
+    set('#setSource', (ZT.Feed.venue === 'gate' ? 'Gate.io' : 'OKX') +
+      (ZT.Feed.live ? ' + WS' : '') + ' · Upbit');
   };
 
   UI.tickFundingCd = function () {
@@ -127,12 +163,17 @@
   UI.renderWatch = function (q) {
     const wrap = $('#watchList');
     if (!wrap) return;
+    if (watchMode === 'scan') return;
     const query = (q || '').trim().toLowerCase();
-    let syms = ZT.DEFAULT_WATCH.filter(function (s) { return ZT.Feed.available[s] || ZT.Feed.tickers[s]; });
-    // nothing has arrived yet (REST + websocket both cold or rate-limited): show the
-    // list with blank prices instead of an empty panel, so tabs stay usable
-    if (!syms.length && !query && watchMode !== 'krw') syms = ZT.DEFAULT_WATCH.slice(0, 36);
-    if (watchMode === 'krw') syms = syms.filter(function (s) { return ZT.Feed.upbit[s]; });
+    let syms;
+    if (watchMode === 'star') {
+      syms = stars.slice();
+    } else {
+      syms = ZT.DEFAULT_WATCH.filter(function (s) { return ZT.Feed.available[s] || ZT.Feed.tickers[s]; });
+      // nothing arrived yet (REST + websocket cold): show the list with blank prices
+      if (!syms.length && !query && watchMode !== 'krw') syms = ZT.DEFAULT_WATCH.slice(0, 36);
+      if (watchMode === 'krw') syms = syms.filter(function (s) { return ZT.Feed.upbit[s]; });
+    }
     if (query) {
       syms = syms.filter(function (s) {
         const m = ZT.SYMBOLS[s] || {};
@@ -141,25 +182,42 @@
     }
     const active = App.pane() ? App.pane().sym : 'BTC';
     const html = syms.map(function (s) {
-      const m = ZT.SYMBOLS[s] || { name: s, color: '#8b94a6', glyph: s[0] };
-      const t = ZT.Feed.tickers[s] || {};
-      const u = ZT.Feed.upbit[s];
-      const isK = watchMode === 'krw';
-      const price = isK ? (u ? u.price : null) : t.last;
-      const chg = isK ? (u ? u.chg : null) : t.chg;
-      const turnover = isK ? (u ? u.acc : null) : t.turnover;
-      const on = stars.indexOf(s) >= 0;
-      return '<div class="wrow' + (s === active ? ' on' : '') + '" data-sym="' + s + '">' +
-        '<button class="star-btn' + (on ? ' on' : '') + '" data-star="' + s + '" title="즐겨찾기">' + starSvg(on) + '</button>' +
-        '<div class="ws"><span class="ws-ico" style="background:' + ZT.hexA(m.color, .16) + ';color:' + m.color + '">' +
-          U.esc(m.glyph) + '</span><div class="ws-t"><b>' + s + '</b><em>' + U.esc(m.name) + '</em></div></div>' +
-        '<div class="wp">' + (price ? (isK ? '₩' + U.fmtPrice(price, 0) : U.fmtPrice(price)) : '—') + '</div>' +
-        '<div class="wc ' + (chg > 0 ? 'up' : chg < 0 ? 'down' : '') + '">' + (chg === null || chg === undefined ? '—' : U.fmtPct(chg)) + '</div>' +
-        '<div class="wt">' + (turnover ? (isK ? U.fmtCompact(turnover) + '원' : '$' + U.fmtCompact(turnover)) : '—') + '</div>' +
-        '</div>';
+      return rowHtml(s, s === active, watchMode === 'krw');
     }).join('');
-    wrap.innerHTML = html || '<div class="empty-note">검색 결과가 없습니다</div>';
+    wrap.innerHTML = html || '<div class="empty-note">' +
+      (watchMode === 'star' ? '즐겨찾기가 없습니다. 종목 옆 ★를 눌러 추가하세요.' : '검색 결과가 없습니다') + '</div>';
   };
+
+  function rowHtml(s, isActive, isK) {
+    const m = ZT.SYMBOLS[s] || { name: s, color: '#8b94a6', glyph: s[0] };
+    const t = ZT.Feed.tickers[s] || {};
+    const u = ZT.Feed.upbit[s];
+    const price = isK ? (u ? u.price : null) : t.last;
+    const chg = isK ? (u ? u.chg : null) : t.chg;
+    const turnover = isK ? (u ? u.acc : null) : t.turnover;
+    const on = stars.indexOf(s) >= 0;
+    return '<div class="wrow' + (isActive ? ' on' : '') + '" data-sym="' + s + '">' +
+      '<button class="star-btn' + (on ? ' on' : '') + '" data-star="' + s + '" title="즐겨찾기">' + starSvg(on) + '</button>' +
+      '<div class="ws"><span class="ws-ico" style="background:' + ZT.hexA(m.color, .16) + ';color:' + m.color + '">' +
+        U.esc(m.glyph) + '</span><div class="ws-t"><b>' + s + '</b><em>' + U.esc(m.name) + '</em></div></div>' +
+      '<div class="wp">' + (price ? (isK ? '₩' + U.fmtPrice(price, 0) : U.fmtPrice(price)) : '—') + '</div>' +
+      '<div class="wc ' + (chg > 0 ? 'up' : chg < 0 ? 'down' : '') + '">' + (chg === null || chg === undefined ? '—' : U.fmtPct(chg)) + '</div>' +
+      '<div class="wt">' + (turnover ? (isK ? U.fmtCompact(turnover) + '원' : '$' + U.fmtCompact(turnover)) : '—') + '</div>' +
+      '</div>';
+  }
+
+  function setWatchMode(mode) {
+    watchMode = mode;
+    U.$$('#watchSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.watch === mode); });
+    const isScan = mode === 'scan';
+    const wb = $('#watchBody'), sb = $('#scanBody');
+    if (wb) wb.hidden = isScan;
+    if (sb) sb.hidden = !isScan;
+    if (isScan) UI.renderScan();
+    else UI.renderWatch($('#watchSearch') ? $('#watchSearch').value : '');
+  }
+  UI.setWatchMode = setWatchMode;
+  UI.watchMode = function () { return watchMode; };
 
   function bindWatch() {
     const wrap = $('#watchList');
@@ -179,33 +237,8 @@
     });
     U.on($('#watchSearch'), 'input', function () { UI.renderWatch(this.value); });
     U.$$('#watchSeg button').forEach(function (b) {
-      b.addEventListener('click', function () {
-        watchMode = b.dataset.watch;
-        U.$$('#watchSeg button').forEach(function (x) { x.classList.toggle('on', x === b); });
-        UI.renderWatch($('#watchSearch').value);
-      });
+      b.addEventListener('click', function () { setWatchMode(b.dataset.watch); });
     });
-    U.on($('#watchStarOnly'), 'click', function () {
-      this.classList.toggle('on');
-      if (this.classList.contains('on')) {
-        const wrap2 = $('#watchList');
-        const html = stars.filter(function (s) { return ZT.Feed.tickers[s]; })
-          .map(function (s) { return rowHtml(s); }).join('');
-        wrap2.innerHTML = html || '<div class="empty-note">즐겨찾기가 없습니다</div>';
-      } else UI.renderWatch($('#watchSearch').value);
-    });
-  }
-
-  function rowHtml(s) {
-    const m = ZT.SYMBOLS[s] || { name: s, color: '#8b94a6', glyph: s[0] };
-    const t = ZT.Feed.tickers[s] || {};
-    return '<div class="wrow" data-sym="' + s + '">' +
-      '<button class="star-btn on" data-star="' + s + '">' + starSvg(true) + '</button>' +
-      '<div class="ws"><span class="ws-ico" style="background:' + ZT.hexA(m.color, .16) + ';color:' + m.color + '">' +
-      U.esc(m.glyph) + '</span><div class="ws-t"><b>' + s + '</b><em>' + U.esc(m.name) + '</em></div></div>' +
-      '<div class="wp">' + (t.last ? U.fmtPrice(t.last) : '—') + '</div>' +
-      '<div class="wc ' + (t.chg > 0 ? 'up' : t.chg < 0 ? 'down' : '') + '">' + (t.chg === undefined ? '—' : U.fmtPct(t.chg)) + '</div>' +
-      '<div class="wt">' + (t.turnover ? '$' + U.fmtCompact(t.turnover) : '—') + '</div></div>';
   }
 
   /* ================= screener ================= */
@@ -249,7 +282,7 @@
     const trendTxt = r.trend.indexOf('up') >= 0 ? '▲ 상승' : r.trend.indexOf('down') >= 0 ? '▼ 하락' : '– 횡보';
     const scoreAbs = Math.min(Math.abs(r.score) / 5, 1) * 100;
     const up = r.score >= 0;
-    const color = up ? '#2ee6c5' : '#ff6b6b';
+    const color = up ? '#26a69a' : '#ef5350';
     const rsiCls = r.rsi >= 70 ? 'down' : r.rsi <= 30 ? 'up' : '';
     return '<div class="srow" data-sym="' + r.sym + '">' +
       '<div class="ss"><span class="ws-ico" style="background:' + ZT.hexA(m.color, .16) + ';color:' + m.color + '">' +
@@ -287,7 +320,7 @@
     clearInterval(scanTimer);
     scanTimer = setInterval(function () {
       if (document.hidden) return;
-      if (App.panel !== 'scan') return;
+      if (!App || App.panel !== 'watch' || watchMode !== 'scan') return;
       UI.renderScan();
     }, 30000);
   };
@@ -345,6 +378,18 @@
     }).join('');
   };
 
+  function bindBook() {
+    U.$$('#bookSeg button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const isBook = b.dataset.book === 'book';
+        U.$$('#bookSeg button').forEach(function (x) { x.classList.toggle('on', x === b); });
+        const ob = $('#obWrap'), tw = $('#tradesWrap');
+        if (ob) ob.hidden = !isBook;
+        if (tw) tw.hidden = isBook;
+      });
+    });
+  }
+
   /* ==================================================================
      ALERTS
      ================================================================== */
@@ -372,11 +417,13 @@
 
   UI.updateAlertBadge = function () {
     const n = activeAlerts().length;
-    const b = $('#navAlertBadge');
-    if (b) {
-      b.textContent = n;
-      b.hidden = n === 0;
-    }
+    ['#navAlertBadge', '#tbAlertBadge'].forEach(function (sel) {
+      const b = $(sel);
+      if (b) {
+        b.textContent = n;
+        b.hidden = n === 0;
+      }
+    });
     const c = $('#alCount');
     if (c) c.textContent = n + (alerts().length - n ? ' / ' + alerts().length : '');
   };
@@ -459,8 +506,8 @@
 
     alertSound();
     U.toast('🔔 ' + a.sym + ' 알림', detail, 'fired', 8000);
-    browserNotify('Zetro · ' + a.sym, detail, a.id);
-    telegramSend('🔔 Zetro 알림\n' + a.sym + ' · ' + detail + '\n' + U.fmtClock(new Date()));
+    browserNotify('ChartFlow · ' + a.sym, detail, a.id);
+    telegramSend('🔔 ChartFlow 알림\n' + a.sym + ' · ' + detail + '\n' + U.fmtClock(new Date()));
   }
 
   /* ---------- alerts: evaluation ---------- */
@@ -579,8 +626,7 @@
     const v = pct === 0 ? t.last : t.last * (1 + pct / 100);
     const prec = ZT.precisionFor(t.last);
     $('#afValue').value = Number(v.toFixed(prec));
-    $('#afOp').value = pct > 0 ? 'above' : pct < 0 ? 'below' : (v >= t.last ? 'above' : 'below');
-    if (pct === 0) $('#afOp').value = 'above';
+    $('#afOp').value = pct > 0 ? 'above' : pct < 0 ? 'below' : 'above';
   }
 
   function addAlert() {
@@ -596,15 +642,14 @@
     if (alType === 'price') {
       const v = parseFloat($('#afValue').value);
       if (!isFinite(v) || v <= 0) { U.toast('알림 등록 실패', '목표가를 입력하세요.', 'err'); return; }
+      a.op = $('#afOp').value;
       if (t && isFinite(t.last)) {
-        const already = a.op = $('#afOp').value;
-        if ((already === 'above' && t.last >= v) || (already === 'below' && t.last <= v)) {
+        if ((a.op === 'above' && t.last >= v) || (a.op === 'below' && t.last <= v)) {
           U.toast('이미 조건 충족', '현재가 ' + U.fmtPrice(t.last) + ' 기준으로 이미 ' +
-            (already === 'above' ? '위' : '아래') + '입니다. 다른 목표가를 넣어주세요.', 'err', 6000);
+            (a.op === 'above' ? '위' : '아래') + '입니다. 다른 목표가를 넣어주세요.', 'err', 6000);
           return;
         }
       }
-      a.op = $('#afOp').value;
       a.value = v;
     } else if (alType === 'rsi') {
       const v = parseFloat($('#afRsiVal').value);
@@ -620,8 +665,6 @@
     } else {
       a.side = alSide;
       const c = sigCache[sym];
-      // no cached signal yet -> learn the current baseline on the first check
-      // (otherwise an old signal would fire the alert the moment it is created)
       a.baseline = c && c.signals && c.signals.length ? c.signals[c.signals.length - 1].time : null;
       a.baselineAio = c && c.aioSignals && c.aioSignals.length ? c.aioSignals[c.aioSignals.length - 1].time : null;
       refreshSignals(sym);
@@ -634,6 +677,19 @@
       : alType === 'rsi' ? 'RSI ' + (a.op === 'above' ? '≥ ' : '≤ ') + a.value
         : (a.side === 'long' ? 'LONG' : 'SHORT') + ' 시그널'), '', 2200);
     U.beep(760, 0.08, 0.03);
+  }
+
+  function syncSoundUI() {
+    const on = ZT.state.sound !== false;
+    U.$$('#setSound, #alSound').forEach(function (el) { el.classList.toggle('on', on); });
+  }
+  UI.syncSoundUI = syncSoundUI;
+
+  function toggleSound() {
+    ZT.state.sound = ZT.state.sound === false;
+    ZT.store.set('sound', ZT.state.sound);
+    syncSoundUI();
+    if (ZT.state.sound) U.beep(880, 0.12, 0.04);
   }
 
   function bindAlerts() {
@@ -691,7 +747,8 @@
     function tgState() {
       const c = tgCfg();
       const on = !!(c.token && c.chat);
-      $('#alTgState').textContent = on ? '연동됨' : '미연동';
+      const el = $('#alTgState');
+      if (el) el.textContent = on ? '연동됨' : '미연동';
       return on;
     }
     tgState();
@@ -717,20 +774,13 @@
     U.on($('#tgTest'), 'click', function () {
       if (!(tgCfg().token && tgCfg().chat)) { U.toast('연동 필요', '먼저 저장을 눌러 토큰과 Chat ID를 저장하세요.', 'err'); return; }
       U.toast('테스트 전송', '텔레그램으로 보내는 중…');
-      telegramSend('🔔 Zetro 테스트 알림\n연동이 정상입니다.').then(function (ok) {
+      telegramSend('🔔 ChartFlow 테스트 알림\n연동이 정상입니다.').then(function (ok) {
         U.toast(ok ? '전송 성공' : '전송 실패',
           ok ? '텔레그램으로 테스트 메시지를 보냈습니다.' : '토큰·Chat ID 또는 네트워크를 확인하세요.', ok ? '' : 'err');
       });
     });
 
-    U.on($('#alSound'), 'click', function () {
-      ZT.state.sound = ZT.state.sound === false;
-      ZT.store.set('sound', ZT.state.sound);
-      this.classList.toggle('on', ZT.state.sound);
-      $('#setSound').classList.toggle('on', ZT.state.sound);
-      $('#btnSound').classList.toggle('on', ZT.state.sound);
-      if (ZT.state.sound) U.beep(880, 0.12, 0.04);
-    });
+    U.on($('#alSound'), 'click', toggleSound);
     const askNotif = function () {
       if (!('Notification' in window)) { U.toast('알림 미지원', '이 브라우저는 알림을 지원하지 않습니다.', 'err'); return; }
       Notification.requestPermission().then(function (p) {
@@ -739,7 +789,12 @@
       });
     };
     U.on($('#alNotif2'), 'click', askNotif);
+    U.on($('#setNotif'), 'click', askNotif);
+    U.$$('#setSound, #alSound').forEach(function (el) {
+      el.addEventListener('click', function () { syncSoundUI(); });
+    });
     UI.setNotifState('Notification' in window ? Notification.permission : 'unsupported');
+    syncSoundUI();
   }
 
   UI.setNotifState = function (p) {
@@ -767,22 +822,39 @@
     switch (inst.type) {
       case 'ema': return 'EMA ' + p.period;
       case 'sma': return 'SMA ' + p.period;
+      case 'vwma': return 'VWMA ' + p.period;
       case 'bb': return 'BB ' + p.period + ' · ' + p.mult + 'σ';
-      case 'cloud': return 'Cloud ' + p.fast + '/' + p.slow;
+      case 'cloud': return 'Cloud ' + p.fast + '/' + p.slow + ' · 기준 ' + p.base;
       case 'scalp': return 'Scalp · 민감도 ' + p.sens;
       case 'sr': return '자동 지지·저항';
       case 'whale': return 'Whale ×' + p.mult;
       case 'fvg': return 'ICT FVG';
       case 'rsi': return 'RSI ' + p.period;
       case 'macd': return 'MACD ' + p.fast + '/' + p.slow + '/' + p.signal;
+      case 'stoch': return '스토캐스틱 ' + p.k + ' ' + p.kSmooth + ' ' + p.dSmooth;
       case 'aio': return '통합지표 · ' + p.period + '봉 · ATR ' + p.atr + ' ×' + p.mult;
+      case 'aw': return 'AW 국면 · EMA' + p.fast + '/' + p.slow + ' · ADX ' + p.adx + ' (최소 ' + p.adxMin + ')';
+      case 's5': return 'S5 돈치안 ' + p.entry + '/' + p.exit + ' · ATR ' + p.atr + ' ×' + p.mult;
+      case 'sqz': return 'UltraRR · BB' + p.bb + '/' + p.kc + ' KC×' + p.kcMult + ' · ATR×' + p.trailMult;
       default: return inst.type;
     }
   }
 
-  UI.openInd = function () {
+  UI.openInd = function (focus) {
     UI.renderIndModal();
     $('#indModal').hidden = false;
+    if (focus) {
+      setTimeout(function () {
+        let row = null;
+        if (focus.id) row = U.$('.ind-row[data-id="' + focus.id + '"]', $('#indList'));
+        else if (focus.type) row = U.$('.ind-row[data-type="' + focus.type + '"]', $('#indList'));
+        if (row) {
+          try { row.scrollIntoView({ block: 'center' }); } catch (e) { /* ignore */ }
+          row.classList.add('focus');
+          setTimeout(function () { row.classList.remove('focus'); }, 1800);
+        }
+      }, 60);
+    }
   };
 
   UI.renderIndModal = function () {
@@ -795,7 +867,7 @@
     const grid = $('#addGrid');
     grid.innerHTML = Object.keys(ZT.IND_TYPES).map(function (k) {
       const d = ZT.IND_TYPES[k];
-      return '<button class="add-chip" data-add="' + k + '">' +
+      return '<button class="add-chip" data-add="' + k + '" title="' + U.esc(d.sub || d.name) + '">' +
         '<span class="ac-dot" style="background:' + d.color + '"></span>' +
         '<span>' + U.esc(d.name) + '</span>' +
         '<span class="ac-kind">' + (d.kind === 'sub' ? '보조창' : '오버레이') + '</span></button>';
@@ -819,7 +891,7 @@
             '<input type="number" data-param="' + p.key + '" value="' + v + '" min="' + p.min +
             '" max="' + p.max + '" step="' + p.step + '" inputmode="decimal"></span>';
         }).join('');
-        return '<div class="ind-row' + (inst.on ? '' : ' off') + '" data-id="' + inst.id + '">' +
+        return '<div class="ind-row' + (inst.on ? '' : ' off') + '" data-id="' + inst.id + '" data-type="' + inst.type + '" title="' + U.esc(def.sub || '') + '">' +
           '<div class="ir-ico" style="background:' + ZT.hexA(inst.color, .15) + ';color:' + inst.color + '">' +
             U.esc(TYPE_BADGE[inst.type] || '') + '</div>' +
           '<div class="ir-main">' +
@@ -870,14 +942,15 @@
           return;
         }
       }
-      // give repeated EMA/SMA a sensible, non-duplicated period
+      // give repeated EMA/SMA/VWMA a sensible, non-duplicated period
       let over = null;
-      if (type === 'ema' || type === 'sma') {
+      if (type === 'ema' || type === 'sma' || type === 'vwma') {
         const used = pane.inds.filter(function (i) { return i.type === type; })
           .map(function (i) { return i.params.period; });
-        const order = [20, 50, 200, 9, 21, 100];
+        const order = [20, 50, 200, 9, 21, 100, 400];
         const pick = order.filter(function (p) { return used.indexOf(p) < 0; })[0] || 20;
         over = { params: { period: pick } };
+        if (type === 'vwma') over.color = '#ffffff';
       }
       pane.inds.push(ZT.newInd(type, over));
       applyToChart();
@@ -965,7 +1038,7 @@
         if (!p) return;
         App.applyInds(p.make(), p.tf);
         UI.renderIndModal();
-        U.toast('프리셋 적용', p.name + ' · ' + p.tf, '', 3000);
+        U.toast('프리셋 적용', p.name + (p.tf ? ' · ' + p.tf : ''), '', 3000);
         U.beep(980, 0.14, 0.04);
       });
     });
@@ -1031,68 +1104,58 @@
     });
   }
 
-  /* ================= ticker bar ================= */
-  const TICKER_KRW = ['BTC', 'ETH', 'SOL', 'XRP', 'USDT'];
-  const TICKER_PERP = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE'];
-
-  UI.updateTicker = function () {
-    const track = $('#tkTrack');
-    if (!track) return;
-    let html = '';
-    TICKER_KRW.forEach(function (s) {
-      if (s === 'USDT') {
-        if (!ZT.Feed.fx) return;
-        html += '<span class="tk"><span class="tk-krw">FX</span><b>USD/KRW</b> ' +
-          U.fmtPrice(ZT.Feed.fx, 2) + '</span>';
-        return;
-      }
-      const u = ZT.Feed.upbit[s];
-      if (!u) return;
-      html += '<span class="tk"><span class="tk-krw">KRW</span><b>' + s + '</b>' +
-        '₩' + U.fmtPrice(u.price, 0) + ' <span class="tk-chg ' + (u.chg > 0 ? 'up' : u.chg < 0 ? 'down' : '') + '">' +
-        U.fmtPct(u.chg) + '</span></span>';
-    });
-    TICKER_PERP.forEach(function (s) {
-      const t = ZT.Feed.tickers[s];
-      if (!t || !t.last) return;
-      html += '<span class="tk"><span class="tk-usdt">USDT</span><b>' + s + '</b>' +
-        U.fmtPrice(t.last) + ' <span class="tk-chg ' + (t.chg > 0 ? 'up' : t.chg < 0 ? 'down' : '') + '">' +
-        U.fmtPct(t.chg) + '</span></span>';
-    });
-    const prem = ZT.Feed.premium('BTC');
-    if (prem !== null) {
-      html += '<span class="tk"><span class="tk-krw">김프</span><b>BTC</b> <span class="' +
-        (prem > 0 ? 'up' : 'down') + '">' + U.fmtPct(prem) + '</span></span>';
-    }
-    html += '<span class="tk"><span class="tk-usdt">WS</span><b>' + (ZT.Feed.live ? 'connected' : 'polling') + '</b></span>';
-    html += '<span class="tk"><b>' + (ZT.Feed.venue === 'gate' ? 'Gate.io' : 'OKX') + '</b> perp</span>';
-    track.innerHTML = html;
-  };
-
-  /* ================= clock + live dot ================= */
-  UI.tickClock = function () {
-    const el = $('#kstClock');
-    if (el) el.textContent = U.fmtClock(new Date());
-  };
+  /* ================= legacy ticker/clock stubs (kept so callers stay safe) ================= */
+  UI.updateTicker = function () {};
+  UI.tickClock = function () {};
 
   UI.setLive = function (ok) {
     const c = $('#connState');
-    if (!c) return;
-    c.classList.toggle('off', !ok);
-    c.querySelector('span').textContent = ok ? 'LIVE' : 'POLL';
+    if (c) {
+      c.classList.toggle('off', !ok);
+      c.querySelector('span').textContent = ok ? 'LIVE' : 'POLL';
+    }
     const bv = $('#bookVenue');
     if (bv) bv.textContent = ok ? 'ws' : 'rest';
     UI.updateMarketBar();
   };
+
+  /* ================= settings ================= */
+  UI.openSettings = function () {
+    const m = $('#setModal');
+    if (!m) return;
+    syncSoundUI();
+    UI.updateMarketBar();
+    UI.setNotifState('Notification' in window ? Notification.permission : 'unsupported');
+    m.hidden = false;
+  };
+
+  function bindSettings() {
+    U.on($('#prailSettings'), 'click', function () { UI.openSettings(); });
+    U.on($('#setRate'), 'change', function () {
+      ZT.Feed.rate = parseInt(this.value, 10);
+      if (ZT.Feed.setRate) ZT.Feed.setRate(ZT.Feed.rate);
+    });
+    const cd = $('#setClearDraw');
+    if (cd) cd.addEventListener('click', function () {
+      if (App) App.panes.forEach(function (p) { p.clearDrawings(); });
+      U.toast('작도 삭제', '모든 차트의 작도를 지웠습니다.');
+    });
+    U.on($('#setReset'), 'click', function () {
+      ZT.store.clearAll();
+      location.reload();
+    });
+  }
 
   /* ================= init ================= */
   UI.init = function (app) {
     App = app;
     bindWatch();
     bindScan();
+    bindBook();
     bindAlerts();
     bindIndModal();
     bindSymModal();
+    bindSettings();
     setAlertType('price');
     setSide('long');
     U.$$('.modal').forEach(function (m) {

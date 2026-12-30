@@ -1,8 +1,7 @@
 /* ============================================================
-   Zetro Terminal — chart.js
-   lightweight-charts pane + custom overlay engine
-   user-managed EMA/SMA/BB/cloud/signals/S-R/whale/FVG
-   + RSI / MACD sub-chart panels
+   ChartFlow — chart.js
+   lightweight-charts pane + TradingView-style custom overlay engine
+   + RSI / MACD / Stochastic sub-chart panels
    ============================================================ */
 (function () {
   'use strict';
@@ -117,7 +116,7 @@
         const half = Math.abs(stepX(s)) / 2 || 3;
         const x0 = Math.max(-2, xa - half), x1 = Math.min(rightEdge + 2, xb + half);
         if (x1 <= x0) return;
-        ctx.fillStyle = dir > 0 ? 'rgba(255, 105, 170, 0.022)' : 'rgba(84, 160, 255, 0.028)';
+        ctx.fillStyle = dir > 0 ? 'rgba(38, 166, 154, 0.085)' : 'rgba(190, 55, 75, 0.115)';
         ctx.fillRect(x0, 0, x1 - x0, h);
       };
       for (let i = i0; i <= i1; i++) {
@@ -170,23 +169,51 @@
         ctx.closePath();
         ctx.fillStyle = 'rgba(91, 147, 255, 0.026)';
         ctx.fill();
-        [['u', 'rgba(91,147,255,0.62)', 1.0, false], ['l', 'rgba(91,147,255,0.62)', 1.0, false],
-          ['m', 'rgba(255,159,26,0.30)', 0.9, true]].forEach(function (p) {
+        [['u', 'rgba(77,127,255,0.66)', 1.0], ['l', 'rgba(77,127,255,0.66)', 1.0]].forEach(function (p) {
           ctx.beginPath();
           for (let k = 0; k < sl.length; k++) {
             if (k === 0) ctx.moveTo(sl[k].x, sl[k][p[0]]); else ctx.lineTo(sl[k].x, sl[k][p[0]]);
           }
-          ctx.setLineDash(p[3] ? [2, 3] : []);
           ctx.strokeStyle = p[1];
           ctx.lineWidth = p[2];
           ctx.stroke();
-          ctx.setLineDash([]);
         });
+        /* pivot / centre line: short orange horizontal segments every ~12 bars */
+        ctx.strokeStyle = 'rgba(255,159,26,0.92)';
+        ctx.lineWidth = 1.5;
+        for (let k = 0; k < sl.length - 1; k++) {
+          const gi = Math.max(i0, 0) + k;
+          if ((gi % 12) !== 0) continue;
+          const k2 = Math.min(sl.length - 1, k + 7);
+          if (sl[k2].x <= sl[k].x) continue;
+          ctx.beginPath();
+          ctx.moveTo(sl[k].x, Math.round(sl[k].m) + 0.5);
+          ctx.lineTo(sl[k2].x, Math.round(sl[k].m) + 0.5);
+          ctx.stroke();
+        }
       }
     }
 
-    /* 4) previous-day pivot: orange line + small chip at the right price axis
-          (moved off the left edge so signal chips never cover it) */
+    /* ---- right-axis price tags (전일 기준가 · 추적선 · POC/VAH/VAL) ----
+       placed in a priority order with vertical dodging so none of them overlap
+       each other, the last-price axis label (with its candle-close countdown)
+       or a candle wick.                                                          */
+    const lastBar = candles[n - 1];
+    const yLast = lastBar ? py(lastBar.close) : null;
+    const priceBand = yLast === null ? null : { y0: yLast - 11, y1: yLast + 25 };
+    const labels = [];
+    const addLabel = function (txt, price, prio, style) {
+      labels.push({ txt: txt, price: price, prio: prio, style: style });
+    };
+    const STY = {
+      piv: { fill: 'rgba(46, 28, 6, 0.90)', stroke: 'rgba(255, 159, 26, 0.78)', ink: 'rgba(255, 200, 110, 0.98)' },
+      poc: { fill: 'rgba(46, 28, 6, 0.90)', stroke: 'rgba(255, 179, 63, 0.82)', ink: 'rgba(255, 206, 122, 0.98)' },
+      va: { fill: 'rgba(17, 24, 39, 0.86)', stroke: 'rgba(148, 163, 184, 0.48)', ink: 'rgba(186, 199, 217, 0.90)' },
+      trL: { fill: 'rgba(12, 42, 38, 0.94)', stroke: 'rgba(38, 166, 154, 0.95)', ink: '#7de0d1' },
+      trS: { fill: 'rgba(48, 20, 22, 0.94)', stroke: 'rgba(239, 83, 80, 0.95)', ink: '#ff9c9c' }
+    };
+
+    /* 4) previous-day pivot: orange line + chip on the right */
     if (L.piv && aio.pivot !== null && aio.pivot !== undefined) {
       const y = py(aio.pivot);
       if (y !== null && y >= -4 && y <= h + 4) {
@@ -196,95 +223,36 @@
         ctx.strokeStyle = 'rgba(255, 159, 26, 0.90)';
         ctx.lineWidth = 1.8;
         ctx.stroke();
-        const txt = '전일 기준가 ' + U.fmtPrice(aio.pivot, prec);
-        ctx.font = (compact ? '700 7px' : '700 7.5px') + ' -apple-system,sans-serif';
-        const tw = ctx.measureText(txt).width;
-        const cw = Math.ceil(tw) + 10, ch = compact ? 12 : 14;
-        const cx = Math.max(2, rightEdge - cw - 4);
-        let cy = Math.round(y) - ch - 4;
-        if (cy < 2) cy = Math.min(h - ch - 2, Math.round(y) + 4);
-        roundRectPath(ctx, cx, cy, cw, ch, ch / 2);
-        ctx.fillStyle = 'rgba(46, 28, 6, 0.86)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255, 159, 26, 0.72)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(255, 196, 102, 0.98)';
-        ctx.fillText(txt, cx + 5, cy + ch / 2 + (compact ? 2.4 : 2.7));
-        chipRects.push({ x: cx, y: cy, w: cw, h: ch });
+        addLabel('전일 기준가 ' + U.fmtPrice(aio.pivot, prec), aio.pivot, 3, STY.piv);
       }
     }
 
-    /* 4b) volume profile lines (visual reference only, default OFF):
-          POC = thin amber solid line + chip, VAH/VAL = very faint slate dashed line + chip.
-          Chips sit at the right price axis and shift vertically when they would overlap
-          the 전일 기준가 chip, another VP chip, a candle, or a signal/structure label. */
+    /* 4b) volume profile lines (visual reference only, default OFF): last 100 closed bars */
     if (L.vp && aio.vp) {
       const vp = aio.vp;
-      const cols = {
-        poc: { line: 'rgba(255, 179, 63, 0.90)', lw: 1.4, dash: [],
-          fill: 'rgba(46, 28, 6, 0.88)', stroke: 'rgba(255, 179, 63, 0.78)', ink: 'rgba(255, 206, 122, 0.98)' },
-        va: { line: 'rgba(148, 163, 184, 0.42)', lw: 0.9, dash: [3, 3],
-          fill: 'rgba(17, 24, 39, 0.82)', stroke: 'rgba(148, 163, 184, 0.45)', ink: 'rgba(186, 199, 217, 0.88)' }
-      };
       const lv = [
-        { label: 'VAH', price: vp.vah, txt: 'VAH', c: cols.va },
-        { label: 'VAL', price: vp.val, txt: 'VAL', c: cols.va },
-        { label: 'POC', price: vp.poc, txt: 'POC ' + U.fmtPrice(vp.poc, prec), c: cols.poc }
+        { label: 'VAH', price: vp.vah, txt: 'VAH', c: STY.va, prio: 4 },
+        { label: 'VAL', price: vp.val, txt: 'VAL', c: STY.va, prio: 5 },
+        { label: 'POC', price: vp.poc, txt: 'POC ' + U.fmtPrice(vp.poc, prec), c: STY.poc, prio: 2 }
       ];
-      /* lines: faint VAH/VAL first, amber POC on top */
       lv.forEach(function (d) {
         const y = py(d.price);
         if (y === null || y < -4 || y > h + 4) return;
         ctx.beginPath();
         ctx.moveTo(0, Math.round(y) + 0.5);
         ctx.lineTo(rightEdge, Math.round(y) + 0.5);
-        ctx.strokeStyle = d.c.line;
-        ctx.lineWidth = d.c.lw;
-        ctx.setLineDash(d.c.dash);
+        ctx.strokeStyle = d.c.stroke;
+        ctx.lineWidth = d.label === 'POC' ? 1.4 : 0.9;
+        ctx.setLineDash(d.label === 'POC' ? [] : [3, 3]);
         ctx.stroke();
         ctx.setLineDash([]);
-      });
-      /* chips: POC first (keeps the level), then VAH / VAL */
-      const fs = (compact ? '700 7px' : '700 7.5px') + ' -apple-system,sans-serif';
-      ctx.font = fs;
-      const chipH = compact ? 12 : 14;
-      [lv[2], lv[0], lv[1]].forEach(function (d) {
-        const y = py(d.price);
-        if (y === null || y < -2 || y > h + 2) return;
-        const tw = ctx.measureText(d.txt).width;
-        const cw = Math.ceil(tw) + 10;
-        const cx = Math.max(2, rightEdge - cw - 4);
-        const y0 = Math.round(y) - chipH / 2;
-        const hitAt = function (yy) {
-          return yy < 2 || yy + chipH > h - 2 || chipHit(cx, yy, cw, chipH) || spanHit(cx, yy, cw, chipH);
-        };
-        let cy = y0;
-        if (hitAt(cy)) {
-          let placed = false;
-          for (let step = 1; step <= 6 && !placed; step++) {
-            const cand = [y0 - step * (chipH + 3), y0 + step * (chipH + 3)];
-            for (let q = 0; q < cand.length; q++) {
-              if (!hitAt(cand[q])) { cy = cand[q]; placed = true; break; }
-            }
-          }
-        }
-        cy = Math.max(2, Math.min(h - chipH - 2, cy));
-        chipRects.push({ x: cx, y: cy, w: cw, h: chipH });
-        roundRectPath(ctx, cx, cy, cw, chipH, chipH / 2);
-        ctx.fillStyle = d.c.fill;
-        ctx.fill();
-        ctx.strokeStyle = d.c.stroke;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.font = fs;
-        ctx.fillStyle = d.c.ink;
-        ctx.fillText(d.txt, cx + 5, cy + chipH / 2 + (compact ? 2.4 : 2.7));
+        addLabel(d.txt, d.price, d.prio, d.c);
       });
     }
 
-    /* 5) ratchet trailing stop lines (green = buy / red = sell) */
+    /* 5) ratchet trailing stop lines (teal = long / coral = short) + live price tag */
     if (L.trail) {
+      let liveTrail = null;
       aio.trails.forEach(function (tr) {
         if (tr.points.length < 2) return;
         ctx.beginPath();
@@ -297,13 +265,61 @@
         if (!st) return;
         const lp = tr.points[tr.points.length - 1];
         const lx = px(lp.time), ly = py(lp.price);
-        if (!tr.ended && lx !== null && ly !== null && lx < rightEdge - 2) ctx.lineTo(rightEdge, ly);
-        ctx.strokeStyle = tr.dir === 1 ? 'rgba(46, 230, 160, 0.95)' : 'rgba(255, 91, 91, 0.95)';
+        if (!tr.ended && lx !== null && ly !== null && lx < rightEdge - 2) {
+          ctx.lineTo(rightEdge, ly);
+          liveTrail = { dir: tr.dir, price: lp.price };
+        }
+        ctx.strokeStyle = tr.dir === 1 ? 'rgba(38, 166, 154, 0.95)' : 'rgba(239, 83, 80, 0.95)';
         ctx.lineWidth = 1.6;
         ctx.lineJoin = 'round';
         ctx.stroke();
       });
+      if (liveTrail) {
+        addLabel(U.fmtPrice(liveTrail.price, prec), liveTrail.price, 1, liveTrail.dir === 1 ? STY.trL : STY.trS);
+      }
     }
+
+    /* chips: priority order with vertical dodge (never on the last-price row) */
+    const fsc = (compact ? '700 7px' : '700 7.5px') + ' -apple-system,sans-serif';
+    const chipH = compact ? 12 : 14;
+    const hitChip = function (yy, cx, cw) {
+      if (yy < 2 || yy + chipH > h - 2) return true;
+      if (priceBand && yy < priceBand.y1 + 2 && yy + chipH > priceBand.y0 - 2) return true;
+      return chipHit(cx, yy, cw, chipH);
+    };
+    labels.sort(function (a, b) { return a.prio - b.prio; }).forEach(function (d) {
+      const y = py(d.price);
+      if (y === null || y < -2 || y > h + 2) return;
+      ctx.font = fsc;
+      const tw = ctx.measureText(d.txt).width;
+      const cw = Math.ceil(tw) + 10;
+      const cx = Math.max(2, rightEdge - cw - 4);
+      const y0 = Math.round(y) - chipH / 2;
+      let cy = y0;
+      if (hitChip(cy, cx, cw)) {
+        let placed = false;
+        for (let step = 1; step <= 10 && !placed; step++) {
+          const cand = [y0 - step * (chipH + 3), y0 + step * (chipH + 3)];
+          for (let q = 0; q < cand.length; q++) {
+            const yy = cand[q];
+            if (hitChip(yy, cx, cw)) continue;
+            if (step < 3 && spanHit(cx, yy, cw, chipH)) continue;
+            cy = yy; placed = true; break;
+          }
+        }
+        if (!placed) return;
+      }
+      chipRects.push({ x: cx, y: cy, w: cw, h: chipH });
+      roundRectPath(ctx, cx, cy, cw, chipH, chipH / 2);
+      ctx.fillStyle = d.style.fill;
+      ctx.fill();
+      ctx.strokeStyle = d.style.stroke;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.font = fsc;
+      ctx.fillStyle = d.style.ink;
+      ctx.fillText(d.txt, cx + 5, cy + chipH / 2 + (compact ? 2.4 : 2.7));
+    });
 
     /* 6) signal markers — placed first so SMC labels can dodge them on the same bar */
     const sigs = [];
@@ -329,14 +345,20 @@
     sigs.forEach(function (d) {
       const s = d.s, x = d.x, yp = d.yp;
       if (s.kind === 'BEST') {
-        /* compact rounded pill + short stem + anchor dot — no long balloon tails */
+        /* rounded chip (desktop: two lines BEST / BUY·SELL, compact: one letter) + short stem + anchor dot */
         const buy = s.side === 'buy';
-        const fs = compact ? '800 6.5px -apple-system,sans-serif' : '800 7.5px -apple-system,sans-serif';
+        const fs = '800 6.5px -apple-system,sans-serif';
         ctx.font = fs;
-        const label = compact ? (buy ? 'B' : 'S') : (buy ? 'BUY' : 'SELL');
-        const tw = ctx.measureText(label).width;
-        const bw = Math.ceil(tw) + (compact ? 7 : 10);
-        const bh = compact ? 11 : 14;
+        const labelTop = 'BEST';
+        const labelBot = buy ? 'BUY' : 'SELL';
+        let bw, bh;
+        if (compact) {
+          bw = Math.ceil(ctx.measureText(buy ? 'B' : 'S').width) + 7;
+          bh = 11;
+        } else {
+          bw = Math.ceil(Math.max(ctx.measureText(labelTop).width, ctx.measureText(labelBot).width)) + 10;
+          bh = 22;
+        }
         const gap = compact ? 4 : 6;
         let bx = x - bw / 2;
         let by = buy ? yp + gap : yp - gap - bh;
@@ -355,25 +377,30 @@
         }
         bx = Math.max(2, Math.min(rightEdge - bw - 2, bx));
         occAdd(s.i, by, by + bh);
-        const col = buy ? '#16c172' : '#e5484d';
+        const col = buy ? '#0fb37a' : '#e5484d';
         const ay = buy ? yp + 2 : yp - 2;          // anchor dot at the signal price
         ctx.beginPath();
         ctx.moveTo(x, ay);
         ctx.lineTo(x, buy ? by : by + bh);
-        ctx.strokeStyle = buy ? 'rgba(22,193,114,0.9)' : 'rgba(229,72,77,0.9)';
+        ctx.strokeStyle = buy ? 'rgba(15,179,122,0.9)' : 'rgba(229,72,77,0.9)';
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.beginPath();
-        ctx.arc(x, ay, 1.7, 0, Math.PI * 2);
+        ctx.arc(x, ay, 1.8, 0, Math.PI * 2);
         ctx.fillStyle = col;
         ctx.fill();
-        roundRectPath(ctx, bx, by, bw, bh, bh / 2);
+        roundRectPath(ctx, bx, by, bw, bh, compact ? bh / 2 : 4);
         ctx.fillStyle = col;
         ctx.fill();
         ctx.font = fs;
         ctx.fillStyle = '#fff';
         ctx.textAlign = 'center';
-        ctx.fillText(label, bx + bw / 2, by + bh / 2 + (compact ? 2.3 : 2.7));
+        if (compact) {
+          ctx.fillText(buy ? 'B' : 'S', bx + bw / 2, by + bh / 2 + 2.3);
+        } else {
+          ctx.fillText(labelTop, bx + bw / 2, by + 8.2);
+          ctx.fillText(labelBot, bx + bw / 2, by + 17.2);
+        }
         ctx.textAlign = 'left';
       } else if (s.kind === 'MAIN') {
         const cy = d.cy;
@@ -394,7 +421,7 @@
         ctx.beginPath();
         ctx.moveTo(x - r, cy - r); ctx.lineTo(x + r, cy + r);
         ctx.moveTo(x + r, cy - r); ctx.lineTo(x - r, cy + r);
-        ctx.strokeStyle = buy ? '#ff5fa2' : '#3b82f6';
+        ctx.strokeStyle = buy ? '#6aa7ff' : '#3b82f6';
         ctx.lineWidth = 1.8;
         ctx.stroke();
       }
@@ -455,6 +482,177 @@
     }
   }
 
+  /* ==================================================================
+     S5 overlay — Donchian breakout + ATR trailing stop (reference only)
+     ================================================================== */
+  function drawS5(ctx, d, candles, i0, i1, px, py, rightEdge, w, h, prec, compact) {
+    if (!d || !d.ready) return;
+    const n = candles.length;
+    /* Donchian entry channel: thin blue outer lines */
+    ['upper', 'lower'].forEach(function (k) {
+      const arr = d[k];
+      ctx.beginPath();
+      let st = false;
+      for (let i = Math.max(i0, 0); i <= Math.min(i1, n - 1); i++) {
+        if (arr[i] === null || arr[i] === undefined) continue;
+        const x = px(candles[i].time), y = py(arr[i]);
+        if (x === null || y === null) continue;
+        if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = 'rgba(77,127,255,0.58)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+    /* trailing stops (closed + live) */
+    const all = d.trails.concat(d.live ? [d.live] : []);
+    all.forEach(function (tr) {
+      if (tr.points.length < 2) return;
+      ctx.beginPath();
+      let st = false;
+      tr.points.forEach(function (pt) {
+        const x = px(candles[pt.i].time), y = py(pt.price);
+        if (x === null || y === null) return;
+        if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+      });
+      if (!st) return;
+      const lp = tr.points[tr.points.length - 1];
+      const lx = px(candles[lp.i].time), ly = py(lp.price);
+      if (!tr.ended && lx !== null && ly !== null && lx < rightEdge - 2) ctx.lineTo(rightEdge, ly);
+      ctx.strokeStyle = tr.dir === 1 ? 'rgba(38,166,154,0.92)' : 'rgba(239,83,80,0.92)';
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    });
+    /* signals: entry triangles, exit dots */
+    d.signals.forEach(function (s) {
+      if (s.i < i0 - 2 || s.i > i1 + 2) return;
+      const c = candles[s.i];
+      if (!c) return;
+      const x = px(c.time);
+      if (x === null) return;
+      const buy = s.side === 'buy';
+      if (s.kind === 'entry') {
+        const yb = py(buy ? c.low : c.high);
+        if (yb === null) return;
+        const y = buy ? yb + (compact ? 8 : 11) : yb - (compact ? 8 : 11);
+        const r = compact ? 3.5 : 4.5;
+        ctx.beginPath();
+        if (buy) { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r); ctx.lineTo(x - r, y + r); }
+        else { ctx.moveTo(x, y + r); ctx.lineTo(x + r, y - r); ctx.lineTo(x - r, y - r); }
+        ctx.closePath();
+        ctx.fillStyle = buy ? '#26a69a' : '#ef5350';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(19,23,34,0.9)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      } else {
+        const yp = py(s.price);
+        if (yp === null) return;
+        const y = buy ? yp + 8 : yp - 8;
+        ctx.beginPath();
+        ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = s.kind === 'trail' ? 'rgba(200,205,220,0.85)' : (buy ? '#26a69a' : '#ef5350');
+        ctx.fill();
+      }
+    });
+  }
+
+  /* ==================================================================
+     UltraRR squeeze-break overlay (reference only)
+     ================================================================== */
+  function drawSqz(ctx, d, candles, i0, i1, px, py, rightEdge, w, h, prec, compact) {
+    if (!d || !d.ready) return;
+    const n = candles.length;
+    /* squeeze dots (small purple marks above the time axis) */
+    for (let i = Math.max(i0, 0); i <= Math.min(i1, n - 1); i++) {
+      if (!d.squeeze[i]) continue;
+      const x = px(candles[i].time);
+      if (x === null) continue;
+      ctx.beginPath();
+      ctx.arc(x, h - 16, 1.7, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(179,136,255,0.85)';
+      ctx.fill();
+    }
+    /* faint Bollinger outer lines */
+    ['up', 'lo'].forEach(function (k) {
+      const arr = d.bb[k];
+      ctx.beginPath();
+      let st = false;
+      for (let i = Math.max(i0, 0); i <= Math.min(i1, n - 1); i++) {
+        if (arr[i] === null || arr[i] === undefined) continue;
+        const x = px(candles[i].time), y = py(arr[i]);
+        if (x === null || y === null) continue;
+        if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = 'rgba(179,136,255,0.32)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([3, 3]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    });
+    /* trailing stops */
+    const all = d.trails.concat(d.live ? [d.live] : []);
+    all.forEach(function (tr) {
+      if (tr.points.length < 2) return;
+      ctx.beginPath();
+      let st = false;
+      tr.points.forEach(function (pt) {
+        const x = px(candles[pt.i].time), y = py(pt.price);
+        if (x === null || y === null) return;
+        if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+      });
+      if (!st) return;
+      const lp = tr.points[tr.points.length - 1];
+      const lx = px(candles[lp.i].time), ly = py(lp.price);
+      if (!tr.ended && lx !== null && ly !== null && lx < rightEdge - 2) ctx.lineTo(rightEdge, ly);
+      ctx.strokeStyle = tr.dir === 1 ? 'rgba(38,166,154,0.92)' : 'rgba(239,83,80,0.92)';
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    });
+    /* entry arrows + exit dots */
+    d.signals.forEach(function (s) {
+      if (s.i < i0 - 2 || s.i > i1 + 2) return;
+      const c = candles[s.i];
+      if (!c) return;
+      const x = px(c.time);
+      if (x === null) return;
+      const buy = s.side === 'buy';
+      if (s.kind === 'entry') {
+        const yb = py(buy ? c.low : c.high);
+        if (yb === null) return;
+        const y = buy ? yb + (compact ? 8 : 11) : yb - (compact ? 8 : 11);
+        const r = compact ? 3.5 : 4.5;
+        ctx.beginPath();
+        if (buy) { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r); ctx.lineTo(x - r, y + r); }
+        else { ctx.moveTo(x, y + r); ctx.lineTo(x + r, y - r); ctx.lineTo(x - r, y - r); }
+        ctx.closePath();
+        ctx.fillStyle = buy ? '#26a69a' : '#ef5350';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(19,23,34,0.9)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      } else {
+        const yp = py(s.price);
+        if (yp === null) return;
+        const y = buy ? yp + 8 : yp - 8;
+        ctx.beginPath();
+        ctx.arc(x, y, 2.4, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(200,205,220,0.85)';
+        ctx.fill();
+      }
+    });
+  }
+
+  function tfShort(tf) {
+    return tf === '15m' ? '15' : tf === '5m' ? '5' : tf === '1m' ? '1' : tf;
+  }
+
+  const AIO_LAYERS = [
+    ['ch', '돈치안'], ['bg', '배경'], ['trail', '추적선'], ['best', 'BEST'], ['piv', '피벗'],
+    ['vp', '매물대'], ['smc', 'SMC'], ['ob', 'OB'], ['main', 'MAIN'], ['sub', 'SUB']
+  ];
+
   function toData(candles, values) {
     const out = [];
     for (let i = 0; i < values.length && i < candles.length; i++) {
@@ -469,7 +667,7 @@
       this.opts = opts;
       this.idx = opts.index || 0;
       this.sym = opts.sym || 'BTC';
-      this.tf = opts.tf || '5m';
+      this.tf = opts.tf || '15m';
       this.inds = ZT.normalizeInds(opts.inds);
       this.candles = [];
       this.lineSeries = [];
@@ -479,6 +677,8 @@
       this.pending = null;
       this.token = 0;
       this._raf = 0;
+      this._prec = 2;
+      this._indSig = '';
       this.build();
     }
 
@@ -487,35 +687,32 @@
       const self = this;
       const root = U.el('div', 'pane');
       root.dataset.idx = this.idx;
-      const meta = ZT.SYMBOLS[this.sym] || { color: '#8b94a6', glyph: '?' };
-
       root.innerHTML =
-        '<div class="pane-head">' +
-          '<button class="pane-sym" data-act="sym"><span class="ps-ico" style="background:' + hexA(meta.color, .16) +
-            ';color:' + meta.color + '">' + U.esc(meta.glyph) + '</span>' + U.esc(this.sym) + '<em>perp</em></button>' +
-          '<div class="tf-row">' +
-            ZT.TFS.map(function (t) {
-              return '<button data-tf="' + t.id + '"' + (t.id === self.tf ? ' class="on"' : '') + '>' + t.label + '</button>';
-            }).join('') +
-          '</div>' +
-          '<div class="pane-tools">' +
-            '<button class="ptool accent" data-act="ind" title="지표 매니저">★<span>지표</span><em class="ptool-n" data-indcount>0</em></button>' +
-            '<button class="ptool" data-act="shot" title="화면 캡처">⤓<span>저장</span></button>' +
-          '</div>' +
-        '</div>' +
         '<div class="chart-body">' +
-          '<div class="pane-legend"><span class="lg-ohlc"></span><span class="lg-chips"></span></div>' +
+          '<div class="pane-legend">' +
+            '<div class="lg-top">' +
+              '<span class="lg-sym"></span>' +
+              '<span class="lg-ohlc"></span>' +
+              '<button class="lg-regime" hidden></button>' +
+            '</div>' +
+            '<div class="lg-vol"></div>' +
+            '<div class="lg-indlist"></div>' +
+            '<div class="lg-chiprow"></div>' +
+          '</div>' +
           '<div class="chart-host"></div>' +
           '<canvas class="overlay-canvas"></canvas>' +
-          '<div class="pane-badge">ZETRO · FREE</div>' +
           '<div class="pane-empty">불러오는 중…</div>' +
         '</div>' +
         '<div class="subcharts empty"></div>';
 
       this.el = root;
       this.legendEl = root.querySelector('.pane-legend');
+      this.symEl = root.querySelector('.lg-sym');
       this.ohlcEl = root.querySelector('.lg-ohlc');
-      this.chipsEl = root.querySelector('.lg-chips');
+      this.volEl = root.querySelector('.lg-vol');
+      this.indListEl = root.querySelector('.lg-indlist');
+      this.chipRowEl = root.querySelector('.lg-chiprow');
+      this.regimeEl = root.querySelector('.lg-regime');
       this.bodyEl = root.querySelector('.chart-body');
       this.host = root.querySelector('.chart-host');
       this.canvas = root.querySelector('.overlay-canvas');
@@ -523,20 +720,66 @@
       this.subHost = root.querySelector('.subcharts');
       this.opts.container.appendChild(root);
 
-      root.querySelector('[data-act="sym"]').addEventListener('click', function () {
-        if (self.opts.onRequestSymbol) self.opts.onRequestSymbol(self);
-      });
-      root.querySelector('[data-act="ind"]').addEventListener('click', function () {
-        if (self.opts.onIndicators) self.opts.onIndicators(self);
-      });
-      root.querySelector('[data-act="shot"]').addEventListener('click', function () { self.snapshot(); });
-      U.$$('.tf-row button', root).forEach(function (b) {
-        b.addEventListener('click', function () { self.setTF(b.dataset.tf, true); });
+      /* legend 1-tap actions: ▾ fold · 👁 hide/show · ⚙ settings · ✕ remove · AIO layer chips */
+      this.legendEl.addEventListener('click', function (e) {
+        const reg = e.target.closest('.lg-regime');
+        if (reg) { self.showRegimeInfo(); return; }
+        const fold = e.target.closest('[data-fold]');
+        if (fold) { self.toggleIndFold(fold.dataset.fold); return; }
+        const eye = e.target.closest('[data-eye]');
+        if (eye) { self.toggleIndOn(eye.dataset.eye); return; }
+        const gear = e.target.closest('[data-gear]');
+        if (gear) { if (self.opts.onIndicators) self.opts.onIndicators(self, gear.dataset.gear); return; }
+        const del = e.target.closest('[data-del]');
+        if (del) { self.removeInd(del.dataset.del); return; }
+        const layer = e.target.closest('[data-layer]');
+        if (layer) { self.toggleAioLayer(layer.dataset.layer, layer.dataset.ind); return; }
       });
 
       this.makeChart();
       this.bindCanvas();
-      this.updateIndBadge();
+    }
+
+    /* ---------------- legend actions ---------------- */
+    indsChanged() {
+      if (this.opts.onIndsChanged) this.opts.onIndsChanged(this);
+      else { this.rebuildSeries(); this.recompute(); this.scheduleDraw(); }
+    }
+    toggleIndOn(id) {
+      const inst = this.inds.filter(function (i) { return i.id === id; })[0];
+      if (!inst) return;
+      inst.on = !inst.on;
+      U.beep(inst.on ? 880 : 520, 0.05, 0.02);
+      this.indsChanged();
+    }
+    toggleIndFold(id) {
+      const inst = this.inds.filter(function (i) { return i.id === id; })[0];
+      if (!inst) return;
+      inst.fold = !inst.fold;
+      this.indsChanged();
+    }
+    removeInd(id) {
+      this.inds = this.inds.filter(function (i) { return i.id !== id; });
+      this.indsChanged();
+      U.toast('지표 삭제', '차트에서 지표를 제거했습니다.', '', 2000);
+    }
+    toggleAioLayer(key, id) {
+      const inst = this.inds.filter(function (i) { return i.id === id; })[0] ||
+        this.inds.filter(function (i) { return i.type === 'aio'; })[0];
+      if (!inst) return;
+      inst.params[key] = inst.params[key] ? 0 : 1;
+      U.beep(inst.params[key] ? 880 : 520, 0.05, 0.02);
+      this.indsChanged();
+    }
+    showRegimeInfo() {
+      const r = this.calc && this.calc.aw;
+      if (!r) { U.toast('AW 국면', 'BTC 1D 국면 데이터를 아직 불러오지 못했습니다.'); return; }
+      const txt = r.state === 'BULL' ? '상승 국면 — 추세 추종에 유리, 숏 진입 주의'
+        : r.state === 'BEAR' ? '하락 국면 — 롱 진입 주의'
+        : '횡보 국면 — 돌파 신호 신뢰도 낮음';
+      U.toast('AW 국면 · ' + r.state,
+        txt + '<br>BTC 1D · EMA' + r.fast + ' ' + U.fmtPrice(r.emaFast, 0) + ' / EMA' + r.slow + ' ' + U.fmtPrice(r.emaSlow, 0) +
+        ' · ADX ' + (r.adx === null || r.adx === undefined ? '—' : r.adx.toFixed(1)) + ' (기준 ' + r.adxMin + ') · 참고용', '', 6500);
     }
 
     makeChart() {
@@ -546,42 +789,43 @@
         return;
       }
       const small = (window.innerWidth || 1024) <= 880;
+      const self = this;
       this.chart = LC.createChart(this.host, {
         width: this.host.clientWidth || 600,
         height: this.host.clientHeight || 400,
         layout: {
-          background: { type: 'solid', color: '#0b0e14' },
-          textColor: '#93a0b8',
+          background: { type: 'solid', color: '#131722' },
+          textColor: '#787b86',
           fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif',
           fontSize: small ? 10 : 11,
           attributionLogo: false
         },
         grid: {
-          vertLines: { color: small ? '#0f131b' : '#10141c' },
-          horzLines: { color: small ? '#0f131b' : '#10141c' }
+          vertLines: { color: '#1b202b' },
+          horzLines: { color: '#1f2430' }
         },
         rightPriceScale: {
-          borderColor: '#232936',
-          scaleMargins: small ? { top: 0.12, bottom: 0.20 } : { top: 0.09, bottom: 0.20 },
+          borderColor: '#2a2e39',
+          scaleMargins: small ? { top: 0.13, bottom: 0.20 } : { top: 0.10, bottom: 0.20 },
           entireTextOnly: true,
           ticksVisible: !small
         },
         timeScale: {
-          borderColor: '#232936',
+          borderColor: '#2a2e39',
           timeVisible: true,
           secondsVisible: false,
-          rightOffset: small ? 6 : 4,
+          rightOffset: small ? 6 : 5,
           barSpacing: 6,
           minBarSpacing: 1.2
         },
         crosshair: {
           mode: LC.CrosshairMode.Normal,
-          vertLine: { color: '#4a5568', width: 1, style: 2, labelBackgroundColor: '#2a3244' },
-          horzLine: { color: '#4a5568', width: 1, style: 2, labelBackgroundColor: '#2a3244' }
+          vertLine: { color: '#4a5568', width: 1, style: 2, labelBackgroundColor: '#363a45' },
+          horzLine: { color: '#4a5568', width: 1, style: 2, labelBackgroundColor: '#363a45' }
         },
         handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
         handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
-        localization: { priceFormatter: function (p) { return U.fmtPrice(p, 2); } }
+        localization: { priceFormatter: function (p) { return U.fmtPrice(p, self._prec || 2); } }
       });
 
       this.candleSeries = this.chart.addCandlestickSeries({
@@ -602,7 +846,6 @@
         drawTicks: false
       });
 
-      const self = this;
       this.chart.timeScale().subscribeVisibleLogicalRangeChange(function (r) {
         self.scheduleDraw();
         self.syncSubRange(r, null);
@@ -633,40 +876,28 @@
       this.subs.forEach(function (s) {
         const sw = s.host.clientWidth, sh = s.host.clientHeight;
         if (sw && sh) s.chart.applyOptions({ width: sw, height: sh });
-      });
+        this.drawSubOverlay(s);
+      }, this);
       this.scheduleDraw();
     }
 
     /* ---------------- indicator set ---------------- */
     setInds(list) {
       this.inds = ZT.normalizeInds(list);
+      this._indSig = '';
       this.rebuildSeries();
-      this.updateIndBadge();
       this.recompute();
       this.scheduleDraw();
     }
 
-    updateIndBadge() {
-      const n = this.inds.filter(function (i) { return i.on; }).length;
-      const badge = this.el.querySelector('[data-indcount]');
-      if (badge) badge.textContent = n;
-      const btn = this.el.querySelector('[data-act="ind"]');
-      if (btn) {
-        btn.classList.toggle('off', n === 0);
-        btn.title = '지표 매니저 — ' + n + '개 켜짐';
-      }
+    refreshLegend() {
+      this.updateLegend();
     }
 
     /* ---------------- data ---------------- */
     setSymbol(sym) {
       this.sym = sym;
       this.drawings = this.loadDrawings();
-      const meta = ZT.SYMBOLS[sym] || { color: '#8b94a6', glyph: '?' };
-      const b = this.el.querySelector('[data-act="sym"]');
-      if (b) {
-        b.innerHTML = '<span class="ps-ico" style="background:' + hexA(meta.color, .16) + ';color:' + meta.color + '">' +
-          U.esc(meta.glyph) + '</span>' + U.esc(sym) + '<em>perp</em>';
-      }
       this.pending = null;
       this.load();
     }
@@ -674,9 +905,6 @@
     setTF(tf, notify) {
       if (this.tf === tf) return;
       this.tf = tf;
-      U.$$('.tf-row button', this.el).forEach(function (b) {
-        b.classList.toggle('on', b.dataset.tf === tf);
-      });
       this.drawings = this.loadDrawings();
       this.pending = null;
       this.load();
@@ -696,6 +924,7 @@
         self.emptyEl.style.display = 'none';
         if (rows.length) {
           const prec = precisionFor(rows[rows.length - 1].close);
+          self._prec = prec;
           try {
             self.candleSeries.applyOptions({
               priceFormat: { type: 'price', precision: prec, minMove: Math.pow(10, -prec) }
@@ -725,7 +954,7 @@
         return {
           time: c.time,
           value: c.volume || 0,
-          color: c.close >= c.open ? 'rgba(38,166,154,.42)' : 'rgba(239,83,80,.42)'
+          color: c.close >= c.open ? 'rgba(38,166,154,.35)' : 'rgba(239,83,80,.35)'
         };
       });
       this.volSeries.setData(vols);
@@ -747,7 +976,7 @@
         this.candleSeries.update(last);
         this.volSeries.update({
           time: last.time, value: last.volume || 0,
-          color: last.close >= last.open ? 'rgba(38,166,154,.42)' : 'rgba(239,83,80,.42)'
+          color: last.close >= last.open ? 'rgba(38,166,154,.35)' : 'rgba(239,83,80,.35)'
         });
       } else {
         return;
@@ -765,7 +994,10 @@
       if (!this.candles.length) return;
       const self = this;
       const closes = this.closes;
-      const calc = { ma: {}, bb: {}, cloud: null, sr: [], whales: [], fvgs: [], signals: [], aio: null, atr: ZT.Ind.atr(this.candles, 14) };
+      const calc = {
+        ma: {}, vwma: {}, bb: {}, cloud: null, sr: [], whales: [], fvgs: [], signals: [],
+        aio: null, aw: null, s5: null, sqz: null, atr: ZT.Ind.atr(this.candles, 14)
+      };
       const seen = {};
 
       this.inds.forEach(function (inst) {
@@ -777,6 +1009,7 @@
         const p = inst.params || {};
         if (inst.type === 'ema') calc.ma[inst.id] = ZT.Ind.ema(closes, p.period);
         else if (inst.type === 'sma') calc.ma[inst.id] = ZT.Ind.sma(closes, p.period);
+        else if (inst.type === 'vwma') calc.vwma[inst.id] = ZT.Ind.vwma(self.candles, p.period);
         else if (inst.type === 'bb') calc.bb[inst.id] = ZT.Ind.bbands(closes, p.period, p.mult);
         else if (inst.type === 'cloud') {
           calc.cloud = {
@@ -799,6 +1032,12 @@
             ch: p.ch, piv: p.piv, bg: p.bg, trail: p.trail, smc: p.smc, ob: p.ob,
             best: p.best, main: p.main, sub: p.sub, vp: p.vp
           });
+        } else if (inst.type === 'aw') {
+          calc.aw = ZT.Regime ? ZT.Regime.get(p) : null;
+        } else if (inst.type === 's5') {
+          calc.s5 = ZT.Ind.s5(self.candles, p);
+        } else if (inst.type === 'sqz') {
+          calc.sqz = ZT.Ind.squeezeBreak(self.candles, p);
         }
       });
 
@@ -809,7 +1048,7 @@
       this.updateLegend();
     }
 
-    /* ---------------- line series (EMA / SMA / BB) ---------------- */
+    /* ---------------- line series (EMA / SMA / VWMA / BB) ---------------- */
     rebuildSeries() {
       if (!this.chart) return;
       const chart = this.chart;
@@ -820,16 +1059,17 @@
       const self = this;
       this.inds.forEach(function (inst) {
         if (!inst.on) return;
-        if (inst.type === 'ema' || inst.type === 'sma') {
+        if (inst.type === 'ema' || inst.type === 'sma' || inst.type === 'vwma') {
+          const width = inst.type === 'vwma' ? 2.4 : 1.4;
           self.lineSeries.push({
-            inst: inst, kind: 'ma',
-            series: chart.addLineSeries(lineOpts(inst.color, 1.4))
+            inst: inst, kind: inst.type === 'vwma' ? 'vwma' : 'ma',
+            series: chart.addLineSeries(lineOpts(inst.color, width))
           });
         } else if (inst.type === 'bb') {
           ['up', 'mid', 'lo'].forEach(function (k) {
             self.lineSeries.push({
               inst: inst, kind: k,
-              series: chart.addLineSeries(lineOpts(hexA(inst.color, k === 'mid' ? 1 : 0.75), k === 'mid' ? 1 : 1, k !== 'mid'))
+              series: chart.addLineSeries(lineOpts(hexA(inst.color, k === 'mid' ? 0.9 : 0.55), k === 'mid' ? 1 : 1, k !== 'mid'))
             });
           });
         }
@@ -844,13 +1084,14 @@
         const inst = s.inst;
         let arr = null;
         if (s.kind === 'ma') arr = this.calc.ma[inst.id];
+        else if (s.kind === 'vwma') arr = this.calc.vwma[inst.id];
         else if (this.calc.bb[inst.id]) arr = this.calc.bb[inst.id][s.kind];
         if (!arr) return;
         try { s.series.setData(toData(candles, arr)); } catch (e) { /* ignore */ }
       }, this);
     }
 
-    /* ---------------- sub charts (RSI / MACD) ---------------- */
+    /* ---------------- sub charts (RSI / MACD / Stochastic) ---------------- */
     updateSubcharts() {
       const need = this.inds.filter(function (i) {
         return i.on && TYPES[i.type] && TYPES[i.type].kind === 'sub';
@@ -864,26 +1105,42 @@
       }
       if (!this.candles.length) return;
       const closes = this.closes;
+      const pane = this;
       this.subs.forEach(function (s) {
         const inst = s.inst, p = inst.params || {};
         if (inst.type === 'rsi') {
           const vals = ZT.Ind.rsi(closes, p.period);
-          s.series.setData(toData(this.candles, vals));
+          s.series.setData(toData(pane.candles, vals));
           const last = vals[vals.length - 1];
-          s.valEl.textContent = last === null || last === undefined ? '—' : last.toFixed(1);
-          s.valEl.style.color = last >= 70 ? '#ff6b6b' : last <= 30 ? '#2ee6c5' : '#a3abbb';
+          s.lastVal = last === null || last === undefined ? '—' : last.toFixed(1);
+          s.valEl.textContent = s.lastVal;
+          s.valEl.style.color = last >= 70 ? '#26a69a' : last <= 30 ? '#ef5350' : '#787b86';
+          s.values = vals; s.candles = pane.candles;
+        } else if (inst.type === 'stoch') {
+          const st = ZT.Ind.stochastic(pane.candles, p.k, p.kSmooth, p.dSmooth);
+          s.kSeries.setData(toData(pane.candles, st.k));
+          s.dSeries.setData(toData(pane.candles, st.d));
+          const kv = st.k[st.k.length - 1], dv = st.d[st.d.length - 1];
+          const kt = kv === null || kv === undefined ? '—' : kv.toFixed(1);
+          const dt = dv === null || dv === undefined ? '—' : dv.toFixed(1);
+          s.lastVal = kt + ' / ' + dt;
+          s.valEl.textContent = s.lastVal;
+          s.valEl.style.color = '#787b86';
+          s.kVals = st.k; s.dVals = st.d; s.candles = pane.candles;
         } else if (inst.type === 'macd') {
           const m = ZT.Ind.macd(closes, p.fast, p.slow, p.signal);
-          s.hist.setData(toData(this.candles, m.hist).map(function (pt) {
+          s.hist.setData(toData(pane.candles, m.hist).map(function (pt) {
             return { time: pt.time, value: pt.value, color: pt.value >= 0 ? 'rgba(38,166,154,.55)' : 'rgba(239,83,80,.55)' };
           }));
-          s.line.setData(toData(this.candles, m.line));
-          s.signal.setData(toData(this.candles, m.signal));
+          s.line.setData(toData(pane.candles, m.line));
+          s.signal.setData(toData(pane.candles, m.signal));
           const last = m.line[m.line.length - 1];
-          s.valEl.textContent = last === null || last === undefined ? '—' : (last >= 0 ? '+' : '') + last.toPrecision(3);
-          s.valEl.style.color = last >= 0 ? '#2ee6c5' : '#ff6b6b';
+          s.lastVal = last === null || last === undefined ? '—' : (last >= 0 ? '+' : '') + last.toPrecision(3);
+          s.valEl.textContent = s.lastVal;
+          s.valEl.style.color = last >= 0 ? '#26a69a' : '#ef5350';
         }
-      }, this);
+        pane.drawSubOverlay(s);
+      });
     }
 
     buildSubcharts(need) {
@@ -903,45 +1160,51 @@
         const wrap = U.el('div', 'subchart');
         const head = U.el('div', 'sc-head');
         const p = inst.params || {};
-        const label = inst.type === 'rsi'
-          ? 'RSI ' + p.period
-          : 'MACD ' + p.fast + ' / ' + p.slow + ' / ' + p.signal;
-        head.innerHTML = '<b style="color:' + inst.color + '">' + label + '</b><span class="sc-val">—</span>';
+        let label;
+        if (inst.type === 'rsi') label = 'RSI ' + p.period;
+        else if (inst.type === 'stoch') label = '스토캐스틱 ' + p.k + ' ' + p.kSmooth + ' ' + p.dSmooth;
+        else label = 'MACD ' + p.fast + ' ' + p.slow + ' ' + p.signal;
+        const accent = inst.type === 'stoch' ? '#2962ff' : inst.color;
+        head.innerHTML = '<b style="color:' + accent + '">' + U.esc(label) + '</b><span class="sc-val">—</span>';
+        const hostWrap = U.el('div', 'sc-host-wrap');
         const host = U.el('div', 'sc-host');
+        const canvas = U.el('canvas', 'sc-canvas');
+        hostWrap.appendChild(host);
+        hostWrap.appendChild(canvas);
         wrap.appendChild(head);
-        wrap.appendChild(host);
+        wrap.appendChild(hostWrap);
         self.subHost.appendChild(wrap);
 
         const chart = LC.createChart(host, {
           width: host.clientWidth || 300,
           height: host.clientHeight || 80,
           layout: {
-            background: { type: 'solid', color: '#0b0e14' },
-            textColor: '#93a0b8',
+            background: { type: 'solid', color: '#131722' },
+            textColor: '#787b86',
             fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif',
-            fontSize: 10,
+            fontSize: 9,
             attributionLogo: false
           },
-          grid: { vertLines: { color: '#10141c' }, horzLines: { color: '#0f131b' } },
+          grid: { vertLines: { color: '#1b202b' }, horzLines: { color: '#1f2430' } },
           rightPriceScale: {
-            borderColor: '#232936', entireTextOnly: true, ticksVisible: false,
-            scaleMargins: { top: 0.12, bottom: 0.12 }
+            borderColor: '#2a2e39', entireTextOnly: true, ticksVisible: true,
+            scaleMargins: { top: 0.14, bottom: 0.14 }
           },
-          timeScale: { borderColor: '#232936', timeVisible: true, secondsVisible: false, rightOffset: 4, barSpacing: 6, visible: false },
+          timeScale: { borderColor: '#2a2e39', timeVisible: true, secondsVisible: false, rightOffset: 5, barSpacing: 6, visible: false },
           crosshair: {
             mode: LC.CrosshairMode.Normal,
-            vertLine: { color: '#4a5568', width: 1, style: 2, labelBackgroundColor: '#2a3244' },
-            horzLine: { color: '#4a5568', width: 1, style: 2, labelBackgroundColor: '#2a3244' }
+            vertLine: { color: '#4a5568', width: 1, style: 2, labelBackgroundColor: '#363a45' },
+            horzLine: { color: '#4a5568', width: 1, style: 2, labelBackgroundColor: '#363a45' }
           },
           handleScroll: { mouseWheel: false, pressedMouseMove: false, horzTouchDrag: false, vertTouchDrag: false },
           handleScale: false
         });
 
-        const sub = { inst: inst, chart: chart, host: host, valEl: head.querySelector('.sc-val') };
+        const sub = { inst: inst, chart: chart, host: host, canvas: canvas, valEl: head.querySelector('.sc-val'), lastVal: '—' };
         if (inst.type === 'rsi') {
-          const series = chart.addLineSeries(lineOpts(inst.color, 1.3));
-          series.createPriceLine({ price: 70, color: 'rgba(239,83,80,.6)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' });
-          series.createPriceLine({ price: 30, color: 'rgba(38,166,154,.6)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' });
+          const series = chart.addLineSeries(lineOpts(inst.color, 1.25));
+          series.createPriceLine({ price: 70, color: 'rgba(120,130,150,.55)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' });
+          series.createPriceLine({ price: 30, color: 'rgba(120,130,150,.55)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' });
           try {
             chart.priceScale('right').applyOptions({
               autoScale: false,
@@ -949,9 +1212,22 @@
             });
           } catch (e) { /* ignore */ }
           sub.series = series;
+        } else if (inst.type === 'stoch') {
+          const ks = chart.addLineSeries(lineOpts('#2962ff', 1.25));
+          const ds = chart.addLineSeries(lineOpts('#ff9800', 1.25));
+          [80, 20].forEach(function (v) {
+            ks.createPriceLine({ price: v, color: 'rgba(120,130,150,.55)', lineWidth: 1, lineStyle: 2, axisLabelVisible: false, title: '' });
+          });
+          try {
+            chart.priceScale('right').applyOptions({
+              autoScale: false,
+              autoscaleInfoProvider: function () { return { priceRange: { minValue: 0, maxValue: 100 } }; }
+            });
+          } catch (e) { /* ignore */ }
+          sub.kSeries = ks; sub.dSeries = ds; sub.series = ks;
         } else {
           sub.hist = chart.addHistogramSeries({ priceScaleId: 'right', priceLineVisible: false, lastValueVisible: false });
-          sub.line = chart.addLineSeries(lineOpts(inst.color, 1.3));
+          sub.line = chart.addLineSeries(lineOpts(inst.color, 1.25));
           sub.signal = chart.addLineSeries(lineOpts('#ffb23f', 1.1));
           sub.series = sub.line;
         }
@@ -968,6 +1244,80 @@
       this.resize();
     }
 
+    /* shading bands on the sub charts: RSI 30~70 band + >70 green highlight, Stochastic 20~80 band */
+    drawSubOverlay(sub) {
+      if (!sub || !sub.canvas || !sub.chart) return;
+      const type = sub.inst.type;
+      if (type !== 'rsi' && type !== 'stoch') return;
+      const cv = sub.canvas;
+      const w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+        cv.width = Math.round(w * dpr);
+        cv.height = Math.round(h * dpr);
+        cv.style.width = w + 'px';
+        cv.style.height = h + 'px';
+      }
+      const ctx = cv.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      let pw = 0;
+      try { pw = sub.chart.priceScale('right').width(); } catch (e) { pw = 0; }
+      const rightEdge = w - pw - 1;
+      const series = sub.series;
+      const py = function (v) {
+        const c = series.priceToCoordinate(v);
+        return c === null || c === undefined ? null : c;
+      };
+      const ts = sub.chart.timeScale();
+      const candles = sub.candles || this.candles;
+      const barRect = function (i) {
+        if (!candles[i]) return null;
+        const x = ts.timeToCoordinate(candles[i].time);
+        if (x === null || x === undefined) return null;
+        let half = 3;
+        const xn = i + 1 < candles.length ? ts.timeToCoordinate(candles[i + 1].time) : null;
+        if (xn !== null && xn !== undefined) half = Math.abs(xn - x) / 2;
+        return { x: x - half, w: Math.max(1, half * 2) };
+      };
+      if (type === 'rsi') {
+        const y70 = py(70), y30 = py(30);
+        if (y70 === null || y30 === null) return;
+        /* 30~70 band: subtle tint; 70+ green fill; 30- red fill */
+        ctx.fillStyle = 'rgba(120,130,150,0.085)';
+        ctx.fillRect(0, Math.min(y70, y30), rightEdge, Math.abs(y30 - y70));
+        const vals = sub.values || [];
+        const range = ts.getVisibleLogicalRange();
+        if (range) {
+          const i0 = Math.max(0, Math.floor(range.from));
+          const i1 = Math.min(vals.length - 1, Math.ceil(range.to));
+          for (let i = i0; i <= i1; i++) {
+            const v = vals[i];
+            if (v === null || v === undefined) continue;
+            const rc = barRect(i);
+            if (!rc || rc.x + rc.w < 0 || rc.x > rightEdge) continue;
+            if (v > 70) {
+              const yv = py(Math.min(v, 100));
+              if (yv === null) continue;
+              ctx.fillStyle = 'rgba(38,166,154,0.40)';
+              ctx.fillRect(rc.x, yv, rc.w, y70 - yv);
+            } else if (v < 30) {
+              const yv = py(Math.max(v, 0));
+              if (yv === null) continue;
+              ctx.fillStyle = 'rgba(239,83,80,0.28)';
+              ctx.fillRect(rc.x, y30, rc.w, yv - y30);
+            }
+          }
+        }
+      } else {
+        const y80 = py(80), y20 = py(20);
+        if (y80 === null || y20 === null) return;
+        ctx.fillStyle = 'rgba(120,130,150,0.10)';
+        ctx.fillRect(0, Math.min(y80, y20), rightEdge, Math.abs(y20 - y80));
+      }
+    }
+
     syncSubRange(range, from) {
       if (!range || this._syncing) return;
       this._syncing = true;
@@ -980,6 +1330,10 @@
       }
       this._syncing = false;
       this.scheduleDraw();
+      const self = this;
+      requestAnimationFrame(function () {
+        self.subs.forEach(function (s) { self.drawSubOverlay(s); });
+      });
     }
 
     /* ---------------- markers / legend ---------------- */
@@ -990,7 +1344,7 @@
         marks.push({
           time: s.time,
           position: s.side === 'long' ? 'belowBar' : 'aboveBar',
-          color: s.side === 'long' ? '#2ee6c5' : '#ff6b6b',
+          color: s.side === 'long' ? '#26a69a' : '#ef5350',
           shape: s.side === 'long' ? 'arrowUp' : 'arrowDown',
           text: s.side === 'long' ? 'L' : 'S',
           size: 1
@@ -1010,83 +1364,182 @@
       try { this.candleSeries.setMarkers(marks); } catch (e) { /* ignore */ }
     }
 
-    updateLegend() {
-      if (!this.candles.length || !this.calc) return;
-      const c = this.candles[this.candles.length - 1];
-      const prev = this.candles[this.candles.length - 2] || c;
-      const chg = prev.close ? ((c.close - prev.close) / prev.close) * 100 : 0;
-      const cls = chg >= 0 ? 'up' : 'down';
-      const prec = precisionFor(c.close);
+    indTitle(inst) {
+      const p = inst.params || {};
+      switch (inst.type) {
+        case 'ema': return 'EMA ' + p.period;
+        case 'sma': return 'SMA ' + p.period;
+        case 'vwma': return 'VWMA ' + p.period;
+        case 'bb': return 'BB ' + p.period + ' ' + p.mult;
+        case 'cloud': return 'Cloud ' + p.fast + '/' + p.slow + '/' + p.base;
+        case 'scalp': return 'Scalp · 감도 ' + p.sens;
+        case 'sr': return '지지·저항';
+        case 'whale': return 'Whale ×' + p.mult;
+        case 'fvg': return 'ICT FVG';
+        case 'rsi': return 'RSI ' + p.period;
+        case 'macd': return 'MACD ' + p.fast + ' ' + p.slow + ' ' + p.signal;
+        case 'stoch': return '스토캐스틱 ' + p.k + ' ' + p.kSmooth + ' ' + p.dSmooth;
+        case 'aio': return '통합지표 ' + p.period + ' · ATR ' + p.atr + ' ×' + p.mult;
+        case 'aw': return 'AW 국면 EMA' + p.fast + '/' + p.slow + ' ADX' + p.adx;
+        case 's5': return 'S5 돈치안 ' + p.entry + '/' + p.exit + ' · ATR×' + p.mult;
+        case 'sqz': return 'UltraRR BB' + p.bb + ' KC' + p.kc + '×' + p.kcMult + ' · ATR×' + p.trailMult;
+        default: return inst.type;
+      }
+    }
+
+    indValue(inst, li, prec) {
+      const self = this;
+      const calc = this.calc;
+      switch (inst.type) {
+        case 'ema':
+        case 'sma': {
+          const arr = calc.ma[inst.id];
+          return arr && arr[li] !== null && arr[li] !== undefined ? U.fmtPrice(arr[li], prec) : '—';
+        }
+        case 'vwma': {
+          const arr = calc.vwma[inst.id];
+          return arr && arr[li] !== null && arr[li] !== undefined ? U.fmtPrice(arr[li], prec) : '—';
+        }
+        case 'bb': {
+          const b = calc.bb[inst.id];
+          return b && b.mid[li] !== null && b.mid[li] !== undefined ? U.fmtPrice(b.mid[li], prec) : '—';
+        }
+        case 'cloud': {
+          const cl = calc.cloud;
+          return cl && cl.fast[li] !== null && cl.slow[li] !== null ? (cl.fast[li] >= cl.slow[li] ? '▲ 상승' : '▼ 하락') : '—';
+        }
+        case 'sr': return calc.sr.length + '개';
+        case 'whale': return calc.whales.length ? calc.whales.length + '개' : '—';
+        case 'fvg': return calc.fvgs.length + '개';
+        case 'scalp': {
+          const last = calc.signals.length ? calc.signals[calc.signals.length - 1] : null;
+          const fresh = last && (li - last.i) <= 3 ? last : null;
+          return fresh ? (fresh.side === 'long' ? '▲ LONG' : '▼ SHORT') : '대기';
+        }
+        case 'rsi':
+        case 'macd':
+        case 'stoch': {
+          const s = this.subs.filter(function (x) { return x.inst.id === inst.id; })[0];
+          return s && s.lastVal ? s.lastVal : '—';
+        }
+        case 'aio': {
+          const a = calc.aio;
+          if (!a || !a.ready) return '—';
+          const last = a.last;
+          const fresh = last && (a.closedEnd - last.i) <= 3 ? last : null;
+          return (a.dir === 1 ? '▲ 상승' : '▼ 하락') + (fresh ? ' · ' + fresh.kind + ' ' + (fresh.side === 'buy' ? 'BUY' : 'SELL') : '');
+        }
+        case 'aw': {
+          const r = calc.aw;
+          return r ? r.state : '대기';
+        }
+        case 's5': {
+          const d = calc.s5;
+          if (!d || !d.ready) return '—';
+          if (d.pos) return (d.pos.dir === 1 ? '▲ LONG' : '▼ SHORT') + ' · 추적 ' + U.fmtPrice(d.pos.stop, prec);
+          return '대기';
+        }
+        case 'sqz': {
+          const d = calc.sqz;
+          if (!d || !d.ready) return '—';
+          if (d.pos) return (d.pos.dir === 1 ? '▲ LONG' : '▼ SHORT') + ' · 추적 ' + U.fmtPrice(d.pos.stop, prec);
+          return '대기';
+        }
+        default: return '';
+      }
+    }
+
+    renderOHLC(c, prev, prec) {
+      if (!this.ohlcEl) return;
+      const chgP = prev && prev.close ? ((c.close - prev.close) / prev.close) * 100 : 0;
+      const cls = c.close >= c.open ? 'up' : 'down';
+      const chgCls = chgP > 0 ? 'up' : chgP < 0 ? 'down' : '';
       this.ohlcEl.innerHTML =
         '<i>O</i><b>' + U.fmtPrice(c.open, prec) + '</b>' +
         '<i>H</i><b>' + U.fmtPrice(c.high, prec) + '</b>' +
         '<i>L</i><b>' + U.fmtPrice(c.low, prec) + '</b>' +
         '<i>C</i><b class="' + cls + '">' + U.fmtPrice(c.close, prec) + '</b>' +
-        '<b class="' + cls + '">' + U.fmtPct(chg) + '</b>';
+        '<b class="' + chgCls + '">' + U.fmtPct(chgP) + '</b>';
+    }
 
+    updateLegend() {
+      if (!this.candles.length || !this.calc) return;
+      const c = this.candles[this.candles.length - 1];
+      const prev = this.candles[this.candles.length - 2] || c;
       const li = this.candles.length - 1;
-      const chips = [];
-      this.inds.forEach(function (inst) {
-        if (!inst.on) return;
-        const def = TYPES[inst.type];
-        if (!def || def.kind === 'sub') return;
-        const p = inst.params || {};
-        let name = '', val = '';
-        if (inst.type === 'ema' || inst.type === 'sma') {
-          const arr = this.calc.ma[inst.id];
-          name = (inst.type === 'ema' ? 'EMA' : 'SMA') + p.period;
-          val = arr ? U.fmtPrice(arr[li], prec) : '—';
-        } else if (inst.type === 'bb') {
-          const b = this.calc.bb[inst.id];
-          name = 'BB' + p.period;
-          val = b && b.mid[li] !== null ? U.fmtPrice(b.mid[li], prec) : '—';
-        } else if (inst.type === 'cloud' && this.calc.cloud) {
-          const cl = this.calc.cloud;
-          name = 'EMA' + p.fast + '/' + p.slow;
-          val = cl.fast[li] !== null && cl.slow[li] !== null
-            ? (cl.fast[li] >= cl.slow[li] ? '▲ 상승' : '▼ 하락')
-            : '—';
-        } else if (inst.type === 'sr') {
-          name = 'S/R';
-          val = this.calc.sr.length + '개';
-        } else if (inst.type === 'whale') {
-          const v = this.calc.whales.length;
-          name = 'Vol';
-          val = v ? v + '개' : '—';
-        } else if (inst.type === 'fvg') {
-          name = 'FVG';
-          val = this.calc.fvgs.length + '개';
-        } else if (inst.type === 'scalp') {
-          const last = this.calc.signals.length ? this.calc.signals[this.calc.signals.length - 1] : null;
-          const fresh = last && (li - last.i) <= 3 ? last : null;
-          name = 'Signal';
-          val = fresh ? (fresh.side === 'long' ? '▲ LONG' : '▼ SHORT') : '대기';
-        } else if (inst.type === 'aio' && this.calc.aio && this.calc.aio.ready) {
-          const aio = this.calc.aio;
-          const last = aio.last;
-          const fresh = last && (aio.closedEnd - last.i) <= 3 ? last : null;
-          name = '통합';
-          val = (aio.dir === 1 ? '▲ 상승' : '▼ 하락') +
-            (fresh ? ' · ' + fresh.kind + ' ' + (fresh.side === 'buy' ? 'BUY' : 'SELL') : '');
-        }
-        if (!name) return;
-        const vcls = /▲/.test(val) ? 'up' : /▼/.test(val) ? 'down' : '';
-        chips.push('<span class="lg lg-chip' + (chips.length >= 3 ? ' lg-extra' : '') + '">' +
-          '<i>' + U.esc(name) + '</i><b class="' + vcls + '" style="color:' +
-          (vcls ? '' : inst.color) + '">' + U.esc(String(val)) + '</b></span>');
-      }, this);
+      const prec = precisionFor(c.close);
+      this._prec = prec;
+      const venue = ZT.Feed.venue === 'gate' ? 'Gate.io' : 'OKX';
+      if (this.symEl) this.symEl.textContent = this.sym + 'USDT.P · ' + tfShort(this.tf) + ' · ' + venue;
+      this.renderOHLC(c, prev, prec);
 
-      this.chipsEl.innerHTML = chips.join('');
-      if (ZT.onPaneData) ZT.onPaneData(this);
+      if (this.volEl) {
+        const up = c.close >= c.open;
+        this.volEl.innerHTML = '<i>볼륨</i><b>· ' + U.esc(this.sym) + '</b><span class="' + (up ? 'up' : 'down') + '">' + U.fmtCompact(c.volume || 0) + '</span>';
+      }
+
+      /* AW regime badge: shown only when the AW indicator is on and BTC 1D data is ready */
+      const awInst = this.inds.filter(function (i) { return i.type === 'aw' && i.on; })[0];
+      const reg = awInst && this.calc.aw ? this.calc.aw : null;
+      if (this.regimeEl) {
+        if (awInst && reg) {
+          this.regimeEl.hidden = false;
+          this.regimeEl.textContent = reg.state;
+          this.regimeEl.className = 'lg-regime ' + reg.state.toLowerCase();
+          this.regimeEl.title = 'AW 국면 (BTC 1D) — 클릭해서 설명';
+        } else {
+          this.regimeEl.hidden = true;
+        }
+      }
+
+      /* indicator rows — DOM rebuilt only when something structural changes */
+      const aioInst = this.inds.filter(function (i) { return i.type === 'aio'; })[0];
+      const sig = this.inds.map(function (i) {
+        return [i.id, i.type, i.on ? 1 : 0, i.fold ? 1 : 0, i.color, JSON.stringify(i.params)].join(':');
+      }).join('|') + '#' + (aioInst ? (aioInst.on ? 1 : 0) + ':' + (aioInst.fold ? 1 : 0) + ':' + aioInst.id : '-');
+      if (sig !== this._indSig) {
+        this._indSig = sig;
+        this.indListEl.innerHTML = this.inds.map(function (inst) {
+          return '<div class="lg-ind' + (inst.on ? '' : ' off') + (inst.fold ? ' folded' : '') + '" data-id="' + inst.id + '">' +
+            '<button class="li-btn li-fold" data-fold="' + inst.id + '" title="' + (inst.fold ? '펼치기' : '접기') + '">' + (inst.fold ? '▸' : '▾') + '</button>' +
+            '<span class="li-name" style="color:' + inst.color + '">' + U.esc(this.indTitle(inst)) + '</span>' +
+            '<span class="li-val"></span>' +
+            '<span class="li-acts">' +
+              '<button class="li-btn" data-eye="' + inst.id + '" title="' + (inst.on ? '숨기기' : '보이기') + '">👁</button>' +
+              '<button class="li-btn" data-gear="' + inst.id + '" title="설정">⚙</button>' +
+              '<button class="li-btn li-x" data-del="' + inst.id + '" title="삭제">✕</button>' +
+            '</span>' +
+          '</div>';
+        }, this).join('');
+
+        if (aioInst && aioInst.on) {
+          this.chipRowEl.innerHTML = AIO_LAYERS.map(function (l) {
+            return '<button class="qchip' + (aioInst.params[l[0]] ? ' on' : '') + '" data-layer="' + l[0] + '" data-ind="' + aioInst.id + '">' + l[1] + '</button>';
+          }).join('');
+          this.chipRowEl.style.display = aioInst.fold ? 'none' : '';
+        } else {
+          this.chipRowEl.innerHTML = '';
+          this.chipRowEl.style.display = 'none';
+        }
+      }
+      /* values */
+      U.$$('.lg-ind', this.indListEl).forEach(function (row) {
+        const inst = this.inds.filter(function (i) { return i.id === row.dataset.id; })[0];
+        const vEl = row.querySelector('.li-val');
+        if (!inst || !vEl) return;
+        const val = inst.on ? this.indValue(inst, li, prec) : '숨김';
+        vEl.textContent = val;
+        vEl.className = 'li-val' + (/▲/.test(val) ? ' up' : /▼/.test(val) ? ' down' : '');
+      }, this);
     }
 
     onHover(param) {
       if (!param || !param.time || !param.seriesData) return;
       const d = param.seriesData.get(this.candleSeries);
       if (!d) return;
-      const prec = precisionFor(d.close);
-      const cls = d.close >= d.open ? 'up' : 'down';
       if (this.ohlcEl) {
+        const prec = precisionFor(d.close);
+        const cls = d.close >= d.open ? 'up' : 'down';
         this.ohlcEl.innerHTML =
           '<i>O</i><b>' + U.fmtPrice(d.open, prec) + '</b>' +
           '<i>H</i><b>' + U.fmtPrice(d.high, prec) + '</b>' +
@@ -1228,10 +1681,21 @@
       const i1 = Math.min(this.candles.length - 1, Math.ceil(range.to) + 2);
       const calc = this.calc;
       const prec = precisionFor(this.candles[this.candles.length - 1].close);
+      const compact = w < 640;
 
       /* --- 통합지표 (All-in-One) full set --- */
       if (calc.aio && calc.aio.ready) {
         drawAIO(ctx, calc.aio, this.candles, i0, i1, px, py, rightEdge, w, h, prec);
+      }
+
+      /* --- S5 Donchian breakout + ATR trail --- */
+      if (calc.s5 && calc.s5.ready) {
+        drawS5(ctx, calc.s5, this.candles, i0, i1, px, py, rightEdge, w, h, prec, compact);
+      }
+
+      /* --- UltraRR squeeze breakout --- */
+      if (calc.sqz && calc.sqz.ready) {
+        drawSqz(ctx, calc.sqz, this.candles, i0, i1, px, py, rightEdge, w, h, prec, compact);
       }
 
       /* --- ICT FVG boxes --- */
@@ -1405,6 +1869,40 @@
           });
         }
       });
+
+      /* --- candle-close countdown right under the last-price axis tag --- */
+      const lastC = this.candles[this.candles.length - 1];
+      const yP = lastC ? py(lastC.close) : null;
+      if (yP !== null && yP > -20 && yP < h + 20) {
+        const tfMeta = ZT.TFS.filter(function (t) { return t.id === self.tf; })[0];
+        const sec = tfMeta ? tfMeta.sec : 0;
+        if (sec) {
+          const nowS = Date.now() / 1000;
+          const left = Math.ceil((Math.floor(nowS / sec) + 1) * sec - nowS);
+          const txt = U.fmtCountShort(left);
+          const x0 = rightEdge + 1;
+          const bw = w - x0 - 0.5;
+          if (bw > 18) {
+            const up = lastC.close >= lastC.open;
+            const y0 = Math.round(yP) + 11;
+            ctx.fillStyle = up ? '#26a69a' : '#ef5350';
+            ctx.fillRect(x0, y0, bw, 13);
+            ctx.fillStyle = '#ffffff';
+            /* shrink the font so hh:mm:ss fits even on a narrow axis */
+            let fsz = bw < 50 ? 8 : 9;
+            let font = '700 ' + fsz + 'px ui-monospace,Menlo,monospace';
+            ctx.font = font;
+            while (fsz > 6 && ctx.measureText(txt).width > bw - 3) {
+              fsz -= 0.5;
+              font = '700 ' + fsz + 'px ui-monospace,Menlo,monospace';
+              ctx.font = font;
+            }
+            ctx.textAlign = 'center';
+            ctx.fillText(txt, x0 + bw / 2, y0 + 9.6);
+            ctx.textAlign = 'left';
+          }
+        }
+      }
     }
 
     /* ---------------- misc ---------------- */
@@ -1418,7 +1916,7 @@
         const url = typeof shot === 'string' ? shot : shot.toDataURL('image/png');
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'zetro-' + this.sym + '-' + this.tf + '.png';
+        a.download = 'chartflow-' + this.sym + '-' + this.tf + '.png';
         document.body.appendChild(a);
         a.click();
         setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 0);

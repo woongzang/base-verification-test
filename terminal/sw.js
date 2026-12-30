@@ -1,8 +1,8 @@
-/* Zetro Terminal — offline shell
-   /terminal/ 하위 경로 전용. 캐시 이름은 'zetro-' 접두사로만 다루어
+/* ChartFlow — offline shell
+   /terminal/ 하위 경로 전용. 캐시 이름은 'chartflow-' 접두사로만 다루어
    같은 오리진의 다른 PWA(작업관리 앱 등) 캐시를 지우지 않는다. */
-const CACHE = 'zetro-v1.4.0';
-const CACHE_PREFIX = 'zetro-';
+const CACHE = 'chartflow-v2.0.0';
+const CACHE_PREFIX = 'chartflow-';
 const SHELL = [
   './',
   './index.html',

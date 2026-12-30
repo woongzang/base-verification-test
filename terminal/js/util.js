@@ -1,5 +1,5 @@
 /* ============================================================
-   Zetro Terminal — util.js
+   ChartFlow — util.js
    helpers · symbol meta · formatting · storage · feedback
    ============================================================ */
 (function () {
@@ -96,18 +96,45 @@
     { id: '1W', label: '1W', okx: '1W', gate: '7d', sec: 604800 }
   ];
 
-  /* ---------- storage ---------- */
+  /* ---------- storage ----------
+     new keys live under 'chartflow_'. Older builds stored settings under 'zt.';
+     they are read once and copied over so nothing the user saved
+     (favourites, alerts, drawings, telegram, workspace) is lost.        */
+  const STORE_PREFIX = 'chartflow_';
+  const LEGACY_PREFIX = ['zt.'];
   const store = {
     get: function (k, d) {
       try {
-        const v = localStorage.getItem('zt.' + k);
-        return v === null ? d : JSON.parse(v);
+        const v = localStorage.getItem(STORE_PREFIX + k);
+        if (v !== null) return JSON.parse(v);
+        for (let i = 0; i < LEGACY_PREFIX.length; i++) {
+          const lv = localStorage.getItem(LEGACY_PREFIX[i] + k);
+          if (lv !== null) {
+            try { localStorage.setItem(STORE_PREFIX + k, lv); } catch (e) { /* quota */ }
+            return JSON.parse(lv);
+          }
+        }
+        return d;
       } catch (e) { return d; }
     },
     set: function (k, v) {
-      try { localStorage.setItem('zt.' + k, JSON.stringify(v)); } catch (e) { /* quota */ }
+      try { localStorage.setItem(STORE_PREFIX + k, JSON.stringify(v)); } catch (e) { /* quota */ }
     },
-    del: function (k) { try { localStorage.removeItem('zt.' + k); } catch (e) { /* ignore */ } }
+    del: function (k) {
+      try {
+        localStorage.removeItem(STORE_PREFIX + k);
+        for (let i = 0; i < LEGACY_PREFIX.length; i++) localStorage.removeItem(LEGACY_PREFIX[i] + k);
+      } catch (e) { /* ignore */ }
+    },
+    clearAll: function () {
+      try {
+        Object.keys(localStorage).forEach(function (key) {
+          if (key.indexOf(STORE_PREFIX) === 0 || LEGACY_PREFIX.some(function (p) { return key.indexOf(p) === 0; })) {
+            localStorage.removeItem(key);
+          }
+        });
+      } catch (e) { /* ignore */ }
+    }
   };
 
   /* ---------- formatting ---------- */
@@ -157,6 +184,13 @@
     const s = Math.floor(ms / 1000);
     const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
     return pad2(h) + ':' + pad2(m) + ':' + pad2(sec);
+  }
+  /* countdown shown under the last-price axis tag: mm:ss (hh:mm:ss if >= 1h) */
+  function fmtCountShort(sec) {
+    if (!isFinite(sec) || sec < 0) return '';
+    sec = Math.floor(sec);
+    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+    return h > 0 ? pad2(h) + ':' + pad2(m) + ':' + pad2(s) : pad2(m) + ':' + pad2(s);
   }
   function ago(ts) {
     const s = Math.floor((Date.now() - ts) / 1000);
@@ -225,7 +259,7 @@
   ZT.util = {
     $: $, $$: $$, el: el, esc: esc, on: on, clamp: clamp,
     fmtPrice: fmtPrice, fmtCompact: fmtCompact, fmtPct: fmtPct, fmtSigned: fmtSigned,
-    fmtClock: fmtClock, fmtTimeShort: fmtTimeShort, fmtCountdown: fmtCountdown, ago: ago,
+    fmtClock: fmtClock, fmtTimeShort: fmtTimeShort, fmtCountdown: fmtCountdown, fmtCountShort: fmtCountShort, ago: ago,
     chgClass: chgClass, beep: beep, toast: toast, pad2: pad2
   };
   ZT.store = store;

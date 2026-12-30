@@ -1,6 +1,7 @@
 /* ============================================================
-   Zetro Terminal — indicators.js
-   pure math + the ZETRO-FREE signal engine + indicator catalogue
+   ChartFlow — indicators.js
+   pure math + the ChartFlow signal engine + indicator catalogue
+   (all signals are visual reference only — no order execution)
    ============================================================ */
 (function () {
   'use strict';
@@ -336,6 +337,314 @@
         close: lastC.close
       }
     };
+  }
+
+  /* ---------- VWMA (volume-weighted moving average) ---------- */
+  function vwma(candles, p) {
+    p = Math.max(1, Math.round(p || 20));
+    const out = new Array(candles.length).fill(null);
+    let pv = 0, sv = 0;
+    for (let i = 0; i < candles.length; i++) {
+      const c = candles[i];
+      const v = c.volume || 0;
+      pv += c.close * v; sv += v;
+      if (i >= p) {
+        const o = candles[i - p];
+        const ov = o.volume || 0;
+        pv -= o.close * ov; sv -= ov;
+      }
+      if (i >= p - 1) out[i] = sv > 0 ? pv / sv : c.close;
+    }
+    return out;
+  }
+
+  /* ---------- SMA over a series that may contain nulls ---------- */
+  function smaSeries(vals, p) {
+    const out = new Array(vals.length).fill(null);
+    for (let i = 0; i < vals.length; i++) {
+      if (vals[i] === null || vals[i] === undefined) continue;
+      if (i < p - 1) continue;
+      let s = 0, ok = true;
+      for (let j = i - p + 1; j <= i; j++) {
+        if (vals[j] === null || vals[j] === undefined) { ok = false; break; }
+        s += vals[j];
+      }
+      if (ok) out[i] = s / p;
+    }
+    return out;
+  }
+
+  /* ---------- Stochastic oscillator (K, smoothed K, D) ---------- */
+  function stochastic(candles, kP, kS, dS) {
+    kP = Math.max(2, Math.round(kP || 25));
+    kS = Math.max(1, Math.round(kS || 4));
+    dS = Math.max(1, Math.round(dS || 4));
+    const n = candles.length;
+    const rawK = new Array(n).fill(null);
+    for (let i = kP - 1; i < n; i++) {
+      let hi = -Infinity, lo = Infinity;
+      for (let j = i - kP + 1; j <= i; j++) {
+        if (candles[j].high > hi) hi = candles[j].high;
+        if (candles[j].low < lo) lo = candles[j].low;
+      }
+      rawK[i] = hi > lo ? ((candles[i].close - lo) / (hi - lo)) * 100 : 50;
+    }
+    const k = smaSeries(rawK, kS);
+    const d = smaSeries(k, dS);
+    return { k: k, d: d };
+  }
+
+  /* ---------- ADX (Wilder, 14) ---------- */
+  function adx(candles, p) {
+    p = Math.max(2, Math.round(p || 14));
+    const n = candles.length;
+    const out = new Array(n).fill(null);
+    if (n < p * 2 + 2) return out;
+    let smTR = 0, smP = 0, smM = 0;
+    let dxSum = 0, dxCount = 0, adxPrev = null;
+    for (let i = 1; i < n; i++) {
+      const c = candles[i], pc = candles[i - 1];
+      const up = c.high - pc.high, dn = pc.low - c.low;
+      const plusDM = (up > dn && up > 0) ? up : 0;
+      const minusDM = (dn > up && dn > 0) ? dn : 0;
+      const tr = Math.max(c.high - c.low, Math.abs(c.high - pc.close), Math.abs(c.low - pc.close));
+      if (i <= p) { smTR += tr; smP += plusDM; smM += minusDM; }
+      else {
+        smTR = smTR - smTR / p + tr;
+        smP = smP - smP / p + plusDM;
+        smM = smM - smM / p + minusDM;
+      }
+      if (i < p) continue;
+      const diP = smTR > 0 ? 100 * smP / smTR : 0;
+      const diM = smTR > 0 ? 100 * smM / smTR : 0;
+      const dx = (diP + diM) > 0 ? 100 * Math.abs(diP - diM) / (diP + diM) : 0;
+      if (adxPrev === null) {
+        dxSum += dx; dxCount++;
+        if (dxCount === p) { adxPrev = dxSum / p; out[i] = adxPrev; }
+      } else {
+        adxPrev = (adxPrev * (p - 1) + dx) / p;
+        out[i] = adxPrev;
+      }
+    }
+    return out;
+  }
+
+  /* ---------- AW regime (BTC 1D: EMA50 / EMA200 + ADX) ----------
+     BULL  : EMA fast > EMA slow and close > EMA slow with ADX >= adxMin
+     BEAR  : EMA fast < EMA slow and close < EMA slow with ADX >= adxMin
+     SIDE  : everything else (including weak ADX)                       */
+  function awRegime(candles, opts) {
+    const o = opts || {};
+    const fast = Math.max(2, Math.round(o.fast || 50));
+    const slow = Math.max(3, Math.round(o.slow || 200));
+    const adxP = Math.max(2, Math.round(o.adx || 14));
+    const adxMin = o.adxMin === undefined || o.adxMin === null ? 18 : +o.adxMin;
+    const n = candles.length;
+    if (n < slow + 3) return null;
+    const closes = candles.map(function (c) { return c.close; });
+    const ef = ema(closes, fast), es = ema(closes, slow);
+    const ax = adx(candles, adxP);
+    const i = n - 1;
+    if (ef[i] === null || es[i] === null) return null;
+    const close = closes[i];
+    const adxV = ax[i];
+    let state;
+    if (adxV !== null && adxV !== undefined && adxV < adxMin) state = 'SIDE';
+    else if (ef[i] > es[i] && close > es[i]) state = 'BULL';
+    else if (ef[i] < es[i] && close < es[i]) state = 'BEAR';
+    else state = 'SIDE';
+    return {
+      state: state, close: close, emaFast: ef[i], emaSlow: es[i], adx: adxV,
+      adxMin: adxMin, fast: fast, slow: slow, asOf: candles[i].time
+    };
+  }
+
+  /* ---------- S5: Donchian breakout entry + 10-bar opposite breakout / 6×ATR trail ----------
+     Signals are confirmed on CLOSED bars only (the forming bar never emits).
+     Visual reference only — no orders are placed.                                  */
+  function s5(candles, opts) {
+    const o = opts || {};
+    const N = Math.max(5, Math.round(o.entry || 20));
+    const M = Math.max(2, Math.round(o.exit || 10));
+    const AP = Math.max(2, Math.round(o.atr || 14));
+    const K = o.mult === undefined || o.mult === null ? 6 : +o.mult;
+    const n = candles.length;
+    const out = {
+      ready: false, upper: new Array(n).fill(null), lower: new Array(n).fill(null),
+      trails: [], signals: [], live: null, pos: null,
+      entryPeriod: N, exitPeriod: M, atrPeriod: AP, mult: K
+    };
+    if (n < N + AP + 5) return out;
+    const closedEnd = n - 2;
+    const eu = new Array(n).fill(null), el = new Array(n).fill(null);
+    const xu = new Array(n).fill(null), xl = new Array(n).fill(null);
+    for (let i = 1; i < n; i++) {
+      if (i >= N) {
+        let hi = -Infinity, lo = Infinity;
+        for (let j = i - N; j <= i - 1; j++) {
+          if (candles[j].high > hi) hi = candles[j].high;
+          if (candles[j].low < lo) lo = candles[j].low;
+        }
+        eu[i] = hi; el[i] = lo; out.upper[i] = hi; out.lower[i] = lo;
+      }
+      if (i >= M) {
+        let hi = -Infinity, lo = Infinity;
+        for (let j = i - M; j <= i - 1; j++) {
+          if (candles[j].high > hi) hi = candles[j].high;
+          if (candles[j].low < lo) lo = candles[j].low;
+        }
+        xu[i] = hi; xl[i] = lo;
+      }
+    }
+    const a14 = atr(candles, AP);
+    let pos = null;
+    const start = Math.max(N + 1, AP + 1);
+    for (let i = start; i <= closedEnd; i++) {
+      const c = candles[i], a = a14[i];
+      if (a === null || eu[i] === null) continue;
+      if (!pos) {
+        if (c.close > eu[i]) {
+          pos = { dir: 1, entryIdx: i, entryTime: c.time, entryPrice: c.close, extreme: c.high,
+            stop: c.close - K * a, points: [{ i: i, price: c.close - K * a }] };
+          out.signals.push({ i: i, time: c.time, side: 'buy', kind: 'entry', price: c.close });
+        } else if (c.close < el[i]) {
+          pos = { dir: -1, entryIdx: i, entryTime: c.time, entryPrice: c.close, extreme: c.low,
+            stop: c.close + K * a, points: [{ i: i, price: c.close + K * a }] };
+          out.signals.push({ i: i, time: c.time, side: 'sell', kind: 'entry', price: c.close });
+        }
+        continue;
+      }
+      if (pos.dir === 1) {
+        const hitStop = c.low <= pos.stop;
+        const hitOpp = c.close < xl[i];
+        if (hitStop || hitOpp) {
+          pos.points.push({ i: i, price: pos.stop });
+          pos.endIdx = i; pos.ended = true;
+          pos.exitKind = hitStop ? 'trail' : 'exit';
+          pos.exitPrice = hitStop ? pos.stop : c.close;
+          out.signals.push({ i: i, time: c.time, side: 'sell', kind: pos.exitKind, price: pos.exitPrice });
+          out.trails.push(pos); pos = null;
+        } else {
+          pos.extreme = Math.max(pos.extreme, c.high);
+          pos.stop = Math.max(pos.stop, pos.extreme - K * a);
+          pos.points.push({ i: i, price: pos.stop });
+        }
+      } else {
+        const hitStop = c.high >= pos.stop;
+        const hitOpp = c.close > xu[i];
+        if (hitStop || hitOpp) {
+          pos.points.push({ i: i, price: pos.stop });
+          pos.endIdx = i; pos.ended = true;
+          pos.exitKind = hitStop ? 'trail' : 'exit';
+          pos.exitPrice = hitStop ? pos.stop : c.close;
+          out.signals.push({ i: i, time: c.time, side: 'buy', kind: pos.exitKind, price: pos.exitPrice });
+          out.trails.push(pos); pos = null;
+        } else {
+          pos.extreme = Math.min(pos.extreme, c.low);
+          pos.stop = Math.min(pos.stop, pos.extreme + K * a);
+          pos.points.push({ i: i, price: pos.stop });
+        }
+      }
+    }
+    if (pos) {
+      const lastPt = pos.points[pos.points.length - 1];
+      if (lastPt.i < n - 1) pos.points.push({ i: n - 1, price: pos.stop, live: true });
+      out.live = pos;
+      out.pos = { dir: pos.dir, stop: pos.stop, entryIdx: pos.entryIdx, entryPrice: pos.entryPrice };
+    }
+    out.ready = true; out.closedEnd = closedEnd;
+    return out;
+  }
+
+  /* ---------- UltraRR: Bollinger squeeze (inside Keltner) breakout + ATR trail ----------
+     Closed bars only. Visual reference only — no orders are placed.          */
+  function squeezeBreak(candles, opts) {
+    const o = opts || {};
+    const BP = Math.max(5, Math.round(o.bb || 20));
+    const BM = o.bbMult === undefined || o.bbMult === null ? 2 : +o.bbMult;
+    const KP = Math.max(5, Math.round(o.kc || 20));
+    const KM = o.kcMult === undefined || o.kcMult === null ? 1.5 : +o.kcMult;
+    const VM = o.volMult === undefined || o.volMult === null ? 1.2 : +o.volMult;
+    const EP = Math.max(5, Math.round(o.ema || 50));
+    const AP = Math.max(2, Math.round(o.atr || 14));
+    const TK = o.trailMult === undefined || o.trailMult === null ? 2.5 : +o.trailMult;
+    const n = candles.length;
+    const out = { ready: false, bb: null, kc: null, squeeze: [], signals: [], trails: [], live: null, pos: null };
+    if (n < Math.max(BP, KP, EP) + 12) return out;
+    const closes = candles.map(function (c) { return c.close; });
+    const vols = candles.map(function (c) { return c.volume || 0; });
+    const bb = bbands(closes, BP, BM);
+    const emaK = ema(closes, KP);
+    const aK = atr(candles, KP);
+    const kUp = new Array(n).fill(null), kLo = new Array(n).fill(null);
+    for (let i = 0; i < n; i++) {
+      if (emaK[i] !== null && aK[i] !== null) {
+        kUp[i] = emaK[i] + KM * aK[i];
+        kLo[i] = emaK[i] - KM * aK[i];
+      }
+    }
+    const squeeze = new Array(n).fill(false);
+    for (let i = 0; i < n; i++) {
+      if (bb.up[i] !== null && kUp[i] !== null) squeeze[i] = bb.up[i] < kUp[i] && bb.lo[i] > kLo[i];
+    }
+    const volMa = sma(vols, 20);
+    const eTrend = ema(closes, EP);
+    const a14 = atr(candles, AP);
+    const closedEnd = n - 2;
+    let pos = null;
+    const start = Math.max(BP + 1, KP + 2, EP + 1, 21);
+    for (let i = start; i <= closedEnd; i++) {
+      const c = candles[i], a = a14[i];
+      if (a === null || bb.up[i] === null || eTrend[i] === null) continue;
+      const armed = squeeze[i - 1] || squeeze[i - 2] || squeeze[i - 3];
+      const vOk = volMa[i] ? vols[i] >= volMa[i] * VM : true;
+      if (!pos) {
+        if (armed && c.close > bb.up[i] && c.close > eTrend[i] && vOk) {
+          pos = { dir: 1, entryIdx: i, entryTime: c.time, entryPrice: c.close, extreme: c.high,
+            stop: c.close - TK * a, points: [{ i: i, price: c.close - TK * a }] };
+          out.signals.push({ i: i, time: c.time, side: 'buy', kind: 'entry', price: c.close });
+        } else if (armed && c.close < bb.lo[i] && c.close < eTrend[i] && vOk) {
+          pos = { dir: -1, entryIdx: i, entryTime: c.time, entryPrice: c.close, extreme: c.low,
+            stop: c.close + TK * a, points: [{ i: i, price: c.close + TK * a }] };
+          out.signals.push({ i: i, time: c.time, side: 'sell', kind: 'entry', price: c.close });
+        }
+        continue;
+      }
+      if (pos.dir === 1) {
+        if (c.low <= pos.stop) {
+          pos.points.push({ i: i, price: pos.stop });
+          pos.endIdx = i; pos.ended = true;
+          out.signals.push({ i: i, time: c.time, side: 'sell', kind: 'trail', price: pos.stop });
+          out.trails.push(pos); pos = null;
+        } else {
+          pos.extreme = Math.max(pos.extreme, c.high);
+          pos.stop = Math.max(pos.stop, pos.extreme - TK * a);
+          pos.points.push({ i: i, price: pos.stop });
+        }
+      } else {
+        if (c.high >= pos.stop) {
+          pos.points.push({ i: i, price: pos.stop });
+          pos.endIdx = i; pos.ended = true;
+          out.signals.push({ i: i, time: c.time, side: 'buy', kind: 'trail', price: pos.stop });
+          out.trails.push(pos); pos = null;
+        } else {
+          pos.extreme = Math.min(pos.extreme, c.low);
+          pos.stop = Math.min(pos.stop, pos.extreme + TK * a);
+          pos.points.push({ i: i, price: pos.stop });
+        }
+      }
+    }
+    if (pos) {
+      const lastPt = pos.points[pos.points.length - 1];
+      if (lastPt.i < n - 1) pos.points.push({ i: n - 1, price: pos.stop, live: true });
+      out.live = pos;
+      out.pos = { dir: pos.dir, stop: pos.stop, entryIdx: pos.entryIdx, entryPrice: pos.entryPrice };
+    }
+    out.ready = true; out.closedEnd = closedEnd;
+    out.bb = { up: bb.up, mid: bb.mid, lo: bb.lo };
+    out.kc = { up: kUp, lo: kLo };
+    out.squeeze = squeeze;
+    return out;
   }
 
   /* ==================================================================
@@ -748,6 +1057,54 @@
         { key: 'signal', label: '시그널', min: 2, max: 100, step: 1, def: 9 }
       ]
     },
+    vwma: {
+      name: 'VWMA', ko: '거래량 가중이동평균', kind: 'overlay', color: '#ffffff', multi: true,
+      sub: '거래량을 가중치로 계산한 이동평균. 기본은 두꺼운 흰색 선(100)입니다.',
+      params: [{ key: 'period', label: '기간', min: 5, max: 400, step: 1, def: 100 }]
+    },
+    stoch: {
+      name: 'Stochastic', ko: '스토캐스틱', kind: 'sub', color: '#2962ff', multi: false,
+      sub: '하단 보조창에 %K(파랑)·%D(주황)와 20~80 밴드를 표시합니다.',
+      params: [
+        { key: 'k', label: '%K', min: 5, max: 100, step: 1, def: 25 },
+        { key: 'kSmooth', label: '%K 둔화', min: 1, max: 20, step: 1, def: 4 },
+        { key: 'dSmooth', label: '%D', min: 1, max: 20, step: 1, def: 4 }
+      ]
+    },
+    aw: {
+      name: 'AW 국면', ko: 'BTC 1D 국면 판별', kind: 'overlay', color: '#ffb23f', multi: false,
+      sub: 'BTC 1D 캔들 EMA50/EMA200 + ADX로 BULL/BEAR/SIDE 국면을 판별해 차트 좌상단 레전드에 작은 배지로 표시합니다. 참고용 지표이며 주문을 실행하지 않습니다.',
+      params: [
+        { key: 'fast', label: '빠른 EMA', min: 5, max: 200, step: 1, def: 50 },
+        { key: 'slow', label: '느린 EMA', min: 20, max: 400, step: 1, def: 200 },
+        { key: 'adx', label: 'ADX', min: 5, max: 50, step: 1, def: 14 },
+        { key: 'adxMin', label: 'ADX 최소', min: 5, max: 40, step: 1, def: 18 }
+      ]
+    },
+    s5: {
+      name: 'S5 돈치안', ko: '돈치안 돌파 + ATR 트레일', kind: 'overlay', color: '#26a69a', multi: false,
+      sub: '돈치안 20봉 고저 돌파 진입 + 10봉 반대 돌파 또는 6×ATR 추적 스탑 청산 시그널(봉 마감 확정 기준, 리페인팅 없음). 참고용 시각화이며 주문을 실행하지 않습니다.',
+      params: [
+        { key: 'entry', label: '진입 N', min: 5, max: 120, step: 1, def: 20 },
+        { key: 'exit', label: '청산 N', min: 2, max: 60, step: 1, def: 10 },
+        { key: 'atr', label: 'ATR', min: 5, max: 50, step: 1, def: 14 },
+        { key: 'mult', label: 'ATR 배수', min: 1, max: 12, step: 0.5, def: 6 }
+      ]
+    },
+    sqz: {
+      name: 'UltraRR', ko: '스퀴즈 돌파', kind: 'overlay', color: '#b388ff', multi: false,
+      sub: '볼린저 밴드가 켈트너 채널 안으로 수축(스퀴즈)된 뒤 거래량·추세 필터를 동반한 방향성 돌파 + ATR 추적 참고 시그널(봉 마감 확정 기준). 참고용이며 주문을 실행하지 않습니다.',
+      params: [
+        { key: 'bb', label: 'BB', min: 5, max: 100, step: 1, def: 20 },
+        { key: 'bbMult', label: 'BB σ', min: 0.5, max: 4, step: 0.1, def: 2 },
+        { key: 'kc', label: 'KC', min: 5, max: 100, step: 1, def: 20 },
+        { key: 'kcMult', label: 'KC 배수', min: 0.5, max: 4, step: 0.1, def: 1.5 },
+        { key: 'volMult', label: '거래량 배수', min: 0.5, max: 5, step: 0.1, def: 1.2 },
+        { key: 'ema', label: '추세 EMA', min: 5, max: 400, step: 1, def: 50 },
+        { key: 'atr', label: 'ATR', min: 5, max: 50, step: 1, def: 14 },
+        { key: 'trailMult', label: '추적 배수', min: 0.5, max: 8, step: 0.1, def: 2.5 }
+      ]
+    },
     aio: {
       name: '통합지표', ko: 'All-in-One 세트', kind: 'overlay', color: '#5b93ff', multi: false,
       sub: '깔끔한 기본: 얇은 돈치안 외곽선·은은한 흐름 배경·추적선·BEST BUY/SELL 칩. 전일 기준가·매물대(POC·VAH·VAL, 직전 100봉)·SMC 구조(HH/HL/LH/LL·BOS/CHoCH)·오더블록·MAIN·SUB는 레이어 토글로 켜서 봅니다. 신호는 봉 마감 확정 기준(미마감 봉 미확정).',
@@ -795,9 +1152,9 @@
     return Object.assign(inst, o);
   }
 
-  /* default chart: one clean overlay so candles breathe */
+  /* default chart: 통합지표 핵심만 (얇은 돈치안 외곽선 + 추적선 + BEST + 저투명도 배경) so candles breathe */
   function defaultInds() {
-    return [newInd('cloud')];
+    return [newInd('aio')];
   }
 
   function normalizeInds(list) {
@@ -816,6 +1173,7 @@
         id: x.id || ('i' + Math.random().toString(36).slice(2, 8)),
         type: x.type,
         on: x.on !== false,
+        fold: !!x.fold,
         color: x.color || def.color,
         params: params
       });
@@ -823,8 +1181,44 @@
     return out.length ? out : defaultInds();
   }
 
+  /* ==================================================================
+     AW regime data cache — BTC 1D candles (loaded once, refreshed every 10 min).
+     On any network failure it stays empty and the badge simply hides.  
+     ================================================================== */
+  const Regime = {
+    candles: null, at: 0, loading: false, cache: {}, _cbs: [],
+    load: function (force, cb) {
+      const self = this;
+      if (!force && self.candles && Date.now() - self.at < 10 * 60 * 1000) { if (cb) cb(); return; }
+      if (self.loading) { if (cb) self._cbs.push(cb); return; }
+      self.loading = true;
+      self._cbs = cb ? [cb] : [];
+      const done = function () {
+        self.loading = false;
+        const cbs = self._cbs || [];
+        self._cbs = [];
+        cbs.forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
+      };
+      try {
+        ZT.Feed.candles('BTC', '1D', 300).then(function (rows) {
+          if (rows && rows.length) { self.candles = rows; self.at = Date.now(); self.cache = {}; }
+          done();
+        }).catch(done);
+      } catch (e) { done(); }
+    },
+    get: function (params) {
+      if (!this.candles || !this.candles.length) return null;
+      const key = JSON.stringify(params || {});
+      if (!(key in this.cache)) this.cache[key] = awRegime(this.candles, params || {});
+      return this.cache[key];
+    },
+    state: function () { const r = this.get({}); return r ? r.state : null; }
+  };
+  ZT.Regime = Regime;
+
   ZT.Ind = {
     sma: sma, ema: ema, rsi: rsi, atr: atr, analyze: analyze,
+    vwma: vwma, stochastic: stochastic, adx: adx, awRegime: awRegime, s5: s5, squeezeBreak: squeezeBreak,
     bbands: bbands, macd: macd, signals: signals, whales: whales,
     fvgs: fvgs, levels: levels, allInOne: allInOne, prevDayPivot: prevDayPivot, volumeProfile: volumeProfile
   };
