@@ -1,18 +1,19 @@
 /* ChartFlow — offline shell
    /terminal/ 하위 경로 전용. 캐시 이름은 'chartflow-' 접두사로만 다루어
    같은 오리진의 다른 PWA(작업관리 앱 등) 캐시를 지우지 않는다. */
-const CACHE = 'chartflow-v2.0.0';
+const V = '2.0.1';
+const CACHE = 'chartflow-v' + V;
 const CACHE_PREFIX = 'chartflow-';
 const SHELL = [
   './',
   './index.html',
-  './css/app.css',
-  './js/util.js',
-  './js/indicators.js',
-  './js/feeds.js',
-  './js/chart.js',
-  './js/ui.js',
-  './js/app.js',
+  './css/app.css?v=' + V,
+  './js/util.js?v=' + V,
+  './js/indicators.js?v=' + V,
+  './js/feeds.js?v=' + V,
+  './js/chart.js?v=' + V,
+  './js/ui.js?v=' + V,
+  './js/app.js?v=' + V,
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'

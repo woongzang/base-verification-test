@@ -681,6 +681,9 @@
       this._indSig = '';
       this.manualRange = null;   // { min, max } visible price range when the user scales the right axis
       this._axis = null;
+      this._pan = null;          // vertical body drag (touch / mouse) → Y-axis pan
+      this._pendingRange = null;
+      this._rangeRaf = 0;
       this._mouseDrag = false;
       this._lastAxisTap = 0;
       this.build();
@@ -757,10 +760,68 @@
       let psW = 0, tsH = 0;
       try { psW = this.chart.priceScale('right').width() || 0; } catch (e) { psW = 0; }
       try { tsH = this.chart.timeScale().height() || 0; } catch (e) { tsH = 0; }
-      return { r: r, psW: psW, tsH: tsH, plotH: Math.max(60, r.height - tsH) };
+      /* robust fallbacks: before the library lays out, keep the TradingView-like ~56px price axis / 24px time axis */
+      if (!(psW > 0)) psW = 56;
+      if (!(tsH > 0)) tsH = 24;
+      psW = Math.min(psW, Math.max(24, r.width * 0.4));
+      const plotW = Math.max(40, r.width - psW);
+      const plotH = Math.max(60, r.height - tsH);
+      return { r: r, psW: psW, tsH: tsH, plotW: plotW, plotH: plotH };
     }
     inPriceAxis(x, y, g) {
-      return x >= g.r.width - g.psW - 4 && x <= g.r.width + 2 && y >= 0 && y <= g.r.height - g.tsH;
+      /* strictly the right price-axis band [plotW .. width] above the time axis — never the candle area */
+      return x >= g.plotW && x <= g.r.width + 2 && y >= 0 && y <= g.plotH;
+    }
+    inPlotArea(x, y, g) {
+      /* the candle area only — never the right price axis nor the bottom time axis */
+      return x >= 0 && x < g.plotW && y >= 0 && y < g.plotH;
+    }
+    beginBodyPan(cx, cy, g, mode) {
+      if (!g) return null;
+      let topP = null, botP = null;
+      try {
+        topP = this.candleSeries.coordinateToPrice(0);
+        botP = this.candleSeries.coordinateToPrice(g.plotH);
+      } catch (e) { topP = null; botP = null; }
+      if (topP === null || botP === null || !isFinite(topP) || !isFinite(botP)) return null;
+      const max = Math.max(topP, botP), min = Math.min(topP, botP);
+      if (!(max > min)) return null;
+      return {
+        mode: mode || 'touch', startCX: cx, startCY: cy,
+        baseMin: min, baseMax: max, ppp: (max - min) / g.plotH,
+        active: false, lastDy: 0
+      };
+    }
+    panStep(e) {
+      /* vertical drag on the chart body moves the Y scale (price follows the finger, TradingView-style).
+         Horizontal movement is left to the chart itself — this never preventDefaults. */
+      const p = this._pan;
+      if (!p) return;
+      const dy = e.clientY - p.startCY, dx = e.clientX - p.startCX;
+      if (!p.active) {
+        const th = this.manualRange ? 3 : 6;
+        if (Math.abs(dy) < th) return;
+        /* auto scale: only a clearly vertical drag takes over the Y scale — a horizontal swipe keeps auto */
+        if (!this.manualRange && Math.abs(dy) <= Math.abs(dx)) return;
+        p.active = true;
+      }
+      p.lastDy = dy;
+      const shift = dy * p.ppp;
+      /* applied on the next animation frame: changing series options inside the touchmove event
+         would invalidate the chart before its own pan handler runs and stall the horizontal scroll */
+      this.queueManualPriceRange(p.baseMin + shift, p.baseMax + shift);
+    }
+    queueManualPriceRange(min, max) {
+      if (!isFinite(min) || !isFinite(max) || !(max > min)) return;
+      this._pendingRange = { min: min, max: max };
+      if (this._rangeRaf) return;
+      const self = this;
+      this._rangeRaf = requestAnimationFrame(function () {
+        self._rangeRaf = 0;
+        const r = self._pendingRange;
+        self._pendingRange = null;
+        if (r) self.setManualPriceRange(r.min, r.max);
+      });
     }
     beginAxisDrag(y, g) {
       let topP = null, botP = null;
@@ -822,6 +883,7 @@
     resetPriceScale() {
       if (!this.manualRange) return;
       this.manualRange = null;
+      this._pendingRange = null;
       const orig = function (o) { return o ? o() : null; };
       try { this.candleSeries.applyOptions({ autoscaleInfoProvider: orig }); } catch (e) { /* ignore */ }
       this.lineSeries.forEach(function (s) {
@@ -833,54 +895,79 @@
     }
     bindAxisScale() {
       const self = this;
+      const onAutoBtn = function (e) {
+        return !!(e.target && e.target.closest && e.target.closest('.auto-scale'));
+      };
+      const canBodyPan = function (e, x, y, g) {
+        return self.inPlotArea(x, y, g) && !onAutoBtn(e) && e.target !== self.canvas &&
+          !self.el.classList.contains('drawing');
+      };
       const touchStart = function (e) {
-        if (e.touches.length !== 1) { self._axis = null; return; }
+        if (e.touches.length !== 1) { self._axis = null; self._pan = null; return; }
         if (!self.chart) return;
         const g = self.axisGeom();
         const t = e.touches[0];
         const x = t.clientX - g.r.left, y = t.clientY - g.r.top;
-        if (!self.inPriceAxis(x, y, g)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const now = Date.now();
-        if (self._lastAxisTap && now - self._lastAxisTap < 360) {
-          self._lastAxisTap = 0;
-          self._axis = null;
-          self.resetPriceScale();
+        if (self.inPriceAxis(x, y, g)) {
+          /* right price-axis band only — the candle area is never intercepted */
+          e.preventDefault();
+          e.stopPropagation();
+          self._pan = null;
+          const now = Date.now();
+          if (self._lastAxisTap && now - self._lastAxisTap < 360) {
+            self._lastAxisTap = 0;
+            self._axis = null;
+            self.resetPriceScale();
+            return;
+          }
+          self._lastAxisTap = now;
+          self._axis = self.beginAxisDrag(y, g);
           return;
         }
-        self._lastAxisTap = now;
-        self._axis = self.beginAxisDrag(y, g);
+        /* chart body: NO preventDefault / stopPropagation here — the chart's own touch pan (horzTouchDrag)
+           receives the gesture unchanged. We only track a vertical drag so the body can move the Y scale. */
+        self._axis = null;
+        self._pan = canBodyPan(e, x, y, g) ? self.beginBodyPan(t.clientX, t.clientY, g, 'touch') : null;
       };
       const touchMove = function (e) {
-        if (!self._axis || e.touches.length !== 1) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const g = self.axisGeom();
-        const y = e.touches[0].clientY - g.r.top;
-        self.moveAxisDrag(y);
+        if (e.touches.length !== 1) return;
+        const t = e.touches[0];
+        if (self._axis) {
+          e.preventDefault();
+          e.stopPropagation();
+          const g = self.axisGeom();
+          self.moveAxisDrag(t.clientY - g.r.top);
+          return;
+        }
+        if (!self._pan || self._pan.mode !== 'touch') return;
+        self.panStep(t);
       };
       const touchEnd = function () {
-        if (!self._axis) return;
-        if (Math.abs(self._axis.lastDy || 0) > 6) self._lastAxisTap = 0;
-        self._axis = null;
+        if (self._axis) {
+          if (Math.abs(self._axis.lastDy || 0) > 6) self._lastAxisTap = 0;
+          self._axis = null;
+        }
+        if (self._pan && self._pan.mode === 'touch') self._pan = null;
       };
       this.bodyEl.addEventListener('touchstart', touchStart, { passive: false, capture: true });
       this.bodyEl.addEventListener('touchmove', touchMove, { passive: false, capture: true });
       this.bodyEl.addEventListener('touchend', touchEnd, { capture: true });
       this.bodyEl.addEventListener('touchcancel', touchEnd, { capture: true });
 
-      /* desktop mouse drag on the price axis + double click reset */
+      /* desktop: mouse drag on the price axis = scale, vertical drag on the body = Y pan, double click axis = auto */
       const move = function (e) {
-        if (!self._mouseDrag || !self._axis) return;
-        const g = self.axisGeom();
-        self.moveAxisDrag(e.clientY - g.r.top);
-        e.preventDefault();
+        if (self._axis && self._mouseDrag) {
+          const g = self.axisGeom();
+          self.moveAxisDrag(e.clientY - g.r.top);
+          e.preventDefault();
+          return;
+        }
+        if (self._pan && self._pan.mode === 'mouse') self.panStep(e);
       };
       const up = function () {
-        if (!self._mouseDrag) return;
         self._mouseDrag = false;
         self._axis = null;
+        if (self._pan) self._pan = null;
         window.removeEventListener('mousemove', move, true);
         window.removeEventListener('mouseup', up, true);
       };
@@ -888,15 +975,23 @@
         if (e.button !== 0 || !self.chart) return;
         const g = self.axisGeom();
         const x = e.clientX - g.r.left, y = e.clientY - g.r.top;
-        if (!self.inPriceAxis(x, y, g)) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const d = self.beginAxisDrag(y, g);
-        if (!d) return;
-        self._axis = d;
-        self._mouseDrag = true;
-        window.addEventListener('mousemove', move, true);
-        window.addEventListener('mouseup', up, true);
+        if (self.inPriceAxis(x, y, g)) {
+          e.preventDefault();
+          e.stopPropagation();
+          const d = self.beginAxisDrag(y, g);
+          if (!d) return;
+          self._axis = d;
+          self._mouseDrag = true;
+          window.addEventListener('mousemove', move, true);
+          window.addEventListener('mouseup', up, true);
+          return;
+        }
+        self._axis = null;
+        if (canBodyPan(e, x, y, g)) {
+          self._pan = self.beginBodyPan(e.clientX, e.clientY, g, 'mouse');
+          window.addEventListener('mousemove', move, true);
+          window.addEventListener('mouseup', up, true);
+        }
       }, { capture: true });
       this.bodyEl.addEventListener('dblclick', function (e) {
         if (!self.chart) return;
@@ -999,7 +1094,7 @@
           vertLine: { color: '#4a5568', width: 1, style: 2, labelBackgroundColor: '#363a45' },
           horzLine: { color: '#4a5568', width: 1, style: 2, labelBackgroundColor: '#363a45' }
         },
-        handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+        handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: true },
         handleScale: {
           axisPressedMouseMove: { time: true, price: true },
           axisDoubleClickReset: { time: true, price: true },

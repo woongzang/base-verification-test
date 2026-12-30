@@ -666,7 +666,17 @@
 
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('sw.js').catch(function () { /* offline only */ });
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+          if (reg && reg.update) reg.update().catch(function () { /* ignore */ });
+        }).catch(function () { /* offline only */ });
+        /* when a new cache version takes over (chartflow-v2.0.1 …), reload once so the fresh JS is used right away */
+        let hadController = !!navigator.serviceWorker.controller;
+        let reloaded = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!hadController || reloaded) { hadController = true; return; }
+          reloaded = true;
+          location.reload();
+        });
       });
     }
     document.addEventListener('visibilitychange', function () {
