@@ -679,6 +679,10 @@
       this._raf = 0;
       this._prec = 2;
       this._indSig = '';
+      this.manualRange = null;   // { min, max } visible price range when the user scales the right axis
+      this._axis = null;
+      this._mouseDrag = false;
+      this._lastAxisTap = 0;
       this.build();
     }
 
@@ -702,6 +706,7 @@
           '<div class="chart-host"></div>' +
           '<canvas class="overlay-canvas"></canvas>' +
           '<div class="pane-empty">불러오는 중…</div>' +
+          '<button class="auto-scale" type="button" hidden title="자동 스케일로 복귀 (Auto)">A</button>' +
         '</div>' +
         '<div class="subcharts empty"></div>';
 
@@ -718,6 +723,7 @@
       this.canvas = root.querySelector('.overlay-canvas');
       this.emptyEl = root.querySelector('.pane-empty');
       this.subHost = root.querySelector('.subcharts');
+      this.autoBtn = root.querySelector('.auto-scale');
       this.opts.container.appendChild(root);
 
       /* legend 1-tap actions: ▾ fold · 👁 hide/show · ⚙ settings · ✕ remove · AIO layer chips */
@@ -738,6 +744,176 @@
 
       this.makeChart();
       this.bindCanvas();
+      this.bindAxisScale();
+    }
+
+    /* ==================================================================
+       Right price-axis drag / pinch-style manual scale + Auto (A) reset
+       – touch (touchstart/move/end) + mouse drag on the right price axis
+       – double tap / double click → back to auto scale
+       ================================================================== */
+    axisGeom() {
+      const r = this.bodyEl.getBoundingClientRect();
+      let psW = 0, tsH = 0;
+      try { psW = this.chart.priceScale('right').width() || 0; } catch (e) { psW = 0; }
+      try { tsH = this.chart.timeScale().height() || 0; } catch (e) { tsH = 0; }
+      return { r: r, psW: psW, tsH: tsH, plotH: Math.max(60, r.height - tsH) };
+    }
+    inPriceAxis(x, y, g) {
+      return x >= g.r.width - g.psW - 4 && x <= g.r.width + 2 && y >= 0 && y <= g.r.height - g.tsH;
+    }
+    beginAxisDrag(y, g) {
+      let topP = null, botP = null;
+      try {
+        topP = this.candleSeries.coordinateToPrice(0);
+        botP = this.candleSeries.coordinateToPrice(g.plotH);
+      } catch (e) { topP = null; botP = null; }
+      if (topP === null || botP === null || !isFinite(topP) || !isFinite(botP)) return null;
+      const max = Math.max(topP, botP), min = Math.min(topP, botP);
+      if (!(max > min)) return null;
+      const f0 = U.clamp(y / g.plotH, 0, 1);
+      const span = max - min;
+      return { startY: y, plotH: g.plotH, min: min, max: max, span: span, f0: f0, anchor: max - f0 * span, lastDy: 0 };
+    }
+    moveAxisDrag(y) {
+      const d = this._axis;
+      if (!d) return;
+      const dy = y - d.startY;
+      d.lastDy = dy;
+      /* drag down → range expands (zoom out), drag up → range shrinks (zoom in).
+         the price under the finger stays anchored. */
+      const factor = Math.exp((dy * 1.9) / Math.max(140, d.plotH));
+      const span = d.span * factor;
+      const newMax = d.anchor + d.f0 * span;
+      const newMin = newMax - span;
+      this.setManualPriceRange(newMin, newMax);
+    }
+    installManualProviders() {
+      const self = this;
+      const prov = function (original) {
+        const r = self.manualRange;
+        if (!r) return original ? original() : null;
+        let mt = 0.1, mb = 0.2;
+        try {
+          const sm = self.chart.priceScale('right').options().scaleMargins;
+          mt = sm.top; mb = sm.bottom;
+        } catch (e) { /* defaults */ }
+        const S = r.max - r.min;
+        const P = S * Math.max(0.1, 1 - mt - mb);
+        const pMax = r.max - mt * S;
+        return { priceRange: { minValue: pMax - P, maxValue: pMax } };
+      };
+      this._provider = prov;
+      try { this.candleSeries.applyOptions({ autoscaleInfoProvider: prov }); } catch (e) { /* ignore */ }
+      this.lineSeries.forEach(function (s) {
+        try { s.series.applyOptions({ autoscaleInfoProvider: prov }); } catch (e) { /* ignore */ }
+      });
+    }
+    setManualPriceRange(min, max) {
+      if (!isFinite(min) || !isFinite(max) || !(max > min)) return;
+      this.manualRange = { min: min, max: max };
+      this.installManualProviders();
+      this.showAutoBtn(true);
+      this.scheduleDraw();
+    }
+    showAutoBtn(on) {
+      if (this.autoBtn) this.autoBtn.hidden = !on;
+    }
+    resetPriceScale() {
+      if (!this.manualRange) return;
+      this.manualRange = null;
+      const orig = function (o) { return o ? o() : null; };
+      try { this.candleSeries.applyOptions({ autoscaleInfoProvider: orig }); } catch (e) { /* ignore */ }
+      this.lineSeries.forEach(function (s) {
+        try { s.series.applyOptions({ autoscaleInfoProvider: orig }); } catch (e) { /* ignore */ }
+      });
+      try { this.chart.priceScale('right').applyOptions({ autoScale: true }); } catch (e) { /* ignore */ }
+      this.showAutoBtn(false);
+      this.scheduleDraw();
+    }
+    bindAxisScale() {
+      const self = this;
+      const touchStart = function (e) {
+        if (e.touches.length !== 1) { self._axis = null; return; }
+        if (!self.chart) return;
+        const g = self.axisGeom();
+        const t = e.touches[0];
+        const x = t.clientX - g.r.left, y = t.clientY - g.r.top;
+        if (!self.inPriceAxis(x, y, g)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const now = Date.now();
+        if (self._lastAxisTap && now - self._lastAxisTap < 360) {
+          self._lastAxisTap = 0;
+          self._axis = null;
+          self.resetPriceScale();
+          return;
+        }
+        self._lastAxisTap = now;
+        self._axis = self.beginAxisDrag(y, g);
+      };
+      const touchMove = function (e) {
+        if (!self._axis || e.touches.length !== 1) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const g = self.axisGeom();
+        const y = e.touches[0].clientY - g.r.top;
+        self.moveAxisDrag(y);
+      };
+      const touchEnd = function () {
+        if (!self._axis) return;
+        if (Math.abs(self._axis.lastDy || 0) > 6) self._lastAxisTap = 0;
+        self._axis = null;
+      };
+      this.bodyEl.addEventListener('touchstart', touchStart, { passive: false, capture: true });
+      this.bodyEl.addEventListener('touchmove', touchMove, { passive: false, capture: true });
+      this.bodyEl.addEventListener('touchend', touchEnd, { capture: true });
+      this.bodyEl.addEventListener('touchcancel', touchEnd, { capture: true });
+
+      /* desktop mouse drag on the price axis + double click reset */
+      const move = function (e) {
+        if (!self._mouseDrag || !self._axis) return;
+        const g = self.axisGeom();
+        self.moveAxisDrag(e.clientY - g.r.top);
+        e.preventDefault();
+      };
+      const up = function () {
+        if (!self._mouseDrag) return;
+        self._mouseDrag = false;
+        self._axis = null;
+        window.removeEventListener('mousemove', move, true);
+        window.removeEventListener('mouseup', up, true);
+      };
+      this.bodyEl.addEventListener('mousedown', function (e) {
+        if (e.button !== 0 || !self.chart) return;
+        const g = self.axisGeom();
+        const x = e.clientX - g.r.left, y = e.clientY - g.r.top;
+        if (!self.inPriceAxis(x, y, g)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const d = self.beginAxisDrag(y, g);
+        if (!d) return;
+        self._axis = d;
+        self._mouseDrag = true;
+        window.addEventListener('mousemove', move, true);
+        window.addEventListener('mouseup', up, true);
+      }, { capture: true });
+      this.bodyEl.addEventListener('dblclick', function (e) {
+        if (!self.chart) return;
+        const g = self.axisGeom();
+        const x = e.clientX - g.r.left, y = e.clientY - g.r.top;
+        if (!self.inPriceAxis(x, y, g)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        self.resetPriceScale();
+      }, { capture: true });
+
+      if (this.autoBtn) {
+        this.autoBtn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          self.resetPriceScale();
+        });
+      }
     }
 
     /* ---------------- legend actions ---------------- */
@@ -824,7 +1000,12 @@
           horzLine: { color: '#4a5568', width: 1, style: 2, labelBackgroundColor: '#363a45' }
         },
         handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-        handleScale: { axisPressedMouseMove: true, mouseWheel: true, pinch: true },
+        handleScale: {
+          axisPressedMouseMove: { time: true, price: true },
+          axisDoubleClickReset: { time: true, price: true },
+          mouseWheel: true,
+          pinch: true
+        },
         localization: { priceFormatter: function (p) { return U.fmtPrice(p, self._prec || 2); } }
       });
 
@@ -878,6 +1059,12 @@
         if (sw && sh) s.chart.applyOptions({ width: sw, height: sh });
         this.drawSubOverlay(s);
       }, this);
+      if (this.autoBtn) {
+        let psW = 0, tsH = 0;
+        try { psW = this.chart.priceScale('right').width() || 0; tsH = this.chart.timeScale().height() || 0; } catch (e) { /* ignore */ }
+        this.autoBtn.style.right = (psW + 5) + 'px';
+        this.autoBtn.style.bottom = (tsH + 5) + 'px';
+      }
       this.scheduleDraw();
     }
 
@@ -1075,6 +1262,7 @@
         }
       });
       if (this.calc && this.candles.length) this.updateSeriesData();
+      if (this.manualRange) this.installManualProviders();
     }
 
     updateSeriesData() {

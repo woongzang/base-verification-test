@@ -153,8 +153,15 @@ svg{width:16px;height:16px;fill:currentColor;display:block}
 .panes:not(.split-1) .pane.active{box-shadow:inset 0 0 0 1px #2962ff66}
 .chart-body{position:relative;flex:1 1 auto;min-height:0}
 .chart-host{position:absolute;inset:0;z-index:1}
+.chart-host,.chart-host *{touch-action:none}
 .overlay-canvas{position:absolute;inset:0;z-index:2;pointer-events:none}
 .pane.drawing .overlay-canvas{pointer-events:auto;cursor:crosshair}
+.auto-scale{
+  position:absolute;right:76px;bottom:34px;z-index:6;width:22px;height:22px;border-radius:4px;
+  background:#1e222d;border:1px solid #2a2e39;color:#d1d4dc;font-size:10px;font-weight:800;line-height:1;
+  display:grid;place-items:center;box-shadow:0 2px 8px #00000088;font-family:var(--mono);padding:0;
+}
+.auto-scale:hover{background:var(--accent);border-color:var(--accent);color:#fff}
 .pane-empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:12px;z-index:3;background:#131722cc}
 
 /* TradingView-style legend, top-left of the chart */
@@ -599,6 +606,7 @@ svg{width:16px;height:16px;fill:currentColor;display:block}
     color:var(--text-2);font-size:16px;box-shadow:0 4px 16px #00000088;
   }
   .draw-fab.on{border-color:var(--accent);color:#8ab4ff}
+  .auto-scale{width:28px;height:28px;font-size:12px}
 
   .pane-legend{left:6px;top:4px;right:56px;font-size:9.5px}
   .lg-sym{font-size:9.5px}
