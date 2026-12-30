@@ -280,6 +280,15 @@
   .product p{font-size:13.5px; color:var(--muted); line-height:1.6; margin-top:5px;}
   .product .price{font-size:15.5px; font-weight:900; color:var(--navy); margin-top:8px;}
   .product .price s{color:#9aa7b5; font-weight:600; margin-right:6px;}
+  .product .price-row{display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; font-size:15.5px; font-weight:900; color:var(--navy); margin-top:8px;}
+  .product .price-row small{font-size:11.5px; font-weight:700; color:var(--muted); margin-left:4px;}
+  .product .price-row .kr{color:var(--teal);}
+  .product-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
+  .buy-btn{display:block; flex:1 1 160px; text-align:center; text-decoration:none; border-radius:12px; padding:13px 12px; font-size:14px; font-weight:800; line-height:1.3;}
+  .buy-btn.primary{background:var(--teal); color:#fff; box-shadow:0 6px 16px rgba(14,124,123,.22);}
+  .buy-btn.primary:hover{opacity:.93;}
+  .buy-btn.ghost{background:#fff; color:var(--navy); border:2px solid var(--line);}
+  .buy-btn.ghost:hover{border-color:var(--teal);}
 
   .note{font-size:12.5px; color:#c3d2e4; text-align:center; line-height:1.7; margin-top:20px; padding:0 8px;}
   .note a{color:#fff; font-weight:700;}
@@ -417,12 +426,19 @@
       <div class="price">$7 · 자세히 보기 →</div>
     </a>
 
-    <a class="product" href="https://whimsical67034.gumroad.com/l/pmgxwp" target="_blank" rel="noopener noreferrer">
+    <div class="product bundle">
       <span class="tag">풀번들 · 140선</span>
       <h3>AI 프롬프트 번들 140선 — 실전 60선 + 자영업 40선 + 직장인 40선</h3>
-      <p>실전 60선(PDF 13쪽) + 자영업 40선 + 직장인 40선(PDF 8쪽씩), 엑셀 검색표 3종을 ZIP 하나로. 단품 합계 $21 → 번들 $19.</p>
-      <div class="price">$19 · 자세히 보기 →</div>
-    </a>
+      <p>실전 60선(PDF 13쪽) + 자영업 40선 + 직장인 40선(PDF 8쪽씩), 엑셀 검색표 3종을 ZIP 하나로. 단품 합계 $21 → 번들 $19(해외), 국내 원화는 29,000원.</p>
+      <div class="price-row">
+        <span class="kr">크몽 29,000원<small>국내 원화</small></span>
+        <span>Gumroad $19<small>해외 결제</small></span>
+      </div>
+      <div class="product-actions">
+        <a class="buy-btn primary" href="https://kmong.com/gig/985134" target="_blank" rel="noopener noreferrer">크몽에서 구매하기 · 29,000원</a>
+        <a class="buy-btn ghost" href="https://whimsical67034.gumroad.com/l/pmgxwp" target="_blank" rel="noopener noreferrer">Gumroad에서 받기 · $19</a>
+      </div>
+    </div>
 
     <a class="product" href="https://whimsical67034.gumroad.com/l/deuxye" target="_blank" rel="noopener noreferrer">
       <span class="tag">무료 맛보기</span>
