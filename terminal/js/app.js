@@ -665,19 +665,22 @@
     });
 
     if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+      let swReg = null;
+      const checkUpdate = function () {
+        if (swReg && swReg.update) swReg.update().catch(function () { /* ignore */ });
+      };
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
-          if (reg && reg.update) reg.update().catch(function () { /* ignore */ });
+          swReg = reg;
+          checkUpdate();
         }).catch(function () { /* offline only */ });
-        /* when a new cache version takes over (chartflow-v2.0.1 …), reload once so the fresh JS is used right away */
-        let hadController = !!navigator.serviceWorker.controller;
-        let reloaded = false;
-        navigator.serviceWorker.addEventListener('controllerchange', function () {
-          if (!hadController || reloaded) { hadController = true; return; }
-          reloaded = true;
-          location.reload();
-        });
       });
+      /* back from background (iPhone PWA): check for a newer sw.js so the fresh build loads right away.
+         The one-time reload on controllerchange is hooked in index.html so it works even when an old JS bundle is cached. */
+      document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) checkUpdate();
+      });
+      window.ZTAppCheckUpdate = checkUpdate;
     }
     document.addEventListener('visibilitychange', function () {
       if (!document.hidden) {

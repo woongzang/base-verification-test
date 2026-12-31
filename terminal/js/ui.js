@@ -1130,6 +1130,18 @@
   };
 
   function bindSettings() {
+    const verTxt = 'v' + (ZT.VERSION || '');
+    const verEl = $('#setVersion');
+    if (verEl) verEl.textContent = verTxt;
+    const aboutVer = $('#aboutVer');
+    if (aboutVer) aboutVer.textContent = verTxt;
+    U.on($('#setUpdate'), 'click', function () {
+      U.toast('업데이트 확인', verTxt + ' · 새 버전이 있으면 자동으로 새로고침됩니다.', '', 2600);
+      if (window.ZTAppCheckUpdate) window.ZTAppCheckUpdate();
+      else if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+        navigator.serviceWorker.getRegistration().then(function (r) { if (r && r.update) r.update().catch(function () {}); });
+      }
+    });
     U.on($('#prailSettings'), 'click', function () { UI.openSettings(); });
     U.on($('#setRate'), 'change', function () {
       ZT.Feed.rate = parseInt(this.value, 10);

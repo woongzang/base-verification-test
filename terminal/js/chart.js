@@ -789,15 +789,28 @@
       return {
         mode: mode || 'touch', startCX: cx, startCY: cy,
         baseMin: min, baseMax: max, ppp: (max - min) / g.plotH,
-        active: false, lastDy: 0
+        active: false, lastDy: 0,
+        /* lightweight-charts turns a touch held still ≥240ms into a "long press" crosshair drag and
+           then stops scrolling (and stays in that state until a tap). Detected in onHover(); when set,
+           panStep() pans the time scale itself so dragging always moves the chart. */
+        longPress: false, baseFrom: null, baseTo: null
       };
     }
     panStep(e) {
-      /* vertical drag on the chart body moves the Y scale (price follows the finger, TradingView-style).
-         Horizontal movement is left to the chart itself — this never preventDefaults. */
+      /* drag on the chart body pans the time scale (X) and, when clearly vertical, the price scale (Y).
+         Horizontal movement is normally left to the chart itself — this never preventDefaults. */
       const p = this._pan;
       if (!p) return;
-      const dy = e.clientY - p.startCY, dx = e.clientX - p.startCX;
+      const dx = e.clientX - p.startCX, dy = e.clientY - p.startCY;
+      if (p.longPress && p.baseFrom !== null) {
+        /* chart library is in long-press crosshair mode and won't scroll — shift the visible range ourselves */
+        if (Math.abs(dx) > 2) {
+          const g = this.axisGeom();
+          const span = p.baseTo - p.baseFrom;
+          const shift = -(dx / Math.max(40, g.plotW)) * span;
+          try { this.chart.timeScale().setVisibleLogicalRange({ from: p.baseFrom + shift, to: p.baseTo + shift }); } catch (err) { /* ignore */ }
+        }
+      }
       if (!p.active) {
         const th = this.manualRange ? 3 : 6;
         if (Math.abs(dy) < th) return;
@@ -899,7 +912,9 @@
         return !!(e.target && e.target.closest && e.target.closest('.auto-scale'));
       };
       const canBodyPan = function (e, x, y, g) {
-        return self.inPlotArea(x, y, g) && !onAutoBtn(e) && e.target !== self.canvas &&
+        const tgt = e.target;
+        return self.inPlotArea(x, y, g) && !onAutoBtn(e) && tgt !== self.canvas &&
+          !(tgt && tgt.closest && (tgt.closest('.pane-legend') || tgt.closest('.pane-empty'))) &&
           !self.el.classList.contains('drawing');
       };
       const touchStart = function (e) {
@@ -1817,6 +1832,16 @@
     }
 
     onHover(param) {
+      /* A crosshair moving while a finger drags the chart body means lightweight-charts entered its
+         240ms long-press crosshair mode (and stopped scrolling). Flag it so panStep pans the X axis itself. */
+      const pan = this._pan;
+      if (pan && pan.mode === 'touch' && !pan.longPress && param && param.point) {
+        pan.longPress = true;
+        try {
+          const lr = this.chart.timeScale().getVisibleLogicalRange();
+          if (lr) { pan.baseFrom = lr.from; pan.baseTo = lr.to; }
+        } catch (e) { pan.baseFrom = null; pan.baseTo = null; }
+      }
       if (!param || !param.time || !param.seriesData) return;
       const d = param.seriesData.get(this.candleSeries);
       if (!d) return;
