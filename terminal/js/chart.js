@@ -126,7 +126,8 @@
         const half = Math.abs(stepX(s)) / 2 || 3;
         const x0 = Math.max(-2, xa - half), x1 = Math.min(rightEdge + 2, xb + half);
         if (x1 <= x0) return;
-        ctx.fillStyle = dir > 0 ? 'rgba(38, 166, 154, 0.085)' : 'rgba(190, 55, 75, 0.115)';
+        /* 배경색 = 신호차트 가이드: 분홍 = 상승 쪽, 하늘 = 하락 쪽 (신호 하나보다 큰 흐름) */
+        ctx.fillStyle = dir > 0 ? 'rgba(244, 114, 182, 0.075)' : 'rgba(56, 152, 236, 0.10)';
         ctx.fillRect(x0, 0, x1 - x0, h);
       };
       for (let i = i0; i <= i1; i++) {
