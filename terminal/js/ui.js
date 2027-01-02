@@ -846,13 +846,15 @@
         desc: pre.entryTF + ' 마지막 닫힌 봉에 ' + kindsTxt(st) + ' 신호가 없습니다. 신호가 뜨면 봉 마감 확정으로 알립니다.'
       };
     }
-    const sideTxt = pl.side === 'buy' ? 'BUY' : 'SELL';
+    const sideTxt = pl.side === 'buy' ? '롱(BUY)' : '숏(SELL)';
+    const sideKo = pl.side === 'buy' ? '롱' : '숏';
+    const bothTxt = st.bothSides === false ? ' · 롱 전용 모드 ⚠' : ' · 양방향(롱·숏) ON';
     const when = sigTimeTxt(pl.sig.time) + ' 마감';
     if (r.status === 'ENTER') {
       return {
         cls: pl.side === 'buy' ? 'buy' : 'sell',
         badge: pre.entryTF + ' ' + r.primaryKind + ' ' + sideTxt + ' 확정',
-        desc: when + ' · ' + pre.dirTF + ' ' + dirTxt(r.dir) + ' 방향 일치 — 다음 ' + pre.entryTF + ' 봉 시가 기준 진입'
+        desc: when + ' · ' + pre.dirTF + ' ' + dirTxt(r.dir) + ' 방향 일치 — ' + sideKo + ' · 다음 ' + pre.entryTF + ' 봉 시가 기준 진입' + bothTxt
       };
     }
     if (r.status === 'MIXED') {
@@ -894,6 +896,13 @@
       if (r.dirEntry) badges.push('<span class="sig-dir ' + dirCls(r.dirEntry) + '">' + r.entryTF + ' ' + dirTxt(r.dirEntry) + '</span>');
     }
     badges.push('<span class="sig-status ' + stt.cls + '">' + U.esc(stt.badge) + '</span>');
+    /* v2.4.0 확정 기본값 배지 — 양방향(롱·숏) 기본 ON · 원본 강도 필터 기본 OFF(선택) */
+    if (st.bothSides === false) badges.push('<span class="sig-mode off">롱 전용 ⚠</span>');
+    else badges.push('<span class="sig-mode">양방향 롱·숏</span>');
+    if (st.origStrength) {
+      if (pre.entryTF === '1D') badges.push('<span class="sig-mode warn">원본강도 ON</span>');
+      else badges.push('<span class="sig-mode off">원본강도 비활성(1D 전용)</span>');
+    }
     /* 데이터 소스 배지 — 지금 실제로 계산에 사용한 소스 (OKX 선물 / Binance 현물 공개데이터 / Gate.io 선물) */
     const src = (r && r.source) ? r.source : null;
     if (src) {
@@ -912,28 +921,37 @@
     /* 진입·손절·정리·수량은 방금 마감된 봉에서 확정된 신호(fresh)일 때만 보여준다.
        지난 신호의 값을 지금 진입가처럼 보여주면 직접 매매에 오해를 줄 수 있다. */
     const pl = (r && r.primary && r.primary.fresh) ? r.primary : null;
+    const slFactor = st.sleeveMode === 'single' ? 1 : 0.5;
+    const riskPair = '슬리브 ' + ZT.Signal.pctNum(st.riskPct) + ' · 전체 ' + ZT.Signal.pctNum(st.riskPct * slFactor);
     let cells;
+    let orderHtml = '';
     if (pl) {
       const buy = pl.side === 'buy';
+      const sideKo = buy ? '롱(BUY)' : '숏(SELL)';
       const exitTxt = pl.exit === null || pl.exit === undefined ? '—' : fp(pl.exit);
       const exitSub = buy ? pre.entryTF + ' 종가 &lt; 중앙선·트레일' : pre.entryTF + ' 종가 &gt; 중앙선·트레일';
       const sz = pl.sizing;
       const qtyTxt = sz ? ZT.Signal.fmtQty(sz.qty) + ' ' + sym : '—';
       const qtySub = sz
-        ? '명목 ' + U.fmtPrice(sz.notional, 2) + ' USDT · 손실 ' + ZT.Signal.money(sz.lossLimit) + ' (' + sz.riskPct + '%)'
+        ? '손실 ' + ZT.Signal.money(sz.lossLimit) + ' · 명목 ' + U.fmtPrice(sz.notional, 2)
         : 'ATR(14)×2 손절이 있는 BEST 신호에서 계산';
+      const capTxt = sz ? sz.sleeveCapital : st.capital * slFactor;
       const atrTxt = (pl.atr !== null && pl.atr !== undefined && isFinite(pl.atr)) ? 'ATR ' + fp(pl.atr) + ' × 2' : '';
       cells =
-        planCell('진입 기준가', '다음 ' + pre.entryTF + ' 봉 시가', fp(pl.entry), '') +
+        planCell('진입 기준가', '다음 ' + pre.entryTF + ' 봉 시가', fp(pl.entry), sideKo) +
         planCell('손절', 'ATR(14)×2', fp(pl.stop), atrTxt) +
         planCell('정리 기준가', exitSub, exitTxt, '') +
-        planCell('수량', '리스크 ' + st.riskPct + '% · 자본 ' + U.fmtPrice(st.capital, 0) + ' USDT', qtyTxt, qtySub);
+        planCell('수량', riskPair + ' · 자본 ' + U.fmtPrice(capTxt, 0) + ' USDT', qtyTxt, qtySub);
+      /* 한 줄 주문 요약 — 방향(롱/숏) · 진입가 · 손절가(ATR×2) · 수량 · 슬리브/전체 리스크% */
+      orderHtml = '<div class="sig-order"><b>' + sideKo + '</b> 진입 ' + fp(pl.entry) + ' · 손절 ' + fp(pl.stop) +
+        '(ATR×2) · 수량 ' + (sz ? ZT.Signal.fmtQty(sz.qty) + ' ' + sym : '—') +
+        (sz ? ' · 슬리브 ' + ZT.Signal.pctNum(sz.riskPct) + ' / 전체 ' + ZT.Signal.pctNum(sz.totalRiskPct) : '') + '</div>';
     } else {
       cells =
         planCell('진입 기준가', '다음 ' + pre.entryTF + ' 봉 시가', '—', '') +
         planCell('손절', 'ATR(14)×2', '—', '') +
         planCell('정리 기준가', pre.entryTF + ' 종가 vs 중앙선', '—', '') +
-        planCell('수량', '리스크 ' + st.riskPct + '%', '—', '');
+        planCell('수량', riskPair, '—', '');
     }
     return '<div class="sig-head">' +
       '<span class="sig-ico" style="background:' + ZT.hexA(meta.color, .18) + ';color:' + meta.color + '">' + U.esc(meta.glyph) + '</span>' +
@@ -943,6 +961,7 @@
       '<div class="sig-badges">' + badges.join('') + '</div>' +
       (srcNote ? '<div class="sig-srcnote" id="sigSrcNote">' + U.esc(srcNote) + '</div>' : '') +
       '<div class="sig-desc">' + U.esc(stt.desc) + '</div>' +
+      orderHtml +
       '<div class="sig-grid">' + cells + '</div>';
   }
 
@@ -957,9 +976,10 @@
     if (pl) {
       const prec = ZT.precisionFor(pl.entry || price || 100);
       const fp = function (v) { return v === null || v === undefined || !isFinite(v) ? '—' : U.fmtPrice(v, prec); };
-      line = '진입 ' + fp(pl.entry) + ' · 손절 ' + fp(pl.stop) + ' · 정리 ' +
+      line = (pl.side === 'buy' ? '롱' : '숏') + ' 진입 ' + fp(pl.entry) + ' · 손절 ' + fp(pl.stop) + ' · 정리 ' +
         (pl.side === 'buy' ? '&lt; ' : '&gt; ') + fp(pl.exit) + ' · 수량 ' +
-        (pl.sizing ? ZT.Signal.fmtQty(pl.sizing.qty) + ' ' + sym : '—');
+        (pl.sizing ? ZT.Signal.fmtQty(pl.sizing.qty) + ' ' + sym : '—') +
+        (pl.sizing ? ' · 전체 ' + ZT.Signal.pctNum(pl.sizing.totalRiskPct) : '');
     }
     return '<button type="button" class="sig-wcard' + (active ? ' on' : '') + '" data-sym="' + sym + '">' +
       '<div class="sw-top">' +
@@ -1022,7 +1042,13 @@
     const sr = $('#szRisk');
     if (sr && act !== sr) sr.value = st.riskPct;
     const rv = $('#szRiskVal');
-    if (rv) rv.textContent = st.riskPct + '%';
+    if (rv) rv.textContent = ZT.Signal.pctNum(st.riskPct);
+    const sm = st.sleeveMode === 'single' ? 'single' : '5050';
+    U.$$('#szSleeveSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.sleeve === sm); });
+    const mt = $('#szModeTag');
+    if (mt) mt.textContent = sm === 'single'
+      ? '단일 종목 100% · 리스크 ' + ZT.Signal.pctNum(st.riskPct) + ' (전체 기준)'
+      : 'BTC+ETH 50/50 · 슬리브 ' + ZT.Signal.pctNum(st.riskPct) + ' / 전체 ' + ZT.Signal.pctNum(st.riskPct * 0.5);
   };
 
   function renderSizingOut(r) {
@@ -1035,14 +1061,17 @@
       out.textContent = 'ATR(14)×2 손절이 있는 BEST 신호에서 수량을 계산합니다.';
       return;
     }
-    const sz = ZT.Signal.size(pl.entry, pl.stop, st.capital, st.riskPct);
+    const sz = ZT.Signal.size(pl.entry, pl.stop, st.capital, st.riskPct, st.sleeveMode);
     if (!sz) { out.textContent = '—'; return; }
     const prec = ZT.precisionFor(pl.entry);
+    const mdTxt = sz.sleeveMode === 'single' ? '단일 종목 100%' : 'BTC+ETH 50/50';
     out.innerHTML =
-      '<div><em>손절 거리 (ATR14×2)</em><b>' + U.fmtPrice(sz.dist, prec) + ' (' + sz.distPct.toFixed(2) + '%)</b></div>' +
-      '<div><em>손실 한도</em><b>' + ZT.Signal.money(sz.lossLimit) + '</b></div>' +
+      '<div><em>진입가 → 손절가 (ATR14×2)</em><b>' + U.fmtPrice(pl.entry, prec) + ' → ' + U.fmtPrice(pl.stop, prec) + '</b></div>' +
+      '<div><em>손절 거리</em><b>' + U.fmtPrice(sz.dist, prec) + ' (' + sz.distPct.toFixed(2) + '%)</b></div>' +
+      '<div><em>슬리브 자본 (' + mdTxt + ')</em><b>' + ZT.Signal.money(sz.sleeveCapital) + ' / 전체 ' + ZT.Signal.money(sz.capital) + '</b></div>' +
+      '<div><em>손실 한도 (슬리브 ' + ZT.Signal.pctNum(sz.riskPct) + ' → 전체 ' + ZT.Signal.pctNum(sz.totalRiskPct) + ')</em><b>' + ZT.Signal.money(sz.lossLimit) + '</b></div>' +
       '<div><em>수량</em><b>' + ZT.Signal.fmtQty(sz.qty) + ' ' + r.sym + '</b></div>' +
-      '<div><em>명목가치</em><b>' + U.fmtPrice(sz.notional, 2) + ' USDT (' + sz.leverage.toFixed(2) + '×)</b></div>';
+      '<div><em>명목가치</em><b>' + U.fmtPrice(sz.notional, 2) + ' USDT (' + sz.leverage.toFixed(2) + '× 슬리브)</b></div>';
   }
 
   UI.renderSignalHist = function () {
@@ -1072,7 +1101,10 @@
     if (!p) return;
     const sym = p.sym;
     const tag = $('#sigPresetTag');
-    if (tag) tag.textContent = pre.short + ' · 혼조금지 ' + (st.blockMixed ? 'ON' : 'OFF') + (pre.warn ? ' · ⚠ 선택 옵션' : '');
+    if (tag) tag.textContent = pre.short + ' · ' + (st.bothSides !== false ? '양방향 롱·숏' : '롱 전용 ⚠') +
+      ' · 혼조금지 ' + (st.blockMixed ? 'ON' : 'OFF') +
+      ' · 원본강도 ' + (st.origStrength ? (pre.entryTF === '1D' ? 'ON' : '비활성(1D 전용)') : 'OFF') +
+      (pre.warn ? ' · ⚠ 선택 옵션' : '');
     const syms = [sym].concat(st.watch.filter(function (s) { return s !== sym; }));
     syms.forEach(function (s) { ZT.Signal.fetch(s, function () { UI.renderSignalPanel(); }); });
     const r = ZT.Signal.peek(sym);
@@ -1220,6 +1252,15 @@
     });
     U.on($('#szCapital'), 'change', function () { setCapitalFromInput(this); });
     U.on($('#szRisk'), 'input', function () { setRiskFromInput(this); });
+    U.on($('#szSleeveSeg'), 'click', function (e) {
+      const b = e.target.closest('[data-sleeve]');
+      if (!b) return;
+      ZT.Signal.save({ sleeveMode: b.dataset.sleeve === 'single' ? 'single' : '5050' });
+      const now = ZT.Signal.settings();
+      U.toast('운용 방식', now.sleeveMode === 'single'
+        ? '단일 종목 100% · 리스크 ' + ZT.Signal.pctNum(now.riskPct) + ' (전체 기준)'
+        : 'BTC+ETH 50/50 · 슬리브 리스크 ' + ZT.Signal.pctNum(now.riskPct) + ' (전체 ' + ZT.Signal.pctNum(now.riskPct * 0.5) + ')', '', 2400);
+    });
 
     UI.syncSizingUI();
     UI.renderSignalHist();
@@ -1546,6 +1587,25 @@
     if (pd) pd.textContent = pre.name + ' — 방향 ' + pre.dirTF + ' · 진입 ' + pre.entryTF + '. ' + pre.desc + ' 방향은 마지막 닫힌 ' + pre.dirTF + '봉 종가 vs 돈치안 20 중앙선.';
     const bm = $('#setBlockMixed');
     if (bm) bm.classList.toggle('on', !!st.blockMixed);
+    /* v2.4.0 확정 기본값 — 양방향(롱·숏) 기본 ON · 원본 강도 필터 기본 OFF · BTC+ETH 50/50 슬리브 */
+    const bs = $('#setBothSides');
+    if (bs) bs.classList.toggle('on', st.bothSides !== false);
+    const os = $('#setOrigStrength');
+    if (os) os.classList.toggle('on', st.origStrength === true);
+    const sn = $('#setStrengthNote');
+    if (sn) {
+      if (st.origStrength !== true) {
+        sn.textContent = '원본 재현용 · 표본 5개 사후 fitting(과최적화 위험) · 기본 OFF — 켜면 1D 봉에서 직전 30봉 방향 수익률 ≥ 20% & 거래량 ≥ 직전 20봉 평균 × 1.3 (v20 기준). 참고: 90일 극값 돌파. 필터 없음 누적 +49.05% vs 필터 ON +2.8~+15.0%';
+      } else if (pre.entryTF === '1D') {
+        sn.textContent = '지금 적용 중 — 1D 봉 기준: 직전 30봉 방향 수익률 ≥ 20% & 거래량 ≥ 직전 20봉 평균 × 1.3 (v20 기준). ⚠ 원본 재현용 · 표본 5개 사후 fitting(과최적화 위험) — 필터 없음(+49.05%)보다 불리(+2.8~+15.0%)';
+      } else {
+        sn.textContent = '⚠ 지금 프리셋의 진입 시간봉은 ' + pre.entryTF + ' — 원본 강도 필터는 1D 봉 전용이라 적용되지 않습니다 (다른 시간봉 N봉 환산 없음 · 비활성)';
+      }
+      sn.classList.toggle('warn', st.origStrength === true);
+    }
+    const slm = st.sleeveMode === 'single' ? 'single' : '5050';
+    U.$$('#setSleeveSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.sleeve === slm); });
+    U.$$('#setRiskQuick button').forEach(function (b) { b.classList.toggle('on', Math.abs(parseFloat(b.dataset.risk) - st.riskPct) < 1e-9); });
     const pw = $('#setPresetWarn');
     if (pw) { pw.hidden = !pre.warn; pw.textContent = pre.warn || ''; }
     /* 데이터 소스 세그먼트 + 현재 실제 사용 중인 소스 배지 */
@@ -1563,7 +1623,7 @@
     const rk = $('#setRisk');
     if (rk && act !== rk) rk.value = st.riskPct;
     const rv = $('#setRiskVal');
-    if (rv) rv.textContent = st.riskPct + '%';
+    if (rv) rv.textContent = ZT.Signal.pctNum(st.riskPct);
     const sa = $('#setSigAlert');
     if (sa) sa.classList.toggle('on', !!st.alertOn);
     U.$$('#setWatchChips [data-wsym]').forEach(function (b) { b.classList.toggle('on', st.watch.indexOf(b.dataset.wsym) >= 0); });
@@ -1657,6 +1717,25 @@
         U.beep(980, 0.12, 0.04);
       });
       U.on($('#setBlockMixed'), 'click', function () { ZT.Signal.save({ blockMixed: ZT.Signal.settings().blockMixed === false }); });
+      U.on($('#setBothSides'), 'click', function () {
+        const on = ZT.Signal.settings().bothSides !== false;
+        ZT.Signal.save({ bothSides: !on });
+        const now = ZT.Signal.settings();
+        U.toast('방향', now.bothSides ? '양방향(롱·숏) ON — 롱·숏 모두 진입' : '롱 전용 ⚠ — 최근 2년 BTC −1.1% · ETH −0.7% 손실 구간', now.bothSides ? '' : 'err', 2600);
+      });
+      U.on($('#setOrigStrength'), 'click', function () {
+        const on = ZT.Signal.settings().origStrength === true;
+        ZT.Signal.save({ origStrength: !on });
+        const now = ZT.Signal.settings();
+        const preNow = ZT.Signal.preset(now.preset);
+        U.toast('원본 강도 필터', now.origStrength
+          ? (preNow.entryTF === '1D' ? 'ON — 원본 재현용 · 표본 5개 사후 fitting(과최적화 위험) · 기본 OFF 권장' : 'ON — 1D 진입 프리셋에서만 적용(지금은 ' + preNow.entryTF + ' 비활성)')
+          : 'OFF — 기본값 (필터 없음 권장)', now.origStrength ? 'err' : '', 2800);
+      });
+      U.on($('#setSleeveSeg'), 'click', function (e) {
+        const b = e.target.closest('[data-sleeve]');
+        if (b) ZT.Signal.save({ sleeveMode: b.dataset.sleeve === 'single' ? 'single' : '5050' });
+      });
       U.on($('#setSourceSeg'), 'click', function (e) {
         const b = e.target.closest('[data-src]');
         if (b) UI.setDataSource(b.dataset.src);
@@ -1721,7 +1800,7 @@
         if (App) App.applySignalPreset(ZT.Signal.settings().preset, { setTF: true });
         UI.syncSettingsUI();
         syncSoundUI();
-        U.toast('기본값 복원', '신호 프리셋 B · 자본 1000 · 리스크 1% · 알림 · 차트 표시를 기본값으로 되돌렸습니다.', '', 3200);
+        U.toast('기본값 복원', '신호 프리셋 B · 자본 1000 · 슬리브 1.5% (50/50, 전체 0.75%) · 양방향 ON · 원본 강도 OFF · 알림 · 차트 표시를 기본값으로 되돌렸습니다.', '', 3400);
       });
     }
   }

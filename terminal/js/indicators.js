@@ -747,6 +747,29 @@
     };
   }
 
+  /* v2.4.0 원본 강도 필터 (선택 토글 · 기본 OFF · 1D 진입봉 전용)
+     ① 직전 30봉 방향 수익률 ≥ 20% — 롱: c[i]/c[i-30]−1 ≥ 0.20, 숏: 1−c[i]/c[i-30] ≥ 0.20
+     ② 거래량 v[i] ≥ 직전 20봉 평균 거래량 × 1.3 (v20 기준)
+     90일 극값 돌파는 설명용 참고. 원본 표본 5개 사후 fitting — 과최적화 위험. */
+  function strengthOK(candles, i, side) {
+    if (!Array.isArray(candles) || i < 30 || !candles[i]) return false;
+    const c = candles[i], base = candles[i - 30];
+    if (!c || !base) return false;
+    if (!(isFinite(base.close) && base.close > 0 && isFinite(c.close))) return false;
+    const ratio = c.close / base.close;
+    const ret = side === 'buy' ? (ratio - 1) : (1 - ratio);
+    if (!(ret >= 0.20)) return false;
+    let sum = 0;
+    for (let k = i - 20; k <= i - 1; k++) {
+      if (k < 0 || !candles[k]) return false;
+      sum += isFinite(candles[k].volume) ? +candles[k].volume : 0;
+    }
+    const avg = sum / 20;
+    if (!(avg > 0)) return false;
+    const vol = isFinite(c.volume) ? +c.volume : 0;
+    return vol >= avg * 1.3;
+  }
+
   function allInOne(candles, opts) {
     const o = opts || {};
     const P = Math.max(2, Math.round(o.period || 20));
@@ -757,6 +780,8 @@
     const dirSeq = Array.isArray(o.dirSeq) ? o.dirSeq : null;
     const dirMixSeq = Array.isArray(o.dirMixedSeq) ? o.dirMixedSeq : null;
     const blockMixed = !!o.blockMixed;
+    const origStrength = !!o.origStrength;   /* v2.4.0 원본 강도 필터 (기본 OFF · 1D 진입봉에만 적용하도록 호출자가 판단) */
+    const longOnly = !!o.longOnly;           /* v2.4.0 양방향 기본 ON — OFF(롱 전용)일 때만 숏 BEST를 만들지 않는다 */
     const BEST_GAP = o.bestGap === undefined || o.bestGap === null ? 6 : Math.max(1, Math.round(+o.bestGap));
     const flag = function (k) { return o[k] === undefined || o[k] === null ? 1 : (+o[k] ? 1 : 0); };
     const layer = { ch: flag('ch'), piv: flag('piv'), bg: flag('bg'), trail: flag('trail'), smc: flag('smc'),
@@ -766,7 +791,7 @@
     const n = candles.length;
     const empty = { ready: false, period: P, pivot: null, closedEnd: -1, dir: 1, last: null, layers: layer, vp: null,
       donchian: { upper: [], lower: [], mid: [] }, regime: [], trails: [], swings: [], breaks: [], obs: [], signals: [],
-      atr: null, bestGap: BEST_GAP, hasDir: !!dirSeq };
+      atr: null, bestGap: BEST_GAP, hasDir: !!dirSeq, origStrength: origStrength, longOnly: longOnly };
     if (n < 30) return empty;
     const closedEnd = n - 2;   // last CLOSED bar — the last candle is still forming
 
@@ -946,8 +971,14 @@
           const hDir = hasDir ? (+dirSeq[i] || 0) : 0;
           const hMix = !!(hasDir && dirMixSeq && dirMixSeq[i]);
           const dirOk = hasDir ? (hDir !== 0 && (!blockMixed || !hMix)) : true;
-          const bestBuy = dirOk && hDir !== -1 && c.close >= dMidNow && dMidNow >= m5 && c.close > hh && bull;
-          const bestSell = dirOk && hDir !== 1 && c.close < dMidNow && dMidNow <= m5 && c.close < ll && bear;
+          let bestBuy = dirOk && hDir !== -1 && c.close >= dMidNow && dMidNow >= m5 && c.close > hh && bull;
+          let bestSell = dirOk && hDir !== 1 && c.close < dMidNow && dMidNow <= m5 && c.close < ll && bear;
+          /* 원본 강도 필터 (선택 · 기본 OFF): 30봉 방향 수익률 ≥ 20% & 거래량 ≥ 직전 20봉 평균 × 1.3 */
+          if (origStrength) {
+            if (bestBuy && !strengthOK(candles, i, 'buy')) bestBuy = false;
+            if (bestSell && !strengthOK(candles, i, 'sell')) bestSell = false;
+          }
+          if (longOnly) bestSell = false;
           if (bestBuy && i - lastBest.buy >= BEST_GAP) {
             bestSig = { i: i, time: c.time, kind: 'BEST', side: 'buy', price: c.low }; lastBest.buy = i;
           } else if (bestSell && i - lastBest.sell >= BEST_GAP) {
@@ -1014,7 +1045,7 @@
       dir: dirs[closedEnd] || 1, last: lastSig,
       donchian: { upper: dUpper, lower: dLower, mid: dMid },
       regime: dirs, trails: trails, swings: swings, breaks: breaks, obs: keptObs, signals: signals,
-      atr: atrArr, bestGap: BEST_GAP, hasDir: !!dirSeq
+      atr: atrArr, bestGap: BEST_GAP, hasDir: !!dirSeq, origStrength: origStrength, longOnly: longOnly
     };
   }
 
@@ -1378,7 +1409,7 @@
     vwma: vwma, stochastic: stochastic, adx: adx, awRegime: awRegime, s5: s5, squeezeBreak: squeezeBreak,
     bbands: bbands, macd: macd, signals: signals, whales: whales,
     fvgs: fvgs, levels: levels, allInOne: allInOne, prevDayPivot: prevDayPivot, volumeProfile: volumeProfile,
-    dir4h: dir4h, dirHigh: dirHigh, dirSeq: dirSeq
+    dir4h: dir4h, dirHigh: dirHigh, dirSeq: dirSeq, strengthOK: strengthOK
   };
   ZT.TF_SEC = TF_SEC;
   ZT.IND_TYPES = IND_TYPES;

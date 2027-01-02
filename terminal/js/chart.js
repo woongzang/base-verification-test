@@ -1416,6 +1416,10 @@
               if (seq && seq.ready) { aioOpts.dirSeq = seq.dir; aioOpts.dirMixedSeq = seq.mixed; }
             }
             aioOpts.blockMixed = !!(ZT.Signal && ZT.Signal.settings().blockMixed);
+            /* v2.4.0 — 양방향(기본 ON, OFF는 롱 전용) · 원본 강도 필터(기본 OFF, 1D 차트에서만) */
+            const sigSt = ZT.Signal ? ZT.Signal.settings() : {};
+            aioOpts.longOnly = sigSt.bothSides === false;
+            aioOpts.origStrength = !!(sigSt.origStrength && self.tf === '1D');
           } catch (e) { /* 방향 데이터 없이 계산 */ }
           self._aioDirSig = self.dirSigKey(p);
           calc.aio = ZT.Ind.allInOne(self.candles, aioOpts);
@@ -1466,6 +1470,7 @@
       const hit = ZT.DirHigh ? ZT.DirHigh.cache[ZT.DirHigh.key(this.sym, tf, per)] : null;
       const st = ZT.Signal ? ZT.Signal.settings() : {};
       return tf + '|' + per + '|' + (hit ? hit.at : 0) + '|' + (st.blockMixed ? 1 : 0) + '|' +
+        (st.bothSides === false ? 'L' : 'B') + '|' + (st.origStrength && this.tf === '1D' ? 'S' : '-') + '|' +
         (ZT.Feed && ZT.Feed.sourceMode ? ZT.Feed.sourceMode() : 'auto');
     }
 

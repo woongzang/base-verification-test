@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=2.3.0">
+<link rel="stylesheet" href="css/app.css?v=2.4.0">
 <script>
 /* 새 서비스워커가 제어를 넘겨받으면(캐시 버전 갱신) 한 번만 새로고침해 새 HTML/JS를 즉시 사용한다.
    HTML은 network-first로 항상 최신이라, JS 번들보다 먼저 이 훅이 갱신된다. */
@@ -182,9 +182,14 @@
             </div>
 
             <div class="sz-box">
-              <div class="ind-sec-title">리스크 포지션 사이징</div>
-              <div class="sz-row"><label for="szCapital">계좌 자본</label><div class="sz-in"><input id="szCapital" type="number" min="0" step="10" inputmode="decimal" value="1000"><span>USDT</span></div></div>
-              <div class="sz-row"><label for="szRisk">거래당 리스크</label><div class="sz-risk"><input id="szRisk" type="range" min="0.25" max="5" step="0.25" value="1"><b id="szRiskVal">1%</b></div></div>
+              <div class="ind-sec-title">리스크 포지션 사이징 <span class="dim" id="szModeTag">BTC+ETH 50/50 · 슬리브 1.5% / 전체 0.75%</span></div>
+              <div class="seg sz-sleeve" id="szSleeveSeg">
+                <button type="button" data-sleeve="5050" class="on">BTC+ETH 50/50</button>
+                <button type="button" data-sleeve="single">단일 종목 100%</button>
+              </div>
+              <div class="sz-row"><label for="szCapital">전체 자본</label><div class="sz-in"><input id="szCapital" type="number" min="0" step="10" inputmode="decimal" value="1000"><span>USDT</span></div></div>
+              <div class="sz-row"><label for="szRisk">슬리브당 리스크</label><div class="sz-risk"><input id="szRisk" type="range" min="0.25" max="5" step="0.25" value="1.5"><b id="szRiskVal">1.5%</b></div></div>
+              <p class="sz-hint">50/50 기본: 슬리브 자본 = 전체 × 0.5 · 손실 한도 = 슬리브 자본 × 리스크% → 전체 자본 대비 0.75% (2% 이내) · 부분 익절 없음</p>
               <div class="sz-out" id="szOut">—</div>
             </div>
 
@@ -205,8 +210,46 @@
           <div class="al-scroll bt-scroll">
             <div class="bt-disc">
               <b>근사 로직 · 외부 백테스트 검증 결과 인용 (2027-01-02)</b>
-              <p>이 앱의 신호·방향 판정은 봉 마감 확정 로직입니다. 아래 숫자는 별도로 진행된 최근 2년 분리 검증 결과를 그대로 옮긴 <b>참고값</b>이며, 이 기기에서 다시 계산한 값이 아닙니다. 표본이 작고(ETH 14거래), 미래 수익을 보장하지 않습니다.</p>
+              <p>이 앱의 신호·방향 판정은 봉 마감 확정 로직입니다. 아래 숫자는 별도로 진행된 최근 2년·누적 분리 검증 결과를 그대로 옮긴 <b>참고값</b>이며, 이 기기에서 다시 계산한 값이 아닙니다. 표본이 작고(ETH 14거래), 미래 수익을 보장하지 않습니다.</p>
             </div>
+            <div class="bt-sec">v2.4.0 확정 기본값 (2027-01-02)</div>
+            <table class="bt-table">
+              <thead><tr><th>항목</th><th>기본값 · 검증 근거</th></tr></thead>
+              <tbody>
+                <tr class="hl"><td>방향</td><td><b>양방향(롱·숏) ON</b> — B·A·4H→1H·4H→15m 모두 · 롱 전용(최근 2년) BTC −1.1% · ETH −0.7% 손실 → 양방향 필수</td></tr>
+                <tr class="hl"><td>운용 슬리브</td><td><b>BTC + ETH 절반씩(50/50) 동시 운용</b> (단일 종목 100% 선택 가능)</td></tr>
+                <tr class="hl"><td>슬리브당 리스크</td><td><b>1.5%</b> — 50/50에서 전체 자본 기준 최대 약 <b>0.75%</b> (합의 2% 이내) · 수량 = 손실 한도 ÷ |진입가 − ATR(14)×2 손절가|</td></tr>
+                <tr><td>원본 강도 필터</td><td>선택 토글 · <b>기본 OFF</b> (원본 재현용 · 표본 5개 사후 fitting · 과최적화 위험)</td></tr>
+                <tr><td>부분 익절</td><td><b>없음</b> — 1R 절반 + 본전 이동 미채택 (+49.1% → +19.9%)</td></tr>
+              </tbody>
+            </table>
+            <div class="bt-sec">외부 검증 — 필터 없음 (프리셋 B, 리스크 1% 기준)</div>
+            <table class="bt-table">
+              <thead><tr><th>구분</th><th>결과</th></tr></thead>
+              <tbody>
+                <tr class="hl"><td>누적 수익률</td><td><b class="up">+49.05%</b></td></tr>
+                <tr><td>최대 낙폭</td><td>−5.05%</td></tr>
+                <tr><td>최근 2년</td><td>+4.62%</td></tr>
+              </tbody>
+            </table>
+            <div class="bt-sec">원본 강도 필터 ON — 30일 ≥20% &amp; 거래량 ≥1.3배 (1D)</div>
+            <table class="bt-table">
+              <thead><tr><th>항목</th><th>결과</th></tr></thead>
+              <tbody>
+                <tr><td>누적 수익률</td><td>+2.8~+15.0% <em>원본 5개 5/5 포함</em></td></tr>
+                <tr><td>정밀도 · 거래 수</td><td>정밀도 29.4% · 거래 급감으로 수익 하락</td></tr>
+                <tr><td>판정</td><td>사후 fitting 주의 · <b>기본 OFF</b> (필터 없음 +49.05%가 유리) — 1D 봉: 직전 30봉 방향 수익률 ≥20% &amp; 거래량 ≥ 직전 20봉 평균 ×1.3 (v20 기준) · 90일 극값 돌파는 참고 설명</td></tr>
+              </tbody>
+            </table>
+            <div class="bt-sec">BTC+ETH 50/50 동시 운용 (리스크 1%) · 롱 전용 · 부분 익절</div>
+            <table class="bt-table">
+              <thead><tr><th>비교</th><th>결과</th></tr></thead>
+              <tbody>
+                <tr class="hl"><td>BTC+ETH 50/50 (리스크 1%)</td><td>전체 <b class="up">+46.3%</b> · 낙폭 −5.4% · 최근 2년 +5.2% / −3.2%</td></tr>
+                <tr><td>롱 전용 (최근 2년)</td><td class="down">BTC −1.1% · ETH −0.7%</td></tr>
+                <tr><td>부분 익절 (1R 절반 + 본전 이동)</td><td class="down">+49.1% → +19.9% (채택 금지)</td></tr>
+              </tbody>
+            </table>
             <div class="bt-sec">최근 2년 분리 검증 — 프리셋 B vs A</div>
             <table class="bt-table">
               <thead><tr><th>프리셋</th><th>BTC</th><th>ETH</th></tr></thead>
@@ -221,19 +264,20 @@
               <tbody>
                 <tr><td>방향 판정</td><td>마지막 마감 상위봉 종가 ≥ 돈치안 20 중앙선 → 매수 쪽, 미만 → 매도 쪽</td></tr>
                 <tr><td>BEST 진입 5조건</td><td>상위 방향 일치 · 종가가 진입봉 중앙선 방향 쪽 · 중앙선 기울기 일치 · 직전 10봉 고점 돌파/저점 이탈 · 몸통 방향 일치</td></tr>
+                <tr class="hl"><td>방향 (양방향)</td><td>롱(매수 쪽)·숏(매도 쪽) 모두 BEST — <b>양방향 기본 ON</b> · 롱 전용은 최근 2년 손실(BTC −1.1% · ETH −0.7%)</td></tr>
                 <tr class="hl"><td>같은 방향 간격</td><td>같은 방향 BEST는 최소 <b>6봉 간격</b></td></tr>
                 <tr class="hl"><td>손절</td><td><b>ATR(14)×2 초기 손절·트레일링</b> — 트레일링선은 진입 후 극값에서 ATR(14)×2</td></tr>
                 <tr><td>정리</td><td>마감 종가가 트레일링선을 이탈하거나 진입봉 중앙선 반대편 마감하면 먼저 닿는 쪽 (다음 봉 시가)</td></tr>
                 <tr><td>진입 기준가</td><td>다음 봉 시가 · MAIN/SUB는 표시·선택 알림용</td></tr>
               </tbody>
             </table>
-            <div class="bt-sec">거래당 리스크 1% 포지션 사이징</div>
+            <div class="bt-sec">거래당 리스크 포지션 사이징 — 기본 슬리브 1.5%</div>
             <table class="bt-table">
               <thead><tr><th>항목</th><th>결과</th></tr></thead>
               <tbody>
                 <tr><td>BTC A 최대 낙폭</td><td>−51.75% → <b class="up">−13.28%</b></td></tr>
                 <tr class="hl"><td>B · 리스크 1% 최대 낙폭</td><td class="up">−4.56% ~ −5.32%</td></tr>
-                <tr><td>수량 공식</td><td>자본 × 리스크% ÷ |진입가 − 손절가| · 기본 리스크 1%</td></tr>
+                <tr class="hl"><td>수량 공식</td><td>슬리브 자본 × 리스크% ÷ |진입가 − 손절가| · 기본 슬리브 1.5% (50/50 → 전체 자본 대비 0.75%) · 손절가 = ATR(14)×2</td></tr>
               </tbody>
             </table>
             <div class="bt-sec">필터 검증</div>
@@ -241,9 +285,13 @@
               <thead><tr><th>필터</th><th>판정</th></tr></thead>
               <tbody>
                 <tr class="hl"><td>혼조 금지</td><td>선택 토글 (기본 OFF · A만 검증, B 미검증) — 최근 방향봉 3개가 모두 같은 방향일 때만 진입</td></tr>
+                <tr class="hl"><td>원본 강도 필터</td><td>선택 토글 (기본 OFF · 원본 재현용 · 표본 5개 사후 fitting 과최적화 위험) — 1D 전용 · 30일 ≥20% &amp; 거래량 ≥ 직전 20봉 평균 ×1.3 → 누적 +2.8~+15.0% (정밀도 29.4%, 거래 급감) · 필터 없음 +49.05%</td></tr>
                 <tr><td>쿨다운</td><td>미채택 — 손실 후 재진입 쿨다운 없음 (BEST 6봉 간격과 별개)</td></tr>
                 <tr><td>ATR</td><td>미채택 (필터)</td></tr>
-                <tr><td>거래량</td><td>미채택</td></tr>
+                <tr><td>거래량</td><td>거래량 필터 미채택 — 원본 강도 필터(선택) 안에서만 거래량 ≥ 1.3배 조건 사용</td></tr>
+                <tr><td>부분 익절</td><td>미채택 — 1R 절반 + 본전 이동 (+49.1% → +19.9%)</td></tr>
+                <tr><td>롱 전용</td><td>미채택 — 최근 2년 BTC −1.1% · ETH −0.7% · 양방향(롱·숏) 기본 ON</td></tr>
+                <tr><td>BTC+ETH 50/50</td><td>채택 — 전체 +46.3% · 낙폭 −5.4% · 최근 2년 +5.2% / −3.2% (리스크 1% 기준)</td></tr>
               </tbody>
             </table>
             <div class="bt-sec">검증 가정 · 한계</div>
@@ -253,6 +301,8 @@
               <li>방향: 마지막 닫힌 상위봉 종가 vs 돈치안 20 중앙선(≥ 매수 쪽) · 최근 3봉이 모두 같은 방향이 아니면 혼조</li>
               <li>혼조 금지는 선택 토글(기본 OFF) — A만 검증, B는 미검증</li>
               <li>손절: ATR(14)×2 초기 손절·트레일링 · 정리: 트레일링선 이탈 또는 진입봉 중앙선 반대편 마감 중 먼저 닿는 쪽</li>
+              <li>양방향(롱·숏) 기본 ON · 슬리브 기본 BTC+ETH 50/50 · 슬리브당 리스크 1.5% → 전체 자본 대비 최대 약 0.75% (2% 이내) · 부분 익절 없음</li>
+              <li>원본 강도 필터는 표본 5개 사후 fitting 결과 — 과최적화 위험 · 기본 OFF (켜면 1D 봉에서만 동작)</li>
               <li>표본이 작음 — BTC 16거래 · ETH 14거래, 단일 기간(최근 2년) 결과</li>
               <li>참고용 정보이며 투자 판단의 책임은 사용자에게 있습니다</li>
             </ul>
@@ -512,16 +562,23 @@
       <p class="set-note" id="setPresetDesc">기본 · 방향 1W + 진입 1D BEST. 방향은 마지막 닫힌 1W봉 종가 vs 돈치안 20 중앙선.</p>
       <p class="set-note warn" id="setPresetWarn" hidden></p>
       <div class="set-row"><span>혼조 금지<em class="set-sub">최근 방향봉 3개가 모두 같은 방향일 때만 진입 — 선택 토글 · 기본 OFF</em></span><button class="switch" id="setBlockMixed" aria-label="혼조 금지"></button></div>
+      <div class="set-row"><span>양방향 (롱·숏)<em class="set-sub">기본 ON — 롱·숏 모두 진입 · OFF는 롱 전용 (최근 2년 BTC −1.1% · ETH −0.7% 손실)</em></span><button class="switch on" id="setBothSides" aria-label="양방향 롱숏"></button></div>
+      <div class="set-row"><span>원본 강도 필터<em class="set-sub">원본 재현용 · 표본 5개 사후 fitting(과최적화 위험) · 기본 OFF — 1D 봉: 직전 30봉 방향 수익률 ≥ 20% &amp; 거래량 ≥ 직전 20봉 평균 × 1.3 (v20 기준)</em></span><button class="switch" id="setOrigStrength" aria-label="원본 강도 필터"></button></div>
+      <p class="set-note" id="setStrengthNote">원본 재현용 · 표본 5개 사후 fitting(과최적화 위험) · 기본 OFF</p>
 
-      <div class="set-sec">리스크 포지션 사이징</div>
-      <div class="set-row"><span>계좌 자본 (USDT)</span><input id="setCapital" class="set-num" type="number" min="0" step="10" inputmode="decimal" value="1000"></div>
-      <div class="set-row set-col"><span>거래당 리스크 <b id="setRiskVal">1%</b></span>
-        <input id="setRisk" class="set-range" type="range" min="0.25" max="5" step="0.25" value="1" aria-label="거래당 리스크 %">
+      <div class="set-sec">리스크 포지션 사이징 — 슬리브당 리스크</div>
+      <div class="seg sg-sleeve" id="setSleeveSeg">
+        <button type="button" data-sleeve="5050" class="on">BTC+ETH 50/50</button>
+        <button type="button" data-sleeve="single">단일 종목 100%</button>
+      </div>
+      <div class="set-row"><span>전체 자본 (USDT)</span><input id="setCapital" class="set-num" type="number" min="0" step="10" inputmode="decimal" value="1000"></div>
+      <div class="set-row set-col"><span>슬리브당 리스크 <b id="setRiskVal">1.5%</b></span>
+        <input id="setRisk" class="set-range" type="range" min="0.25" max="5" step="0.25" value="1.5" aria-label="슬리브당 리스크 %">
       </div>
       <div class="quick-row risk-quick" id="setRiskQuick">
-        <button type="button" data-risk="0.5">0.5%</button><button type="button" data-risk="1">1%</button><button type="button" data-risk="2">2%</button><button type="button" data-risk="3">3%</button><button type="button" data-risk="5">5%</button>
+        <button type="button" data-risk="0.75">0.75%</button><button type="button" data-risk="1">1%</button><button type="button" data-risk="1.5" class="on">1.5%</button><button type="button" data-risk="2">2%</button><button type="button" data-risk="3">3%</button>
       </div>
-      <p class="set-note">수량 = (자본 × 리스크%) ÷ |진입가 − 손절가| · 손절가는 ATR(14)×2 기준 (초기 손절·트레일링)</p>
+      <p class="set-note">기본: BTC+ETH 절반씩(50/50) 동시 운용 · 슬리브당 리스크 1.5% → 전체 자본 기준 최대 약 <b>0.75%</b> (합의 2% 이내). 수량 = 슬리브 손실 한도 ÷ |진입가 − ATR(14)×2 손절가| · 손절가는 ATR(14)×2 기준 (초기 손절·트레일링) · 부분 익절 없음(1R 절반 + 본전 이동 미채택)</p>
 
       <div class="set-sec">신호 알림 — 봉 마감 확정</div>
       <div class="set-row"><span>신호 알림 켜기<em class="set-sub">확정된 신호를 한 줄로 알림</em></span><button class="switch on" id="setSigAlert" aria-label="신호 알림"></button></div>
@@ -560,13 +617,13 @@
       </div>
       <div class="set-row"><span>현재 사용 중인 소스</span><span class="set-val" id="setSourceBadge">OKX 선물</span></div>
       <div class="set-row"><span>환율</span><span class="set-val" id="setFx">—</span></div>
-      <div class="set-row"><span>버전</span><span class="set-val" id="setVersion">v2.3.0</span></div>
+      <div class="set-row"><span>버전</span><span class="set-val" id="setVersion">v2.4.0</span></div>
       <div class="set-row"><span>업데이트</span><button class="btn-ghost" id="setUpdate">지금 확인</button></div>
       <div class="set-row"><span>저장된 작도</span><button class="btn-ghost" id="setClearDraw">삭제</button></div>
       <div class="set-row"><span>설정 기본값 복원<em class="set-sub">프리셋 B · 자본·리스크 · 알림 · 표시</em></span><button class="btn-ghost" id="setRestore">기본값 복원</button></div>
       <div class="set-row"><span>작업공간 초기화</span><button class="btn-ghost" id="setReset">초기화</button></div>
       <div class="about">
-        <b>ChartFlow <span class="dim" id="aboutVer" style="font-weight:600">v2.3.0</span></b>
+        <b>ChartFlow <span class="dim" id="aboutVer" style="font-weight:600">v2.4.0</span></b>
         <p>무료로 쓰는 깔끔한 크립토 차트 터미널. 데이터는 공개 API(OKX · Gate.io · Upbit · 환율)에서 브라우저가 직접 수신합니다. 거래 실행 기능은 없으며 모든 지표·시그널은 참고용 정보입니다.</p>
         <p class="dim">PWA로 설치하면 홈 화면에서 바로 열립니다.</p>
       </div>
@@ -579,12 +636,12 @@
 <div class="toast-wrap" id="toastWrap"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-<script src="js/util.js?v=2.3.0"></script>
-<script src="js/indicators.js?v=2.3.0"></script>
-<script src="js/signal.js?v=2.3.0"></script>
-<script src="js/feeds.js?v=2.3.0"></script>
-<script src="js/chart.js?v=2.3.0"></script>
-<script src="js/ui.js?v=2.3.0"></script>
-<script src="js/app.js?v=2.3.0"></script>
+<script src="js/util.js?v=2.4.0"></script>
+<script src="js/indicators.js?v=2.4.0"></script>
+<script src="js/signal.js?v=2.4.0"></script>
+<script src="js/feeds.js?v=2.4.0"></script>
+<script src="js/chart.js?v=2.4.0"></script>
+<script src="js/ui.js?v=2.4.0"></script>
+<script src="js/app.js?v=2.4.0"></script>
 </body>
 </html>

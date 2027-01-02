@@ -25,14 +25,17 @@
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
-  const SIG_VER = 23;   /* v2.3.0: 혼조 금지 기본 OFF · 3봉 모두 같은 방향 규칙 등 신호 설정 버전 */
+  const SIG_VER = 24;   /* v2.4.0: 양방향(롱·숏) 기본 ON · BTC+ETH 50/50 슬리브 · 슬리브당 리스크 1.5% · 원본 강도 필터 기본 OFF */
 
   function defaultSettings() {
     return {
       preset: 'B', blockMixed: false, sigVer: SIG_VER,
-      capital: 1000, riskPct: 1,
+      origStrength: false,        /* v2.4.0 원본 재현용 BEST 강도 필터 — 선택 토글 · 기본 OFF */
+      bothSides: true,            /* v2.4.0 양방향(롱·숏) — 기본 ON, OFF는 롱 전용 */
+      sleeveMode: '5050',         /* v2.4.0 기본: BTC + ETH 절반씩(50/50) 동시 운용 · 'single' = 단일 종목 100% */
+      capital: 1000, riskPct: 1.5,   /* 슬리브당 리스크 1.5% → 50/50에서 전체 자본 대비 최대 0.75% */
       alertOn: true,
-      watch: ['BTC', 'ETH', 'XAUT'],
+      watch: ['BTC', 'ETH'],      /* 기본 감시 BTC·ETH (XAUT는 선택 유지) */
       kinds: { BEST: true, MAIN: false, SUB: false },
       channels: { sound: true, vibrate: true, notif: true, telegram: true },
       quietOn: false, quietFrom: '23:00', quietTo: '07:00',
@@ -54,7 +57,10 @@
     out.watch = out.watch.filter(function (s, i, a) { return !!ZT.SYMBOLS[s] && a.indexOf(s) === i; });
     if (!out.watch.length) out.watch = d.watch.slice();
     out.capital = Math.max(0, num(out.capital, 1000));
-    out.riskPct = clamp(num(out.riskPct, 1), 0.05, 100);
+    out.riskPct = clamp(num(out.riskPct, 1.5), 0.05, 100);
+    out.sleeveMode = out.sleeveMode === 'single' ? 'single' : '5050';
+    out.bothSides = out.bothSides !== false;     /* 기본 ON — 롱·숏 양방향 */
+    out.origStrength = out.origStrength === true; /* 기본 OFF — 선택 토글 */
     if (['sm', 'md', 'lg'].indexOf(out.fontSize) < 0) out.fontSize = 'md';
     out.blockMixed = out.blockMixed === true;   /* 기본 OFF — 선택 토글로만 제공 */
     out.sigVer = SIG_VER;
@@ -70,9 +76,21 @@
   function settings() {
     if (!cacheSet) {
       const raw = ZT.store.get('sigset', null);
-      /* v2.2.0 사용자: 기본값 때문에 저장된 chopBlock(blockMixed)=true를 1회 false로 전환 */
       if (raw && typeof raw === 'object' && !(raw.sigVer >= SIG_VER)) {
-        raw.blockMixed = false;
+        /* v2.2.0 사용자: 기본값 때문에 저장된 chopBlock(blockMixed)=true를 1회 false로 전환 */
+        if (!(raw.sigVer >= 23)) raw.blockMixed = false;
+        /* v2.3.0 → v2.4.0 (1회): 기존 기본 리스크 1.0% → 1.5%, 50/50 슬리브 · 양방향 ON · 원본 강도 필터 OFF */
+        if (!(raw.sigVer >= 24)) {
+          if (raw.riskPct === undefined || raw.riskPct === null || Math.abs(num(raw.riskPct, 1) - 1) < 1e-9) raw.riskPct = 1.5;
+          if (raw.sleeveMode !== 'single' && raw.sleeveMode !== '5050') raw.sleeveMode = '5050';
+          if (raw.bothSides === undefined || raw.bothSides === null) raw.bothSides = true;
+          if (raw.origStrength === undefined || raw.origStrength === null) raw.origStrength = false;
+          /* v2.3.0 기본 감시 목록(BTC·ETH·XAUT)이면 v2.4.0 기본 BTC·ETH로 — XAUT는 선택 유지 */
+          if (Array.isArray(raw.watch) && raw.watch.length === 3 && raw.watch.indexOf('BTC') >= 0 &&
+              raw.watch.indexOf('ETH') >= 0 && raw.watch.indexOf('XAUT') >= 0) {
+            raw.watch = ['BTC', 'ETH'];
+          }
+        }
         raw.sigVer = SIG_VER;
         cacheSet = sanitize(raw);
         ZT.store.set('sigset', cacheSet);
@@ -128,24 +146,40 @@
   }
 
   /* ==================================================================
-     리스크 % 포지션 사이징 — 손절 거리로 수량을 정한다
-     capital(USDT) × risk% = 손실 한도,  수량 = 손실 한도 ÷ |진입−손절|
+     리스크 % 포지션 사이징 — 손절 거리로 수량을 정한다 (v2.4.0 슬리브)
+     기본: BTC + ETH 절반씩(50/50) 동시 운용 · 슬리브당 리스크 1.5%
+       · 50/50 : 슬리브 자본 = 전체 자본 × 0.5 · 손실 한도 = 슬리브 자본 × 리스크%
+                 → 전체 자본 대비 최대 0.75% (합의 규칙 2% 이내)
+       · 단일 종목 100% : 슬리브 자본 = 전체 자본 × 1.0 · 손실 한도 = 전체 자본 × 리스크%
+       · 수량 = 손실 한도 ÷ |진입가 − ATR(14)×2 손절가|  · 부분 익절 없음
      ================================================================== */
-  function size(entry, stop, capital, riskPct) {
+  function sleeveFactor(mode) { return mode === 'single' ? 1 : 0.5; }
+  function size(entry, stop, capital, riskPct, mode) {
     const st = settings();
     const cap = capital === undefined || capital === null ? st.capital : num(capital, st.capital);
     const rp = riskPct === undefined || riskPct === null ? st.riskPct : num(riskPct, st.riskPct);
+    const md = (mode === 'single' || mode === '5050') ? mode : (st.sleeveMode === 'single' ? 'single' : '5050');
     const e = num(entry, NaN), s = num(stop, NaN);
     if (!(isFinite(e) && isFinite(s) && e > 0 && s > 0 && cap > 0 && rp > 0)) return null;
     const dist = Math.abs(e - s);
     if (!(dist > 0)) return null;
-    const lossLimit = cap * rp / 100;
+    const factor = sleeveFactor(md);
+    const sleeveCap = cap * factor;
+    const lossLimit = sleeveCap * rp / 100;
+    const totalRiskPct = rp * factor;          /* 전체 자본 대비 리스크 % (50/50 · 1.5% → 0.75%) */
     const qty = lossLimit / dist;
     const notional = qty * e;
     return {
       qty: qty, notional: notional, lossLimit: lossLimit, dist: dist,
-      distPct: dist / e * 100, leverage: notional / cap, capital: cap, riskPct: rp
+      distPct: dist / e * 100, leverage: notional / sleeveCap,
+      capital: cap, riskPct: rp, sleeveMode: md, sleeveCount: md === 'single' ? 1 : 2,
+      sleeveFactor: factor, sleeveCapital: sleeveCap, totalRiskPct: totalRiskPct
     };
+  }
+
+  function pctNum(v) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    return String(Math.round(Number(v) * 100) / 100) + '%';
   }
 
   function fmtQty(q) {
@@ -223,12 +257,13 @@
     const mid = mids ? mids[sig.i] : null;
     const exit = (mid !== null && mid !== undefined && isFinite(mid)) ? mid : null;
 
-    const sz = (entry !== null && stop !== null) ? size(entry, stop, st.capital, st.riskPct) : null;
+    const sz = (entry !== null && stop !== null) ? size(entry, stop, st.capital, st.riskPct, st.sleeveMode) : null;
     return {
       sig: sig, kind: sig.kind, side: sig.side, fresh: sig.i === aio.closedEnd,
       aligned: aligned, why: why, entry: entry, stop: stop, stopBasis: 'ATR(14)×2', atr: atrSig,
       exit: exit, sizing: sz,
-      dirTF: pre.dirTF, entryTF: pre.entryTF
+      dirTF: pre.dirTF, entryTF: pre.entryTF,
+      sleeveMode: st.sleeveMode, bothSides: st.bothSides !== false
     };
   }
 
@@ -242,7 +277,10 @@
       source: p.source || null,
       at: p.now || Date.now(), price: p.price, chg: p.chg,
       closedEnd: aio.closedEnd, plans: {}, primary: null, primaryKind: null, lastSig: null,
-      fresh: false, status: 'WAIT'
+      fresh: false, status: 'WAIT',
+      /* v2.4.0 확정 기본값을 평가 결과에 노출 (카드·알림·테스트용) */
+      bothSides: st.bothSides !== false, origStrength: !!st.origStrength,
+      strengthApplied: !!(st.origStrength && pre.entryTF === '1D'), sleeveMode: st.sleeveMode
     };
     const enabled = KINDS.filter(function (k) { return st.kinds[k]; });
     const kindsToUse = enabled.length ? enabled : ['BEST'];
@@ -285,7 +323,10 @@
     if (!arr) return null;
     const params = Object.assign({ period: 20, atr: 14, mult: 2.5, swing: 5 }, o.aio || {}, {
       ch: 1, bg: 1, trail: 1, best: 1, main: 1, sub: 1, piv: 1, smc: 1, ob: 1, vp: 0,
-      blockMixed: !!st.blockMixed, bestGap: 6
+      blockMixed: !!st.blockMixed, bestGap: 6,
+      /* 원본 강도 필터는 1D 진입봉에만 적용 — 다른 시간봉은 N봉 환산 없이 비활성 */
+      origStrength: !!(st.origStrength && pre.entryTF === '1D'),
+      longOnly: st.bothSides === false
     });
     const period = Math.max(2, Math.round(params.period || 20));
     /* 진입봉별 상위 방향 시퀀스 — 진입봉 마감 시각까지 닫힌 상위 봉만 사용(혼조 = 최근 3봉 모두 같은 방향 아님) */
@@ -475,27 +516,37 @@
     return { alerts: alerts, state: { base: base, fired: fired } };
   }
 
-  function buildAlert(r, kind, plan, st, now) {
-    const sig = plan.sig;
-    const buy = sig.side === 'buy';
+  /* 주문 한 줄 요약 — 방향(롱/숏) · 진입가 · 손절가(ATR×2) · 정리 · 수량 · 슬리브/전체 리스크%를 한 번에 */
+  function orderLine(r, kind, plan, opt) {
+    const o = opt || {};
+    const sig = plan.sig || {};
+    const side = plan.side || sig.side || 'buy';
+    const buy = side === 'buy';
     const prec = ZT.precisionFor ? ZT.precisionFor(plan.entry || r.price || 1) : 2;
-    const fmtP = function (v) {
+    const fp = function (v) {
       return v === null || v === undefined || !isFinite(v) ? '—' : U.fmtPrice(v, prec);
     };
     const dirTxt = r.dir ? ((r.dir.dir === 1 ? '매수 쪽' : '매도 쪽') + (r.dir.mixed ? '(혼조)' : '')) : '—';
     const arrow = r.dir ? (r.dir.dir === 1 ? '↑' : '↓') : '';
-    const qtyTxt = plan.sizing ? fmtQty(plan.sizing.qty) : '—';
-    const exitTxt = plan.exit === null || plan.exit === undefined ? '—' : (buy ? '< ' : '> ') + fmtP(plan.exit);
-    const line = r.sym + ' ' + r.entryTF + ' ' + kind + ' ' + (buy ? 'BUY' : 'SELL') +
-      ' · ' + r.dirTF + arrow + ' ' + dirTxt +
-      ' · 진입 ' + fmtP(plan.entry) + ' · 손절 ' + fmtP(plan.stop) + '(ATR14×2) · 정리 ' + exitTxt + '(중앙선)' +
-      ' · 수량 ' + qtyTxt + (plan.sizing ? ' (리스크 ' + money(plan.sizing.lossLimit) + ')' : '');
+    const sz = plan.sizing;
+    const exitTxt = plan.exit === null || plan.exit === undefined ? '—' : (buy ? '< ' : '> ') + fp(plan.exit);
+    return (r.sym || '') + ' ' + (r.entryTF || '') + ' ' + (kind || '') + ' ' + (buy ? '롱(BUY)' : '숏(SELL)') + (o.test ? '·테스트' : '') +
+      ' · ' + (r.dirTF || '') + arrow + ' ' + dirTxt +
+      ' · 진입 ' + fp(plan.entry) + ' · 손절 ' + fp(plan.stop) + '(ATR14×2) · 정리 ' + exitTxt + '(중앙선)' +
+      ' · 수량 ' + (sz ? fmtQty(sz.qty) : '—') +
+      (sz ? ' (슬리브 ' + pctNum(sz.riskPct) + ' / 전체 ' + pctNum(sz.totalRiskPct) + ' · 손실 ' + money(sz.lossLimit) + ')' : '');
+  }
+
+  function buildAlert(r, kind, plan, st, now) {
+    const sig = plan.sig;
+    const buy = sig.side === 'buy';
+    const line = orderLine(r, kind, plan, {});
     const at = Date.now();
     const barSec = (ZT.TF_SEC && ZT.TF_SEC[r.entryTF]) || 86400;
     return {
       id: 's' + at.toString(36) + Math.random().toString(36).slice(2, 5),
       at: at, sym: r.sym, preset: r.preset, dirTF: r.dirTF, entryTF: r.entryTF,
-      kind: kind, side: sig.side, sigTime: sig.time, barTime: sig.time,
+      kind: kind, side: sig.side, sideLabel: buy ? '롱' : '숏', sigTime: sig.time, barTime: sig.time,
       sigCloseTime: sig.time + barSec, dedupeKey: alertDedupeKey(r, sig),
       dir: r.dir ? { dir: r.dir.dir, mixed: r.dir.mixed } : null,
       entry: plan.entry, stop: plan.stop, stopBasis: plan.stopBasis || 'ATR(14)×2', atr: plan.atr, exit: plan.exit,
@@ -504,6 +555,9 @@
       lossLimit: plan.sizing ? plan.sizing.lossLimit : null,
       capital: plan.sizing ? plan.sizing.capital : null,
       riskPct: plan.sizing ? plan.sizing.riskPct : null,
+      sleeveMode: plan.sizing ? plan.sizing.sleeveMode : (st && st.sleeveMode),
+      sleeveCapital: plan.sizing ? plan.sizing.sleeveCapital : null,
+      totalRiskPct: plan.sizing ? plan.sizing.totalRiskPct : null,
       line: line,
       text: 'ChartFlow 신호 · ' + r.entryTF + ' 봉 마감 확정\n' + line + '\n' + U.fmtClock(new Date(at)) + ' (참고용 · 직접 매매)'
     };
@@ -600,23 +654,22 @@
     const pre = preset();
     const t = ZT.Feed.tickers[sym] || {};
     const entry = isFinite(t.last) && t.last > 0 ? t.last : 100;
-    const buy = true;
-    const stop = entry * 0.95;
+    const atr = entry * 0.025;             /* ATR(14)×2 손절 거리 = 5% (테스트용 가정) */
+    const stop = entry - 2 * atr;
     const exit = entry * 0.98;
-    const sz = size(entry, stop, st.capital, st.riskPct);
-    const prec = ZT.precisionFor ? ZT.precisionFor(entry) : 2;
-    const line = sym + ' ' + pre.entryTF + ' BEST BUY(테스트) · ' + pre.dirTF + '↑ 매수 쪽' +
-      ' · 진입 ' + U.fmtPrice(entry, prec) + ' · 손절 ' + U.fmtPrice(stop, prec) +
-      ' · 정리 < ' + U.fmtPrice(exit, prec) + '(중앙선) · 수량 ' + fmtQty(sz ? sz.qty : null) +
-      (sz ? ' (리스크 ' + money(sz.lossLimit) + ')' : '');
-    const testLine = line.replace('손절 ' + U.fmtPrice(stop, prec), '손절 ' + U.fmtPrice(stop, prec) + '(ATR14×2)');
+    const sz = size(entry, stop, st.capital, st.riskPct, st.sleeveMode);
+    const rLike = { sym: sym, dirTF: pre.dirTF, entryTF: pre.entryTF, dir: { dir: 1, mixed: false }, price: entry };
+    const plan = { sig: { side: 'buy' }, side: 'buy', entry: entry, stop: stop, exit: exit, atr: atr, sizing: sz };
+    const testLine = orderLine(rLike, 'BEST', plan, { test: true });
     return {
       id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
       at: Date.now(), sym: sym, preset: pre.key, dirTF: pre.dirTF, entryTF: pre.entryTF,
-      kind: 'BEST', side: 'buy', sigTime: Math.floor(Date.now() / 1000), barTime: Math.floor(Date.now() / 1000),
-      dir: { dir: 1, mixed: false }, entry: entry, stop: stop, exit: exit,
+      kind: 'BEST', side: 'buy', sideLabel: '롱', sigTime: Math.floor(Date.now() / 1000), barTime: Math.floor(Date.now() / 1000),
+      dir: { dir: 1, mixed: false }, entry: entry, stop: stop, atr: atr, exit: exit, stopBasis: 'ATR(14)×2',
       qty: sz ? sz.qty : null, notional: sz ? sz.notional : null, lossLimit: sz ? sz.lossLimit : null,
       capital: sz ? sz.capital : null, riskPct: sz ? sz.riskPct : null,
+      sleeveMode: sz ? sz.sleeveMode : st.sleeveMode, sleeveCapital: sz ? sz.sleeveCapital : null,
+      totalRiskPct: sz ? sz.totalRiskPct : null,
       test: true, line: testLine, text: 'ChartFlow 신호 테스트\n' + testLine
     };
   }
@@ -644,7 +697,7 @@
     PRESETS: PRESETS, PRESET_ORDER: PRESET_ORDER, FAVS: FAVS, KINDS: KINDS, WATCHABLE: WATCHABLE,
     settings: settings, save: save, reset: resetSettings, resetSettings: resetSettings, defaults: defaultSettings,
     preset: preset, fontScale: fontScale, applyDisplay: applyDisplay,
-    size: size, fmtQty: fmtQty, money: money,
+    size: size, fmtQty: fmtQty, money: money, pctNum: pctNum, sleeveFactor: sleeveFactor, orderLine: orderLine,
     evalFromCandles: evalFromCandles, evalFromParts: evalFromParts, normalizeEntry: normalizeEntry,
     fetch: fetch, peek: peek, check: check, decideAlerts: decideAlerts, buildAlert: buildAlert,
     alertDedupeKey: alertDedupeKey, recalc: recalc,
