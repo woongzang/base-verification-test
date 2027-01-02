@@ -11,10 +11,10 @@
 
   /* 신호 프리셋 — 방향(상위 시간봉)과 진입(신호 시간봉)의 조합 */
   const PRESETS = {
-    B: { key: 'B', short: 'B · 1W→1D', name: 'B — 1W 방향 + 1D 진입', dirTF: '1W', entryTF: '1D', desc: '기본 · 1W 방향 배지 + 1D BEST' },
-    A: { key: 'A', short: 'A · 1D→4H', name: 'A — 1D 방향 + 4H 진입', dirTF: '1D', entryTF: '4h', desc: '1D 방향 배지 + 4H BEST' },
-    '4h15m': { key: '4h15m', short: '4H→15m', name: '기존 — 4H 방향 + 15m 진입', dirTF: '4h', entryTF: '15m', desc: '신호차트 가이드 ①~③ 그대로' },
-    '4h1h': { key: '4h1h', short: '4H→1H', name: '4H 방향 + 1H 진입', dirTF: '4h', entryTF: '1h', desc: '1H 자리에서 BEST' }
+    B: { key: 'B', short: 'B · 1W→1D', name: 'B — 1W 방향 + 1D 진입', dirTF: '1W', entryTF: '1D', desc: '기본 · 1W 방향 배지 + 1D BEST', warn: '' },
+    A: { key: 'A', short: 'A · 1D→4H', name: 'A — 1D 방향 + 4H 진입', dirTF: '1D', entryTF: '4h', desc: '1D 방향 배지 + 4H BEST', warn: '⚠ 경고: 최근 2년 검증에서 손실 (BTC −20.33% · ETH −42.23%) — 선택 옵션' },
+    '4h15m': { key: '4h15m', short: '4H→15m', name: '기존 — 4H 방향 + 15m 진입', dirTF: '4h', entryTF: '15m', desc: '신호차트 가이드 ①~③ 그대로', warn: '⚠ 경고: 별도 검증 없는 기존/선택 옵션 — 참고용' },
+    '4h1h': { key: '4h1h', short: '4H→1H', name: '4H 방향 + 1H 진입', dirTF: '4h', entryTF: '1h', desc: '1H 자리에서 BEST', warn: '⚠ 경고: 별도 검증 없는 선택 옵션 — 참고용' }
   };
   const PRESET_ORDER = ['B', 'A', '4h15m', '4h1h'];
   const FAVS = ['BTC', 'ETH', 'XAUT'];
@@ -25,9 +25,11 @@
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
+  const SIG_VER = 23;   /* v2.3.0: 혼조 금지 기본 OFF · 3봉 모두 같은 방향 규칙 등 신호 설정 버전 */
+
   function defaultSettings() {
     return {
-      preset: 'B', blockMixed: true,
+      preset: 'B', blockMixed: false, sigVer: SIG_VER,
       capital: 1000, riskPct: 1,
       alertOn: true,
       watch: ['BTC', 'ETH', 'XAUT'],
@@ -54,7 +56,8 @@
     out.capital = Math.max(0, num(out.capital, 1000));
     out.riskPct = clamp(num(out.riskPct, 1), 0.05, 100);
     if (['sm', 'md', 'lg'].indexOf(out.fontSize) < 0) out.fontSize = 'md';
-    out.blockMixed = out.blockMixed !== false;
+    out.blockMixed = out.blockMixed === true;   /* 기본 OFF — 선택 토글로만 제공 */
+    out.sigVer = SIG_VER;
     out.alertOn = out.alertOn !== false;
     out.thinLabels = out.thinLabels !== false;
     out.recentOnly = !!out.recentOnly;
@@ -65,7 +68,18 @@
   }
 
   function settings() {
-    if (!cacheSet) cacheSet = sanitize(ZT.store.get('sigset', null));
+    if (!cacheSet) {
+      const raw = ZT.store.get('sigset', null);
+      /* v2.2.0 사용자: 기본값 때문에 저장된 chopBlock(blockMixed)=true를 1회 false로 전환 */
+      if (raw && typeof raw === 'object' && !(raw.sigVer >= SIG_VER)) {
+        raw.blockMixed = false;
+        raw.sigVer = SIG_VER;
+        cacheSet = sanitize(raw);
+        ZT.store.set('sigset', cacheSet);
+      } else {
+        cacheSet = sanitize(raw);
+      }
+    }
     return cacheSet;
   }
 
@@ -182,34 +196,38 @@
   function planFor(sig, aio, arr, dirRes, st, pre) {
     if (!sig) return null;
     const n = arr.length;
+    const sideDir = sig.side === 'buy' ? 1 : -1;
+    /* 상위 방향 일치: 방향이 반대면 차단. 혼조 금지 토글 ON일 때만 혼조(최근 3봉 모두 같은 방향 아님)도 차단 */
     let aligned = false, why = '';
     if (!dirRes) { aligned = false; why = 'nodir'; }
-    else if (dirRes.mixed) { aligned = !st.blockMixed; why = st.blockMixed ? 'mixed' : 'mixed-ok'; }
-    else if (dirRes.dir === 0) { aligned = !st.blockMixed; why = 'flat'; }
-    else { aligned = (sig.side === 'buy' ? dirRes.dir === 1 : dirRes.dir === -1); why = aligned ? 'aligned' : 'opposite'; }
+    else if (!dirRes.dir) { aligned = false; why = 'flat'; }
+    else if (dirRes.dir !== sideDir) { aligned = false; why = 'opposite'; }
+    else if (st.blockMixed && dirRes.mixed) { aligned = false; why = 'mixed'; }
+    else { aligned = true; why = dirRes.mixed ? 'mixed-ok' : 'aligned'; }
 
     /* 진입 기준가 = 신호 봉 다음 봉의 시가 (그 봉이 시작한 가격) */
     const nextBar = arr[sig.i + 1];
     const entry = nextBar && isFinite(nextBar.open) ? nextBar.open : (arr[n - 1] ? arr[n - 1].close : null);
 
-    /* 손절 = 추적선. BEST 신호 직후 봉이 아직 안 닫혔으면 첫 추적선 가격(seed) */
+    /* 초기 손절 = 진입 기준가 ∓ 진입 시간봉 ATR(14) × 2 (신호 마감 시점 ATR) — 검증 기준과 통일 */
+    const atrSeries = aio && aio.atr;
+    const atrSig = (atrSeries && isFinite(atrSeries[sig.i])) ? atrSeries[sig.i] : null;
     let stop = null;
-    if (sig.kind === 'BEST' && Array.isArray(aio.trails)) {
-      const tr = aio.trails.filter(function (t) { return t.sigIdx === sig.i; })[0];
-      if (tr) {
-        stop = (tr.stop !== null && tr.stop !== undefined) ? tr.stop : tr.seed;
-      }
+    if (atrSig !== null && entry !== null && isFinite(entry)) {
+      stop = sig.side === 'buy' ? entry - atrSig * 2 : entry + atrSig * 2;
     }
     if (!isFinite(stop)) stop = null;
 
-    /* 정리 기준가 = 중앙선 (돈치안 mid). 매수는 종가가 중앙선 아래로 마감하면 정리, 매도는 위로 마감하면 정리 */
-    const mid = aio && aio.donchian && aio.donchian.mid ? aio.donchian.mid[n - 1] : null;
+    /* 정리 기준가 = 진입봉 중앙선(돈치안 mid[i]). 종가가 중앙선 반대편에서 마감하면 정리(트레일링선 이탈과 먼저 닿는 쪽) */
+    const mids = aio && aio.donchian ? aio.donchian.mid : null;
+    const mid = mids ? mids[sig.i] : null;
     const exit = (mid !== null && mid !== undefined && isFinite(mid)) ? mid : null;
 
     const sz = (entry !== null && stop !== null) ? size(entry, stop, st.capital, st.riskPct) : null;
     return {
       sig: sig, kind: sig.kind, side: sig.side, fresh: sig.i === aio.closedEnd,
-      aligned: aligned, why: why, entry: entry, stop: stop, exit: exit, sizing: sz,
+      aligned: aligned, why: why, entry: entry, stop: stop, stopBasis: 'ATR(14)×2', atr: atrSig,
+      exit: exit, sizing: sz,
       dirTF: pre.dirTF, entryTF: pre.entryTF
     };
   }
@@ -221,6 +239,7 @@
     const out = {
       sym: p.sym, preset: pre.key, dirTF: pre.dirTF, entryTF: pre.entryTF,
       dir: p.dir || null, dirEntry: p.dirEntry || null,
+      source: p.source || null,
       at: p.now || Date.now(), price: p.price, chg: p.chg,
       closedEnd: aio.closedEnd, plans: {}, primary: null, primaryKind: null, lastSig: null,
       fresh: false, status: 'WAIT'
@@ -265,10 +284,19 @@
     const arr = normalizeEntry(entryRows, pre.entryTF, nowSec);
     if (!arr) return null;
     const params = Object.assign({ period: 20, atr: 14, mult: 2.5, swing: 5 }, o.aio || {}, {
-      ch: 1, bg: 1, trail: 1, best: 1, main: 1, sub: 1, piv: 1, smc: 1, ob: 1, vp: 0
+      ch: 1, bg: 1, trail: 1, best: 1, main: 1, sub: 1, piv: 1, smc: 1, ob: 1, vp: 0,
+      blockMixed: !!st.blockMixed, bestGap: 6
     });
-    const aio = ZT.Ind.allInOne(arr, params);
     const period = Math.max(2, Math.round(params.period || 20));
+    /* 진입봉별 상위 방향 시퀀스 — 진입봉 마감 시각까지 닫힌 상위 봉만 사용(혼조 = 최근 3봉 모두 같은 방향 아님) */
+    let seq = null;
+    if (Array.isArray(dirRows) && dirRows.length) {
+      try {
+        seq = ZT.Ind.dirSeq(arr, dirRows, { tf: pre.dirTF, entryTF: pre.entryTF, period: period });
+      } catch (e) { seq = null; }
+    }
+    if (seq && seq.ready) { params.dirSeq = seq.dir; params.dirMixedSeq = seq.mixed; }
+    const aio = ZT.Ind.allInOne(arr, params);
     const dirRes = (Array.isArray(dirRows) && dirRows.length)
       ? ZT.Ind.dirHigh(dirRows, { tf: pre.dirTF, period: period, nowSec: nowSec }) : null;
     const dirEntry = ZT.Ind.dirHigh(arr, { tf: pre.entryTF, period: period, nowSec: nowSec });
@@ -276,53 +304,47 @@
     return evalFromParts({
       sym: o.sym, arr: arr, aio: aio, dir: dirRes, dirEntry: dirEntry,
       presetKey: pre.key, settings: st, now: o.now || Date.now(),
-      price: o.price !== undefined ? o.price : lastC.close, chg: o.chg
+      price: o.price !== undefined ? o.price : lastC.close, chg: o.chg,
+      source: o.source || null
     });
   }
 
   /* ---------- 평가 캐시 + 데이터 로딩 (차트 데이터 경로 재사용) ---------- */
   const EVAL_TTL = 15000;
-  const evalCache = {};   // sym|preset -> { sym, presetKey, res, at, entryRows, dirRows, loading, cbs }
+  const evalCache = {};   // sym|preset|source -> { sym, presetKey, res, at, entryRows, dirRows, src, loading, cbs }
   let updateCb = null;
+  let recalcStamp = 0;
 
   function emitUpdate() { if (updateCb) { try { updateCb(); } catch (e) { /* ignore */ } } }
-  function cacheKey(sym) { return sym + '|' + settings().preset; }
+  function sourceMode() { return (ZT.Feed && ZT.Feed.sourceMode) ? ZT.Feed.sourceMode() : 'auto'; }
+  function cacheKey(sym) { return sym + '|' + settings().preset + '|' + sourceMode(); }
 
-  function fetch(sym, cb) {
+  function fetch(sym, cb, opt) {
     const st = settings();
     const key = cacheKey(sym);
     const c = evalCache[key];
-    if (c && c.res && Date.now() - c.at < EVAL_TTL && !c.loading) return c.res;
+    if (c && c.res && Date.now() - c.at < EVAL_TTL && !c.loading && !(opt && opt.force)) return c.res;
     if (c && c.loading) { if (cb) c.cbs.push(cb); return c.res || null; }
-    const entry = c || { sym: sym, presetKey: st.preset, res: null, at: 0, entryRows: null, dirRows: null };
+    const entry = c || { sym: sym, presetKey: st.preset, res: null, at: 0, entryRows: null, dirRows: null, src: null };
     entry.loading = true;
     entry.cbs = cb ? [cb] : [];
     entry.presetKey = st.preset;
     evalCache[key] = entry;
     const pre = preset(st.preset);
-    const period = 20;
-    let dirDone = false;
-    const pDir = new Promise(function (resolve) {
-      const fin = function () { if (!dirDone) { dirDone = true; resolve(); } };
-      try { ZT.DirHigh.load(sym, pre.dirTF, period, fin); } catch (e) { fin(); }
-      setTimeout(fin, 9000);
-    });
-    const pEntry = ZT.Feed.candles(sym, pre.entryTF, 300).catch(function () { return null; });
-    Promise.all([pDir, pEntry]).then(function (vals) {
-      const entryRows = vals[1];
-      const hit = ZT.DirHigh.cache[ZT.DirHigh.key(sym, pre.dirTF, period)];
-      const dirRows = hit ? hit.candles : null;
+    const recalcAt = (opt && opt.recalc) ? (recalcStamp || Date.now()) : null;
+    const finish = function () {
       let res = null;
-      if (entryRows && entryRows.length) {
-        try {
-          res = evalFromCandles(entryRows, dirRows, { sym: sym, presetKey: pre.key, settings: settings() });
-        } catch (e) { res = null; }
-      }
-      entry.entryRows = entryRows || entry.entryRows;
-      entry.dirRows = dirRows || entry.dirRows;
+      try {
+        if (entry.entryRows && entry.entryRows.length) {
+          res = evalFromCandles(entry.entryRows, entry.dirRows, {
+            sym: sym, presetKey: pre.key, settings: settings(), source: entry.src
+          });
+        }
+      } catch (e) { res = null; }
       if (res) {
         const t = ZT.Feed.tickers[sym];
         if (t) { if (isFinite(t.last)) res.price = t.last; if (isFinite(t.chg)) res.chg = t.chg; }
+        if (res.source) { res.source.calcedAt = Date.now(); res.source.recalcAt = recalcAt; }
         entry.res = res;
       }
       entry.at = Date.now();
@@ -330,6 +352,24 @@
       const cbs = entry.cbs || []; entry.cbs = [];
       cbs.forEach(function (f) { setTimeout(function () { try { f(entry.res); } catch (e) { /* ignore */ } }, 0); });
       emitUpdate();
+    };
+    /* 같은 소스에서 진입봉·방향봉을 한 쌍으로 받는다 — OKX·바이낸스 데이터를 섞지 않는다 */
+    ZT.Feed.loadPair(sym, pre.entryTF, pre.dirTF, 300, 200).then(function (pack) {
+      entry.entryRows = pack.entryRows;
+      entry.dirRows = pack.dirRows;
+      entry.src = { key: pack.sourceKey, label: pack.sourceLabel, mode: pack.mode, fetchedAt: pack.at, asOf: pack.asOf, stale: false };
+      finish();
+    }).catch(function (err) {
+      /* 조회 실패: 이전 캐시와 기준 시각을 그대로 표시한다(다른 거래소로 몰래 섞지 않음) */
+      if (entry.entryRows && entry.entryRows.length) {
+        entry.src = Object.assign({}, entry.src || {}, { stale: true, error: String((err && err.message) || err) });
+        finish();
+      } else {
+        entry.loading = false;
+        entry.at = Date.now();
+        entry.cbs = [];
+        emitUpdate();
+      }
     });
     return entry.res || null;
   }
@@ -342,14 +382,34 @@
       if (c.presetKey !== st.preset) { delete evalCache[k]; return; }
       if (!c.entryRows) return;
       try {
-        const res = evalFromCandles(c.entryRows, c.dirRows, { sym: c.sym, presetKey: st.preset, settings: st });
+        const res = evalFromCandles(c.entryRows, c.dirRows, {
+          sym: c.sym, presetKey: st.preset, settings: st, source: c.src
+        });
         if (res) {
           const t = ZT.Feed.tickers[c.sym];
           if (t) { if (isFinite(t.last)) res.price = t.last; if (isFinite(t.chg)) res.chg = t.chg; }
+          if (res.source) {
+            res.source.calcedAt = Date.now();
+            res.source.recalcAt = (c.res && c.res.source && c.res.source.recalcAt) || null;
+          }
           c.res = res; c.at = Date.now();
         }
       } catch (e) { /* ignore */ }
     });
+  }
+
+  /* 데이터 소스 변경 등으로 캐시를 비우고 감시 종목 전체를 다시 계산한다.
+     같은 소스 캐시의 행(entryRows/dirRows)은 남겨 둔다 — 조회 실패 시 '이전 캐시 + 기준 시각'으로 표시하기 위해서. */
+  function recalc() {
+    recalcStamp = Date.now();
+    Object.keys(evalCache).forEach(function (k) {
+      const c = evalCache[k];
+      if (c) { c.res = null; c.at = 0; }
+    });
+    const syms = settings().watch.slice();
+    const cur = (ZT.App && ZT.App.pane) ? ZT.App.pane() : null;
+    if (cur && cur.sym && syms.indexOf(cur.sym) < 0) syms.push(cur.sym);
+    syms.forEach(function (s) { fetch(s, function () { emitUpdate(); }, { force: true, recalc: true }); });
   }
 
   function peek(sym) {
@@ -380,6 +440,13 @@
     ZT.store.set('sigstate', stateMem);
   }
 
+  /* 알림 중복 방지 키 — symbol + 전략(B/A 등) + 신호봉 마감시각 + 방향 (봉당 1회, 신호 종류 무관) */
+  function alertDedupeKey(r, sig) {
+    const barSec = (ZT.TF_SEC && ZT.TF_SEC[r.entryTF]) || 86400;
+    const closeTime = (sig.time || 0) + barSec;
+    return r.sym + '|' + (r.preset || '') + '|' + closeTime + '|' + sig.side;
+  }
+
   function decideAlerts(results, state, opt) {
     const st = ((opt && opt.settings) || settings());
     const base = Object.assign({}, (state && state.base) || {});
@@ -399,8 +466,8 @@
         base[bk] = sig.time;
         if (!plan.fresh) return;      // 방금 닫힌 봉의 확정 신호가 아니면 알리지 않음
         if (!plan.aligned) return;    // 방향 불일치·혼조 금지
-        const fk = r.sym + '|' + r.entryTF + '|' + kind + '|' + sig.side + '|' + sig.time;
-        if (fired[fk]) return;        // 봉당 1회
+        const fk = alertDedupeKey(r, sig);
+        if (fired[fk]) return;        // 봉당 1회 (같은 봉·같은 방향은 신호 종류가 달라도 한 번)
         fired[fk] = Date.now();
         alerts.push(buildAlert(r, kind, plan, st, opt && opt.now));
       });
@@ -415,21 +482,23 @@
     const fmtP = function (v) {
       return v === null || v === undefined || !isFinite(v) ? '—' : U.fmtPrice(v, prec);
     };
-    const dirTxt = r.dir ? (r.dir.mixed ? '혼조' : (r.dir.dir === 1 ? '매수 쪽' : '매도 쪽')) : '—';
-    const arrow = r.dir ? (r.dir.mixed ? '↔' : (r.dir.dir === 1 ? '↑' : '↓')) : '';
+    const dirTxt = r.dir ? ((r.dir.dir === 1 ? '매수 쪽' : '매도 쪽') + (r.dir.mixed ? '(혼조)' : '')) : '—';
+    const arrow = r.dir ? (r.dir.dir === 1 ? '↑' : '↓') : '';
     const qtyTxt = plan.sizing ? fmtQty(plan.sizing.qty) : '—';
     const exitTxt = plan.exit === null || plan.exit === undefined ? '—' : (buy ? '< ' : '> ') + fmtP(plan.exit);
     const line = r.sym + ' ' + r.entryTF + ' ' + kind + ' ' + (buy ? 'BUY' : 'SELL') +
       ' · ' + r.dirTF + arrow + ' ' + dirTxt +
-      ' · 진입 ' + fmtP(plan.entry) + ' · 손절 ' + fmtP(plan.stop) + ' · 정리 ' + exitTxt + '(중앙선)' +
+      ' · 진입 ' + fmtP(plan.entry) + ' · 손절 ' + fmtP(plan.stop) + '(ATR14×2) · 정리 ' + exitTxt + '(중앙선)' +
       ' · 수량 ' + qtyTxt + (plan.sizing ? ' (리스크 ' + money(plan.sizing.lossLimit) + ')' : '');
     const at = Date.now();
+    const barSec = (ZT.TF_SEC && ZT.TF_SEC[r.entryTF]) || 86400;
     return {
       id: 's' + at.toString(36) + Math.random().toString(36).slice(2, 5),
       at: at, sym: r.sym, preset: r.preset, dirTF: r.dirTF, entryTF: r.entryTF,
       kind: kind, side: sig.side, sigTime: sig.time, barTime: sig.time,
+      sigCloseTime: sig.time + barSec, dedupeKey: alertDedupeKey(r, sig),
       dir: r.dir ? { dir: r.dir.dir, mixed: r.dir.mixed } : null,
-      entry: plan.entry, stop: plan.stop, exit: plan.exit,
+      entry: plan.entry, stop: plan.stop, stopBasis: plan.stopBasis || 'ATR(14)×2', atr: plan.atr, exit: plan.exit,
       qty: plan.sizing ? plan.sizing.qty : null,
       notional: plan.sizing ? plan.sizing.notional : null,
       lossLimit: plan.sizing ? plan.sizing.lossLimit : null,
@@ -495,7 +564,7 @@
       if (ch.notif && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         try {
           new Notification('ChartFlow 신호 · ' + rec.sym + ' ' + rec.entryTF + ' ' + rec.kind + ' ' + (rec.side === 'buy' ? 'BUY' : 'SELL'), {
-            body: rec.line, tag: 'cf-sig-' + rec.sym + '-' + rec.kind + '-' + rec.sigTime
+            body: rec.line, tag: 'cf-sig-' + (rec.dedupeKey || (rec.sym + '-' + rec.preset + '-' + rec.sigTime + '-' + rec.side)).replace(/\|/g, '-')
           });
           did.notif = true;
         } catch (e) { /* ignore */ }
@@ -540,6 +609,7 @@
       ' · 진입 ' + U.fmtPrice(entry, prec) + ' · 손절 ' + U.fmtPrice(stop, prec) +
       ' · 정리 < ' + U.fmtPrice(exit, prec) + '(중앙선) · 수량 ' + fmtQty(sz ? sz.qty : null) +
       (sz ? ' (리스크 ' + money(sz.lossLimit) + ')' : '');
+    const testLine = line.replace('손절 ' + U.fmtPrice(stop, prec), '손절 ' + U.fmtPrice(stop, prec) + '(ATR14×2)');
     return {
       id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
       at: Date.now(), sym: sym, preset: pre.key, dirTF: pre.dirTF, entryTF: pre.entryTF,
@@ -547,7 +617,7 @@
       dir: { dir: 1, mixed: false }, entry: entry, stop: stop, exit: exit,
       qty: sz ? sz.qty : null, notional: sz ? sz.notional : null, lossLimit: sz ? sz.lossLimit : null,
       capital: sz ? sz.capital : null, riskPct: sz ? sz.riskPct : null,
-      test: true, line: line, text: 'ChartFlow 신호 테스트\n' + line
+      test: true, line: testLine, text: 'ChartFlow 신호 테스트\n' + testLine
     };
   }
 
@@ -577,6 +647,7 @@
     size: size, fmtQty: fmtQty, money: money,
     evalFromCandles: evalFromCandles, evalFromParts: evalFromParts, normalizeEntry: normalizeEntry,
     fetch: fetch, peek: peek, check: check, decideAlerts: decideAlerts, buildAlert: buildAlert,
+    alertDedupeKey: alertDedupeKey, recalc: recalc,
     fire: fire, testAlert: testAlert,
     history: history, saveHistory: saveHistory, inQuiet: inQuiet,
     getState: getState, saveState: saveState,

@@ -976,3 +976,14 @@ input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;ba
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#5b93ff;border:2px solid #dbe6ff;margin-top:-6.5px;box-shadow:0 1px 5px #000a}
 input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:#2a3348}
 input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#5b93ff;border:2px solid #dbe6ff}
+
+/* ---- v2.3.0: 신호 카드 소스 배지·기준 시각, 데이터 소스 선택, 경고 문구 ---- */
+.sig-src{
+  font-size:calc(9.5px * var(--fmult));font-weight:800;letter-spacing:.1px;padding:3px 7px;border-radius:5px;
+  background:#16324a2e;color:#8fd0ff;border:1px solid #3a7ab066;line-height:1.25;white-space:nowrap;
+}
+.sig-src.stale{background:#7a5a1a33;color:#ffc97a;border-color:#a57a2b88}
+.sig-srcnote{font-size:calc(8.8px * var(--fmult));color:#727a8c;margin-top:5px;font-family:var(--mono);line-height:1.4}
+.set-note.warn{color:#ffc97a}
+.seg.sg-src{flex-wrap:wrap}
+.seg.sg-src button{flex:1 1 auto;min-height:34px}

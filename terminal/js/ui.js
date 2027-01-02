@@ -830,7 +830,7 @@
     return U.pad2(d.getMonth() + 1) + '-' + U.pad2(d.getDate()) + ' ' + U.pad2(d.getHours()) + ':' + U.pad2(d.getMinutes());
   }
   function dirCls(d) { return !d ? 'wait' : d.mixed ? 'mixed' : (d.dir === 1 ? 'buy' : 'sell'); }
-  function dirTxt(d) { return !d ? '방향 대기' : d.mixed ? '쉼(혼조)' : (d.dir === 1 ? '매수 쪽' : '매도 쪽'); }
+  function dirTxt(d) { return !d ? '방향 대기' : (d.dir === 1 ? '매수 쪽' : '매도 쪽') + (d.mixed ? '(혼조)' : ''); }
   function kindsTxt(st) {
     return ZT.Signal.KINDS.filter(function (k) { return st.kinds[k]; }).join('· ') || 'BEST';
   }
@@ -858,7 +858,7 @@
     if (r.status === 'MIXED') {
       return {
         cls: 'mixed', badge: pre.entryTF + ' ' + r.primaryKind + ' ' + sideTxt + ' · 혼조 관망',
-        desc: when + ' · 최근 ' + pre.dirTF + ' 봉이 중앙선 위·아래를 번갈아(혼조) — 혼조 금지로 진입하지 않습니다.'
+        desc: when + ' · 최근 ' + pre.dirTF + ' 방향봉 3개가 모두 같은 방향이 아니라(혼조) — 혼조 금지로 진입하지 않습니다.'
       };
     }
     if (r.status === 'OPPOSITE') {
@@ -894,6 +894,21 @@
       if (r.dirEntry) badges.push('<span class="sig-dir ' + dirCls(r.dirEntry) + '">' + r.entryTF + ' ' + dirTxt(r.dirEntry) + '</span>');
     }
     badges.push('<span class="sig-status ' + stt.cls + '">' + U.esc(stt.badge) + '</span>');
+    /* 데이터 소스 배지 — 지금 실제로 계산에 사용한 소스 (OKX 선물 / Binance 현물 공개데이터 / Gate.io 선물) */
+    const src = (r && r.source) ? r.source : null;
+    if (src) {
+      badges.push('<span class="sig-src' + (src.stale ? ' stale' : '') + '" data-src="' + U.esc(src.key || '') + '">' +
+        U.esc(src.label || src.key || '') + (src.stale ? ' · 캐시' : '') + '</span>');
+    } else {
+      const fallbackLabel = (ZT.Feed && ZT.Feed.sourceMode && ZT.Feed.sourceMode() === 'binance') ? 'Binance 현물 공개데이터' : 'OKX 선물';
+      badges.push('<span class="sig-src" data-src="">' + fallbackLabel + '</span>');
+    }
+    const srcNote = src ? (
+      '기준 ' + sigTimeTxt(Math.floor((src.asOf || 0) / 1000)) + ' 봉 마감' +
+      (src.fetchedAt ? ' · 조회 ' + U.fmtClock(new Date(src.fetchedAt)) : '') +
+      (src.recalcAt ? ' · ↻ 재계산 ' + U.fmtClock(new Date(src.recalcAt)) : '') +
+      (src.stale ? ' · 조회 실패 — 이전 캐시 사용' : '')
+    ) : '';
     /* 진입·손절·정리·수량은 방금 마감된 봉에서 확정된 신호(fresh)일 때만 보여준다.
        지난 신호의 값을 지금 진입가처럼 보여주면 직접 매매에 오해를 줄 수 있다. */
     const pl = (r && r.primary && r.primary.fresh) ? r.primary : null;
@@ -901,21 +916,22 @@
     if (pl) {
       const buy = pl.side === 'buy';
       const exitTxt = pl.exit === null || pl.exit === undefined ? '—' : fp(pl.exit);
-      const exitSub = buy ? pre.entryTF + ' 종가 &lt; 중앙선 마감' : pre.entryTF + ' 종가 &gt; 중앙선 마감';
+      const exitSub = buy ? pre.entryTF + ' 종가 &lt; 중앙선·트레일' : pre.entryTF + ' 종가 &gt; 중앙선·트레일';
       const sz = pl.sizing;
       const qtyTxt = sz ? ZT.Signal.fmtQty(sz.qty) + ' ' + sym : '—';
       const qtySub = sz
         ? '명목 ' + U.fmtPrice(sz.notional, 2) + ' USDT · 손실 ' + ZT.Signal.money(sz.lossLimit) + ' (' + sz.riskPct + '%)'
-        : '손절(추적선)이 있는 BEST 신호에서 계산';
+        : 'ATR(14)×2 손절이 있는 BEST 신호에서 계산';
+      const atrTxt = (pl.atr !== null && pl.atr !== undefined && isFinite(pl.atr)) ? 'ATR ' + fp(pl.atr) + ' × 2' : '';
       cells =
         planCell('진입 기준가', '다음 ' + pre.entryTF + ' 봉 시가', fp(pl.entry), '') +
-        planCell('손절', '추적선', fp(pl.stop), '') +
+        planCell('손절', 'ATR(14)×2', fp(pl.stop), atrTxt) +
         planCell('정리 기준가', exitSub, exitTxt, '') +
         planCell('수량', '리스크 ' + st.riskPct + '% · 자본 ' + U.fmtPrice(st.capital, 0) + ' USDT', qtyTxt, qtySub);
     } else {
       cells =
         planCell('진입 기준가', '다음 ' + pre.entryTF + ' 봉 시가', '—', '') +
-        planCell('손절', '추적선', '—', '') +
+        planCell('손절', 'ATR(14)×2', '—', '') +
         planCell('정리 기준가', pre.entryTF + ' 종가 vs 중앙선', '—', '') +
         planCell('수량', '리스크 ' + st.riskPct + '%', '—', '');
     }
@@ -925,6 +941,7 @@
       '<div class="sig-px"><b>' + fp(price) + '</b><span class="' + (chg > 0 ? 'up' : chg < 0 ? 'down' : '') + '">' + (isFinite(chg) ? U.fmtPct(chg) : '—') + '</span></div>' +
       '</div>' +
       '<div class="sig-badges">' + badges.join('') + '</div>' +
+      (srcNote ? '<div class="sig-srcnote" id="sigSrcNote">' + U.esc(srcNote) + '</div>' : '') +
       '<div class="sig-desc">' + U.esc(stt.desc) + '</div>' +
       '<div class="sig-grid">' + cells + '</div>';
   }
@@ -1015,14 +1032,14 @@
     const pl = (r && r.primary && r.primary.fresh) ? r.primary : null;
     if (!pl) { out.textContent = '신호가 확정되면 진입·손절 거리로 수량을 계산합니다.'; return; }
     if (pl.entry === null || pl.entry === undefined || pl.stop === null || pl.stop === undefined) {
-      out.textContent = '손절(추적선)이 있는 BEST 신호에서 수량을 계산합니다.';
+      out.textContent = 'ATR(14)×2 손절이 있는 BEST 신호에서 수량을 계산합니다.';
       return;
     }
     const sz = ZT.Signal.size(pl.entry, pl.stop, st.capital, st.riskPct);
     if (!sz) { out.textContent = '—'; return; }
     const prec = ZT.precisionFor(pl.entry);
     out.innerHTML =
-      '<div><em>손절 거리</em><b>' + U.fmtPrice(sz.dist, prec) + ' (' + sz.distPct.toFixed(2) + '%)</b></div>' +
+      '<div><em>손절 거리 (ATR14×2)</em><b>' + U.fmtPrice(sz.dist, prec) + ' (' + sz.distPct.toFixed(2) + '%)</b></div>' +
       '<div><em>손실 한도</em><b>' + ZT.Signal.money(sz.lossLimit) + '</b></div>' +
       '<div><em>수량</em><b>' + ZT.Signal.fmtQty(sz.qty) + ' ' + r.sym + '</b></div>' +
       '<div><em>명목가치</em><b>' + U.fmtPrice(sz.notional, 2) + ' USDT (' + sz.leverage.toFixed(2) + '×)</b></div>';
@@ -1055,7 +1072,7 @@
     if (!p) return;
     const sym = p.sym;
     const tag = $('#sigPresetTag');
-    if (tag) tag.textContent = pre.short + ' · 혼조금지 ' + (st.blockMixed ? 'ON' : 'OFF');
+    if (tag) tag.textContent = pre.short + ' · 혼조금지 ' + (st.blockMixed ? 'ON' : 'OFF') + (pre.warn ? ' · ⚠ 선택 옵션' : '');
     const syms = [sym].concat(st.watch.filter(function (s) { return s !== sym; }));
     syms.forEach(function (s) { ZT.Signal.fetch(s, function () { UI.renderSignalPanel(); }); });
     const r = ZT.Signal.peek(sym);
@@ -1141,7 +1158,7 @@
     if (!ZT.Signal) return;
     ZT.Signal.onChange(function () {
       UI.syncSettingsUI();
-      if (App) App.panes.forEach(function (p) { p.scheduleDraw(); });
+      if (App) App.panes.forEach(function (p) { if (p.recompute) p.recompute(); p.scheduleDraw(); });
       UI.renderSignalPanel();
     });
     ZT.Signal.setNotifier(function (rec) { UI.showSignalBanner(rec); UI.renderSignalHist(); });
@@ -1529,6 +1546,17 @@
     if (pd) pd.textContent = pre.name + ' — 방향 ' + pre.dirTF + ' · 진입 ' + pre.entryTF + '. ' + pre.desc + ' 방향은 마지막 닫힌 ' + pre.dirTF + '봉 종가 vs 돈치안 20 중앙선.';
     const bm = $('#setBlockMixed');
     if (bm) bm.classList.toggle('on', !!st.blockMixed);
+    const pw = $('#setPresetWarn');
+    if (pw) { pw.hidden = !pre.warn; pw.textContent = pre.warn || ''; }
+    /* 데이터 소스 세그먼트 + 현재 실제 사용 중인 소스 배지 */
+    const sm = (ZT.Feed && ZT.Feed.sourceMode) ? ZT.Feed.sourceMode() : 'auto';
+    U.$$('#setSourceSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.src === sm); });
+    const sbBadge = $('#setSourceBadge');
+    if (sbBadge) {
+      const cur = App && App.pane ? App.pane() : null;
+      const info = (cur && ZT.Feed && ZT.Feed.sourceInfo) ? ZT.Feed.sourceInfo(cur.sym, cur.tf) : null;
+      sbBadge.textContent = info ? info.label : (sm === 'binance' ? 'Binance 현물 공개데이터' : '자동/OKX');
+    }
     const act = document.activeElement;
     const cap = $('#setCapital');
     if (cap && act !== cap) cap.value = st.capital;
@@ -1575,6 +1603,21 @@
     m.hidden = false;
   };
 
+  /* 데이터 소스 전환 — 배지를 바꾸고 신호를 재계산한다("재계산" 사실을 토스트·카드에 표시) */
+  UI.setDataSource = function (mode) {
+    if (!ZT.Feed || !ZT.Feed.setSourceMode) return;
+    const next = mode === 'binance' ? 'binance' : 'auto';
+    if (ZT.Feed.sourceMode() === next) return;
+    ZT.Feed.setSourceMode(next);
+    if (ZT.DirHigh) { ZT.DirHigh.cache = {}; ZT.DirHigh.failAt = {}; ZT.DirHigh.loading = {}; }
+    if (ZT.Signal && ZT.Signal.recalc) ZT.Signal.recalc();
+    if (App && App.panes) App.panes.forEach(function (p) { p._indSig = ''; p.load(); });
+    UI.syncSettingsUI();
+    UI.renderSignalPanel();
+    const label = next === 'binance' ? 'Binance 현물 공개데이터' : '자동/OKX';
+    U.toast('데이터 소스 변경', label + ' · 신호 재계산', '', 2800);
+  };
+
   function bindSettings() {
     const verTxt = 'v' + (ZT.VERSION || '');
     const verEl = $('#setVersion');
@@ -1614,6 +1657,10 @@
         U.beep(980, 0.12, 0.04);
       });
       U.on($('#setBlockMixed'), 'click', function () { ZT.Signal.save({ blockMixed: ZT.Signal.settings().blockMixed === false }); });
+      U.on($('#setSourceSeg'), 'click', function (e) {
+        const b = e.target.closest('[data-src]');
+        if (b) UI.setDataSource(b.dataset.src);
+      });
       U.on($('#setCapital'), 'change', function () { setCapitalFromInput(this); });
       U.on($('#setRisk'), 'input', function () { setRiskFromInput(this); });
       U.on($('#setRiskQuick'), 'click', function (e) {

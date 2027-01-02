@@ -6,7 +6,7 @@
   'use strict';
   const ZT = (window.ZT = window.ZT || {});
   /* app version — keep in sync with sw.js V, index.html ?v= query and manifest */
-  ZT.VERSION = '2.2.0';
+  ZT.VERSION = '2.3.0';
 
   /* ---------- symbol catalogue ----------
      every symbol is a USDT perpetual. gate/okx ids are derived,

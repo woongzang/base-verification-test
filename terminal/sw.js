@@ -1,4 +1,4 @@
-/* ChartFlow — offline shell (v2.2.0)
+/* ChartFlow — offline shell (v2.3.0)
    /terminal/ 하위 경로 전용. 캐시 이름은 'chartflow-' 접두사로만 다루어
    같은 오리진의 다른 PWA(작업관리 앱 등) 캐시를 지우지 않는다.
 
@@ -6,8 +6,8 @@
    · HTML 문서(탐색 요청 · index.html · ./)는 **network-first** — 매번 서버의 최신 HTML을 받고
      (받은 사본을 캐시에 갱신), 오프라인일 때만 캐시로 폴백한다.
      → 새 버전이 배포되면 열자마자 새 HTML → 새 ?v= 스크립트가 로드된다.
-   · 버전 쿼리가 붙은 정적 자산(?v=2.2.0)은 URL 자체가 버전 키 — cache-first + 백그라운드 갱신. */
-const V = '2.2.0';
+   · 버전 쿼리가 붙은 정적 자산(?v=2.3.0)은 URL 자체가 버전 키 — cache-first + 백그라운드 갱신. */
+const V = '2.3.0';
 const CACHE = 'chartflow-v' + V;
 const CACHE_PREFIX = 'chartflow-';
 const SHELL = [

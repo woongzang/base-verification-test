@@ -1135,10 +1135,10 @@
       const d = ZT.DirHigh ? ZT.DirHigh.get(this.sym, tf, period) : null;
       if (!d) { U.toast(tf + ' 방향', tf + ' 봉 데이터를 아직 불러오지 못했습니다.'); return; }
       const prec = this._prec || 2;
-      const head = d.mixed ? '쉼(혼조)' : (d.dir === 1 ? '매수 쪽' : '매도 쪽');
-      const desc = d.mixed ? '최근 닫힌 ' + tf + '봉 종가가 중앙선 위·아래를 번갈아 오갔습니다 — 잠시 기다립니다.'
-        : d.dir === 1 ? '마지막 닫힌 ' + tf + '봉이 중앙선 위에서 끝났습니다 — 매수 쪽.'
-        : '마지막 닫힌 ' + tf + '봉이 중앙선 아래에서 끝났습니다 — 매도 쪽.';
+      const head = d.mixed ? (d.dir === 1 ? '매수 쪽(혼조)' : '매도 쪽(혼조)') : (d.dir === 1 ? '매수 쪽' : '매도 쪽');
+      const desc = d.mixed ? '최근 마감한 ' + tf + ' 방향봉 3개가 모두 같은 방향이 아닙니다(혼조) — 혼조 금지 토글 ON이면 잠시 기다립니다.'
+        : d.dir === 1 ? '마지막 닫힌 ' + tf + '봉 종가가 중앙선 이상에서 끝났습니다 — 매수 쪽.'
+        : '마지막 닫힌 ' + tf + '봉 종가가 중앙선 미만에서 끝났습니다 — 매도 쪽.';
       const bars = d.bars.map(function (b) { return b.side > 0 ? '위' : b.side < 0 ? '아래' : '같음'; }).join(' · ');
       U.toast(tf + ' 방향 · ' + head,
         desc + '<br>종가 ' + U.fmtPrice(d.close, prec) + ' · 중앙선 ' + U.fmtPrice(d.mid, prec) +
@@ -1401,11 +1401,24 @@
         } else if (inst.type === 'scalp') {
           calc.signals = ZT.Ind.signals(self.candles, { sens: p.sens, rsi: p.rsi });
         } else if (inst.type === 'aio') {
-          calc.aio = ZT.Ind.allInOne(self.candles, {
+          const aioOpts = {
             period: p.period, atr: p.atr, mult: p.mult, swing: p.swing,
             ch: p.ch, piv: p.piv, bg: p.bg, trail: p.trail, smc: p.smc, ob: p.ob,
             best: p.best, main: p.main, sub: p.sub, vp: p.vp
-          });
+          };
+          /* v2.3.0 BEST 최종 규칙 — 진입봉별 상위 방향 시퀀스(같은 소스의 방향 캔들만) + 혼조 금지 토글 */
+          try {
+            const dtf = self.dirCfg().dirTF;
+            const dper = Math.max(2, Math.round(p.period || 20));
+            const hit = ZT.DirHigh ? ZT.DirHigh.cache[ZT.DirHigh.key(self.sym, dtf, dper)] : null;
+            if (hit && hit.candles && hit.candles.length && ZT.Ind.dirSeq) {
+              const seq = ZT.Ind.dirSeq(self.candles, hit.candles, { tf: dtf, entryTF: self.tf, period: dper });
+              if (seq && seq.ready) { aioOpts.dirSeq = seq.dir; aioOpts.dirMixedSeq = seq.mixed; }
+            }
+            aioOpts.blockMixed = !!(ZT.Signal && ZT.Signal.settings().blockMixed);
+          } catch (e) { /* 방향 데이터 없이 계산 */ }
+          self._aioDirSig = self.dirSigKey(p);
+          calc.aio = ZT.Ind.allInOne(self.candles, aioOpts);
         } else if (inst.type === 'aw') {
           calc.aw = ZT.Regime ? ZT.Regime.get(p) : null;
         } else if (inst.type === 's5') {
@@ -1436,7 +1449,24 @@
       if (!period) return;
       const tf = this.dirCfg().dirTF;
       const self = this;
-      ZT.DirHigh.load(this.sym, tf, period, function () { self.updateLegend(); });
+      ZT.DirHigh.load(this.sym, tf, period, function () {
+        self.updateLegend();
+        const aio = self.inds.filter(function (i) { return i.type === 'aio' && i.on; })[0];
+        if (!aio) return;
+        /* 방향 캔들이 새로 들어오거나 혼조 토글·소스가 바뀌면 BEST 신호를 다시 계산한다 */
+        if (self.dirSigKey(aio.params) !== self._aioDirSig) {
+          self.recompute();
+          self.scheduleDraw();
+        }
+      });
+    }
+    dirSigKey(p) {
+      const tf = this.dirCfg().dirTF;
+      const per = Math.max(2, Math.round((p && p.period) || 20));
+      const hit = ZT.DirHigh ? ZT.DirHigh.cache[ZT.DirHigh.key(this.sym, tf, per)] : null;
+      const st = ZT.Signal ? ZT.Signal.settings() : {};
+      return tf + '|' + per + '|' + (hit ? hit.at : 0) + '|' + (st.blockMixed ? 1 : 0) + '|' +
+        (ZT.Feed && ZT.Feed.sourceMode ? ZT.Feed.sourceMode() : 'auto');
     }
 
     /* ---------------- line series (EMA / SMA / VWMA / BB) ---------------- */
@@ -1861,7 +1891,7 @@
       const li = this.candles.length - 1;
       const prec = precisionFor(c.close);
       this._prec = prec;
-      const venue = ZT.Feed.venue === 'gate' ? 'Gate.io' : 'OKX';
+      const venue = (ZT.Feed && ZT.Feed.sourceShort) ? ZT.Feed.sourceShort(this.sym, this.tf) : (ZT.Feed.venue === 'gate' ? 'Gate.io' : 'OKX');
       if (this.symEl) this.symEl.textContent = this.sym + 'USDT.P · ' + tfShort(this.tf) + ' · ' + venue;
       this.renderOHLC(c, prev, prec);
 
@@ -1893,11 +1923,13 @@
       if (this.dir4hEl) {
         if (d4) {
           this.dir4hEl.hidden = false;
-          this.dir4hEl.textContent = dtf + (d4.mixed ? ' 쉼(혼조)' : (d4.dir === 1 ? ' 매수 쪽' : ' 매도 쪽'));
+          this.dir4hEl.textContent = dtf + (d4.dir === 1 ? ' 매수 쪽' : ' 매도 쪽') + (d4.mixed ? '(혼조)' : '');
           this.dir4hEl.className = 'lg-dir ' + (d4.mixed ? 'mixed' : (d4.dir === 1 ? 'buy' : 'sell'));
           this.dir4hEl.dataset.tf = dtf;
+          this.dir4hEl.dataset.dir = String(d4.dir);
+          this.dir4hEl.dataset.mixed = d4.mixed ? '1' : '0';
           this.dir4hEl.title = dtf + ' 방향 — 마지막 닫힌 ' + dtf + '봉 종가 ' + U.fmtPrice(d4.close, prec) +
-            ' vs 중앙선 ' + U.fmtPrice(d4.mid, prec) + ' (돈치안 ' + d4.period + '봉) · 눌러서 설명';
+            ' vs 중앙선 ' + U.fmtPrice(d4.mid, prec) + ' (돈치안 ' + d4.period + '봉 · 종가 ≥ 중앙선이면 매수 쪽) · 눌러서 설명';
         } else {
           this.dir4hEl.hidden = true;
         }

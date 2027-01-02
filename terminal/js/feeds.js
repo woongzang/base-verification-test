@@ -43,6 +43,12 @@
   const GATE_TF = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '1D': '1d', '1W': '7d' };
   const BYBIT_TF = { '1m': '1', '5m': '5', '15m': '15', '1h': '60', '4h': '240', '1D': 'D', '1W': 'W' };
   const BIN_TF = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '1D': '1d', '1W': '1w' };
+  const BIN_SPOT_TF = { '1m': '1m', '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '1D': '1d', '1W': '1w' };
+  const SRC_LABELS = {
+    okx: 'OKX 선물', gate: 'Gate.io 선물', bybit: 'Bybit 선물',
+    binance_fut: 'Binance 선물', binance_spot: 'Binance 현물 공개데이터'
+  };
+  const SRC_SHORT = { okx: 'OKX', gate: 'Gate.io', bybit: 'Bybit', binance_fut: 'Binance', binance_spot: 'Binance' };
 
   /* ------------------------- state ------------------------- */
   const Feed = {
@@ -56,7 +62,8 @@
     fxInfo: '',
     live: false,            // websocket connected
     active: { sym: 'BTC', tf: '5m' },
-    _venueFor: {}           // sym -> candle source that worked
+    _venueFor: {},          // sym -> candle source that worked
+    candleMeta: {}          // 'sym|tf' -> { key, label, short, at, count } — 실제 사용 중인 소스 배지용
   };
 
   /* ------------------------- tickers ------------------------- */
@@ -310,26 +317,142 @@
       });
   }
 
-  const LOADERS = { okx: okxCandles, gate: gateCandles, bybit: bybitCandles, binance: binanceCandles };
+  /* ------------------------- Binance 현물 공개데이터 어댑터 (v2.3.0) -------------------------
+     GET https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=1000
+     정규화: {t: 봉 시작 ms(UTC), o, h, l, c, v, closeTime, closed: closeTime < 현재시각}
+     시간순 정렬·중복 제거. 진행 봉은 closed=false 로 표시만 하고 신호 계산에서는 제외된다. */
+  const BIN_SPOT_BASE = 'https://data-api.binance.vision/api/v3/klines';
+  function normalizeBinanceKlines(raw, nowMs) {
+    const now = nowMs === undefined ? Date.now() : nowMs;
+    const byT = {};
+    (Array.isArray(raw) ? raw : []).forEach(function (r) {
+      if (!Array.isArray(r) || r.length < 7) return;
+      const t = +r[0], closeTime = +r[6];
+      if (!isFinite(t) || !isFinite(closeTime)) return;
+      const k = { t: t, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5], closeTime: closeTime, closed: closeTime < now };
+      if (!(isFinite(k.o) && isFinite(k.h) && isFinite(k.l) && isFinite(k.c))) return;
+      byT[t] = k;   // 같은 봉 시작 시각은 뒤에 온 값으로 덮어쓴다(중복 제거)
+    });
+    return Object.keys(byT).map(Number).sort(function (a, b) { return a - b; }).map(function (t) { return byT[t]; });
+  }
+  function binanceSpotRows(norm) {
+    return (norm || []).map(function (k) {
+      return { time: Math.floor(k.t / 1000), open: k.o, high: k.h, low: k.l, close: k.c, volume: k.v };
+    });
+  }
+  function binanceSpotKlines(sym, tf, limit, endTime) {
+    const url = BIN_SPOT_BASE + '?symbol=' + sym + 'USDT&interval=' + (BIN_SPOT_TF[tf] || tf) +
+      '&limit=' + Math.max(1, Math.min(Math.round(limit || 300), 1000)) + (endTime ? '&endTime=' + endTime : '');
+    return HTTP.get(url, 10000);
+  }
+  function binanceSpotCandles(sym, tf, limit) {
+    const want = Math.max(1, Math.min(Math.round(limit || 300), 5000));
+    const nowMs = Date.now();
+    const rawAll = [];
+    function page(endTime) {
+      const take = Math.min(1000, want - rawAll.length);
+      if (take <= 0) return Promise.resolve();
+      /* Feed.Adapter.binanceSpot.fetch 경로로 호출 — 테스트에서 이 함수를 비활성화해 실패 폴백을 검증할 수 있다 */
+      return Feed.Adapter.binanceSpot.fetch(sym, tf, take, endTime).then(function (raw) {
+        if (!Array.isArray(raw) || !raw.length) return;
+        rawAll.push.apply(rawAll, raw);
+        if (raw.length < take || rawAll.length >= want) return;
+        let earliest = Infinity;
+        raw.forEach(function (r) { if (+r[0] < earliest) earliest = +r[0]; });
+        return page(earliest - 1);   // endTime으로 역방향 페이지네이션
+      });
+    }
+    return page(null).then(function () {
+      const norm = normalizeBinanceKlines(rawAll, nowMs);
+      if (!norm.length) throw new Error('binance spot candles');
+      return binanceSpotRows(norm);
+    });
+  }
+
+  const LOADERS = { okx: okxCandles, gate: gateCandles, bybit: bybitCandles, binance_fut: binanceCandles, binance_spot: binanceSpotCandles };
+
+  /* 데이터 소스 모드 — 'auto': OKX 우선(폴백 Gate/Bybit/Binance 선물) · 'binance': Binance 현물 공개데이터만 */
+  function sourceMode() {
+    return ZT.store.get('datasrc', 'auto') === 'binance' ? 'binance' : 'auto';
+  }
+  function setSourceMode(m) {
+    const next = m === 'binance' ? 'binance' : 'auto';
+    ZT.store.set('datasrc', next);
+    Feed.candleMeta = {};
+    Feed._venueFor = {};
+    return next;
+  }
+  function sourceOrder(sym) {
+    if (sourceMode() === 'binance') return ['binance_spot'];
+    const pref = Feed._venueFor[sym] || 'okx';
+    return pref === 'gate' ? ['gate', 'okx', 'bybit', 'binance_fut'] : ['okx', 'gate', 'bybit', 'binance_fut'];
+  }
+  function cleanRows(rows) {
+    return (rows || []).filter(function (c) {
+      return c && isFinite(c.open) && isFinite(c.close) && c.close > 0;
+    });
+  }
+  function sourceShort(sym, tf) {
+    const m = Feed.candleMeta[sym + '|' + tf];
+    if (m) return m.short;
+    if (sourceMode() === 'binance') return 'Binance';
+    return Feed.venue === 'gate' ? 'Gate.io' : 'OKX';
+  }
+  function sourceInfo(sym, tf) {
+    return Feed.candleMeta[sym + '|' + tf] || null;
+  }
 
   function candles(sym, tf, limit) {
-    const pref = Feed._venueFor[sym] || 'okx';
-    const order = pref === 'gate' ? ['gate', 'okx', 'bybit', 'binance'] : ['okx', 'gate', 'bybit', 'binance'];
+    const order = sourceOrder(sym);
     let i = 0;
     function next() {
       if (i >= order.length) return Promise.reject(new Error('no candle source'));
       const v = order[i++];
       return LOADERS[v](sym, tf, limit).then(function (rows) {
-        const clean = rows.filter(function (c) {
-          return c && isFinite(c.open) && isFinite(c.close) && c.close > 0;
-        });
+        const clean = cleanRows(rows);
         if (!clean.length) throw new Error('thin');
         Feed._venueFor[sym] = v;
+        Feed.candleMeta[sym + '|' + tf] = { key: v, label: SRC_LABELS[v], short: SRC_SHORT[v], at: Date.now(), count: clean.length };
         return clean;
       }).catch(next);
     }
     return next();
   }
+
+  /* 신호 계산용 — 진입봉과 방향봉을 '같은 소스'에서만 한 쌍으로 받는다(혼합 금지).
+     그 소스가 실패하면 둘 다 통째로 다음 소스로 넘어간다. */
+  function loadPair(sym, entryTF, dirTF, entryLimit, dirLimit) {
+    const order = sourceOrder(sym);
+    let i = 0;
+    function attempt() {
+      if (i >= order.length) return Promise.reject(new Error('no candle source'));
+      const v = order[i++];
+      return Promise.all([LOADERS[v](sym, entryTF, entryLimit || 300), LOADERS[v](sym, dirTF, dirLimit || 200)])
+        .then(function (pair) {
+          const entryRows = cleanRows(pair[0]), dirRows = cleanRows(pair[1]);
+          if (!entryRows.length || !dirRows.length) throw new Error('thin');
+          const entSec = (ZT.TF_SEC && ZT.TF_SEC[entryTF]) || 86400;
+          const nowSec = Math.floor(Date.now() / 1000);
+          let cut = entryRows.length - 1;
+          while (cut >= 0 && entryRows[cut].time + entSec > nowSec) cut--;
+          const lastClosed = cut >= 0 ? entryRows[cut] : entryRows[entryRows.length - 1];
+          return {
+            entryRows: entryRows, dirRows: dirRows,
+            sourceKey: v, sourceLabel: SRC_LABELS[v], sourceShort: SRC_SHORT[v], mode: sourceMode(),
+            at: Date.now(), asOf: (lastClosed.time + entSec) * 1000
+          };
+        }).catch(attempt);
+    }
+    return attempt();
+  }
+
+  Feed.Adapter = {
+    binanceSpot: {
+      base: BIN_SPOT_BASE, tfs: BIN_SPOT_TF,
+      normalize: normalizeBinanceKlines, toRows: binanceSpotRows,
+      fetch: binanceSpotKlines, candles: binanceSpotCandles
+    }
+  };
 
   /* ------------------------- orderbook / trades (REST) ------------------------- */
   function okxBook(sym) {
@@ -732,6 +855,12 @@
   Feed.start = start;
   Feed.snapshot = snapshot;
   Feed.candles = candles;
+  Feed.loadPair = loadPair;
+  Feed.sourceMode = sourceMode;
+  Feed.setSourceMode = setSourceMode;
+  Feed.sourceShort = sourceShort;
+  Feed.sourceInfo = sourceInfo;
+  Feed.SOURCE_LABELS = SRC_LABELS;
   Feed.tradesRest = tradesRest;
   Feed.bookRest = bookRest;
   Feed.premium = premium;

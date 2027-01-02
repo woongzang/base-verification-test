@@ -753,6 +753,11 @@
     const AP = Math.max(2, Math.round(o.atr || 14));
     const M = o.mult === undefined || o.mult === null ? 2.5 : +o.mult;
     const SW = Math.max(2, Math.round(o.swing || 5));
+    /* v2.3.0 BEST 최종 규칙 옵션 — 진입봉별 상위 방향 시퀀스, 혼조 금지 토글(기본 OFF), 같은 방향 최소 6봉 간격 */
+    const dirSeq = Array.isArray(o.dirSeq) ? o.dirSeq : null;
+    const dirMixSeq = Array.isArray(o.dirMixedSeq) ? o.dirMixedSeq : null;
+    const blockMixed = !!o.blockMixed;
+    const BEST_GAP = o.bestGap === undefined || o.bestGap === null ? 6 : Math.max(1, Math.round(+o.bestGap));
     const flag = function (k) { return o[k] === undefined || o[k] === null ? 1 : (+o[k] ? 1 : 0); };
     const layer = { ch: flag('ch'), piv: flag('piv'), bg: flag('bg'), trail: flag('trail'), smc: flag('smc'),
       ob: flag('ob'), best: flag('best'), main: flag('main'), sub: flag('sub'),
@@ -760,7 +765,8 @@
       vp: (o.vp === undefined || o.vp === null) ? 0 : (+o.vp ? 1 : 0) };
     const n = candles.length;
     const empty = { ready: false, period: P, pivot: null, closedEnd: -1, dir: 1, last: null, layers: layer, vp: null,
-      donchian: { upper: [], lower: [], mid: [] }, regime: [], trails: [], swings: [], breaks: [], obs: [], signals: [] };
+      donchian: { upper: [], lower: [], mid: [] }, regime: [], trails: [], swings: [], breaks: [], obs: [], signals: [],
+      atr: null, bestGap: BEST_GAP, hasDir: !!dirSeq };
     if (n < 30) return empty;
     const closedEnd = n - 2;   // last CLOSED bar — the last candle is still forming
 
@@ -913,39 +919,61 @@
       /* ---- signals (closed bar only) ---- */
       const prevUp = dUpper[i - 1], prevLo = dLower[i - 1], prevMid = dMid[i - 1];
       let sig = null;
+      let mainSig = null, subSig = null, bestSig = null;
       if (prevMid !== null && prevUp !== null) {
         const pc = candles[i - 1].close;
+        /* MAIN / SUB — 표시·선택 알림용이며 기본 진입 신호가 아니다 (기존 표시 로직 유지) */
         const mainBuy = dirs[i - 1] === -1 && (c.close > prevUp || (brk && brk.dir === 1));
         const mainSell = dirs[i - 1] === 1 && (c.close < prevLo || (brk && brk.dir === -1));
-        const bestBuy = dirs[i] === 1 && c.low <= prevMid && c.close > prevMid && bull && c.close > pc;
-        const bestSell = dirs[i] === -1 && c.high >= prevMid && c.close < prevMid && bear && c.close < pc;
         const subBuy = c.low < prevLo && c.close > prevLo && bull && (Math.min(c.open, c.close) - c.low) >= 0;
         const subSell = c.high > prevUp && c.close < prevUp && bear;
-        /* BEST: same-direction cooldown 10 bars + suppress while a live same-direction trail exists */
-        const liveLong = trails.some(function (t) { return !t.ended && t.dir === 1; });
-        const liveShort = trails.some(function (t) { return !t.ended && t.dir === -1; });
-        const BEST_CD = 10;
 
-        if (layer.main && mainBuy && i - lastMain.buy >= 6 && !bestSell) {
-          sig = { i: i, time: c.time, kind: 'MAIN', side: 'buy', price: c.low }; lastMain.buy = i;
-        } else if (layer.main && mainSell && i - lastMain.sell >= 6 && !bestBuy) {
-          sig = { i: i, time: c.time, kind: 'MAIN', side: 'sell', price: c.high }; lastMain.sell = i;
-        } else if (layer.best && bestBuy && i - lastBest.buy >= BEST_CD && !liveLong) {
-          sig = { i: i, time: c.time, kind: 'BEST', side: 'buy', price: c.low }; lastBest.buy = i;
-        } else if (layer.best && bestSell && i - lastBest.sell >= BEST_CD && !liveShort) {
-          sig = { i: i, time: c.time, kind: 'BEST', side: 'sell', price: c.high }; lastBest.sell = i;
-        } else if (layer.sub && subBuy && i - lastSub.buy >= 6) {
-          sig = { i: i, time: c.time, kind: 'SUB', side: 'buy', price: c.low }; lastSub.buy = i;
-        } else if (layer.sub && subSell && i - lastSub.sell >= 6) {
-          sig = { i: i, time: c.time, kind: 'SUB', side: 'sell', price: c.high }; lastSub.sell = i;
+        /* BEST 최종 규칙 (진입봉 마감 확정 · 리페인팅 없음)
+           ① 상위 방향과 일치 (혼조 금지 토글 ON이면 최근 마감 상위 방향봉 3개 모두 같은 방향일 때만)
+           ② 종가가 진입봉 중앙선의 방향 쪽 (롱: 종가 ≥ 중앙선, 숏: 종가 < 중앙선)
+           ③ 중앙선 기울기 mid[i] vs mid[i-5] 방향 일치 (동일 허용: 롱 ≥, 숏 ≤)
+           ④ 직전 10봉 고점 돌파(롱: c > max h[i-10..i-1]) / 저점 이탈(숏: c < min l[i-10..i-1])
+           ⑤ 봉 몸통 방향 일치 (롱: c > o, 숏: c < o)
+           ⑥ 같은 방향 BEST는 최소 6봉 간격 (i - lastSameDirBestIdx >= 6) */
+        const dMidNow = dMid[i], m5 = i >= 5 ? dMid[i - 5] : null;
+        if (layer.best && dMidNow !== null && m5 !== null) {
+          let hh = -Infinity, ll = Infinity;
+          for (let k = Math.max(0, i - 10); k <= i - 1; k++) {
+            if (candles[k].high > hh) hh = candles[k].high;
+            if (candles[k].low < ll) ll = candles[k].low;
+          }
+          const hasDir = !!dirSeq;
+          const hDir = hasDir ? (+dirSeq[i] || 0) : 0;
+          const hMix = !!(hasDir && dirMixSeq && dirMixSeq[i]);
+          const dirOk = hasDir ? (hDir !== 0 && (!blockMixed || !hMix)) : true;
+          const bestBuy = dirOk && hDir !== -1 && c.close >= dMidNow && dMidNow >= m5 && c.close > hh && bull;
+          const bestSell = dirOk && hDir !== 1 && c.close < dMidNow && dMidNow <= m5 && c.close < ll && bear;
+          if (bestBuy && i - lastBest.buy >= BEST_GAP) {
+            bestSig = { i: i, time: c.time, kind: 'BEST', side: 'buy', price: c.low }; lastBest.buy = i;
+          } else if (bestSell && i - lastBest.sell >= BEST_GAP) {
+            bestSig = { i: i, time: c.time, kind: 'BEST', side: 'sell', price: c.high }; lastBest.sell = i;
+          }
         }
+        if (layer.main && mainBuy && i - lastMain.buy >= 6) {
+          mainSig = { i: i, time: c.time, kind: 'MAIN', side: 'buy', price: c.low }; lastMain.buy = i;
+        } else if (layer.main && mainSell && i - lastMain.sell >= 6) {
+          mainSig = { i: i, time: c.time, kind: 'MAIN', side: 'sell', price: c.high }; lastMain.sell = i;
+        }
+        if (layer.sub && subBuy && i - lastSub.buy >= 6) {
+          subSig = { i: i, time: c.time, kind: 'SUB', side: 'buy', price: c.low }; lastSub.buy = i;
+        } else if (layer.sub && subSell && i - lastSub.sell >= 6) {
+          subSig = { i: i, time: c.time, kind: 'SUB', side: 'sell', price: c.high }; lastSub.sell = i;
+        }
+        if (mainSig) signals.push(mainSig);
+        if (subSig) signals.push(subSig);
+        if (bestSig) signals.push(bestSig);
+        sig = bestSig || subSig || mainSig;
       }
-      if (sig) signals.push(sig);
 
       /* ---- spawn a trail after a BEST signal (only if none in that direction) ----
               trails are always tracked (they are the exit logic); the '추적선' layer only toggles drawing */
-      if (sig && sig.kind === 'BEST') {
-        const dir = sig.side === 'buy' ? 1 : -1;
+      if (bestSig) {
+        const dir = bestSig.side === 'buy' ? 1 : -1;
         const same = trails.some(function (t) { return !t.ended && t.dir === dir; });
         if (!same) {
           trails.forEach(function (t) { if (!t.ended && t.dir === -dir) { t.ended = true; t.endIdx = i; } });
@@ -985,14 +1013,16 @@
       ready: true, period: P, pivot: pivot, closedEnd: closedEnd, layers: layer, vp: vp,
       dir: dirs[closedEnd] || 1, last: lastSig,
       donchian: { upper: dUpper, lower: dLower, mid: dMid },
-      regime: dirs, trails: trails, swings: swings, breaks: breaks, obs: keptObs, signals: signals
+      regime: dirs, trails: trails, swings: swings, breaks: breaks, obs: keptObs, signals: signals,
+      atr: atrArr, bestGap: BEST_GAP, hasDir: !!dirSeq
     };
   }
 
   /* ==================================================================
-     상위 시간봉 방향 (신호차트 가이드) — 마지막으로 닫힌 상위 봉의 종가가 그 시점
-     돈치안 중앙선(통합지표와 같은 기간 N) 위면 매수 쪽, 아래면 매도 쪽.
-     최근 3개 닫힌 봉 종가가 중앙선 위/아래를 번갈아 오갔으면 쉼(혼조).
+     상위 시간봉 방향 (v2.3.0 최종 규칙)
+       · 마지막으로 닫힌 상위 봉 종가 >= 그 시점 돈치안 20 중앙선 → 상승(매수 쪽, +1), 미만 → 하락(매도 쪽, -1)
+       · 최근 마감 방향봉 3개가 모두 같은 방향일 때만 '혼조 아님'. 그 외(2:1 포함)는 모두 혼조(mixed = true)
+       · 진행 중인 봉은 제외
      ================================================================== */
   const TF_SEC = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1D': 86400, '1W': 604800 };
   const BAR4H = 4 * 3600;
@@ -1018,18 +1048,53 @@
     for (let i = end; i >= P - 1 && bars.length < 3; i--) {
       const mid = midAt(i);
       const close = candles[i].close;
-      const side = close > mid ? 1 : close < mid ? -1 : 0;
+      const side = close >= mid ? 1 : -1;                          // 동일(>=)은 상승 쪽
       bars.push({ time: candles[i].time, close: close, mid: mid, side: side });
     }
     if (!bars.length) return null;
     const latest = bars[0];
-    const mixed = latest.side === 0 ||
-      (bars.length >= 3 && bars[0].side !== bars[1].side && bars[1].side !== bars[2].side);
+    const allSame = bars.length >= 3 && bars[0].side === bars[1].side && bars[1].side === bars[2].side;
+    const mixed = !allSame;                                        // 2:1 포함 모두 혼조
     return {
-      dir: mixed ? 0 : latest.side, mixed: mixed,
+      dir: latest.side, mixed: mixed,
       close: latest.close, mid: latest.mid, time: latest.time,
       period: P, tf: tf, barSec: barSec, bars: bars
     };
+  }
+
+  /* 진입봉 i마다 '그 봉이 마감될 때 알 수 있던' 상위 방향과 혼조 여부.
+     dir[i] = +1/-1 (0 = 아직 데이터 없음), mixed[i] = 최근 마감 상위 방향봉 3개가 모두 같은 방향이 아님.
+     진입봉 마감 시각까지 닫힌 상위 봉만 사용하므로 미래 데이터를 보지 않는다(리페인팅 없음). */
+  function dirSeq(entry, dir, opts) {
+    const o = opts || {};
+    const P = Math.max(2, Math.round(o.period || 20));
+    const dirTf = o.tf || '4h';
+    const entryTf = o.entryTF || '1D';
+    const dirSec = Math.max(60, Math.round(o.dirBarSec || TF_SEC[dirTf] || BAR4H));
+    const entSec = Math.max(60, Math.round(o.entryBarSec || TF_SEC[entryTf] || 86400));
+    const n = Array.isArray(entry) ? entry.length : 0;
+    const outDir = new Array(n).fill(0), outMix = new Array(n).fill(false);
+    if (!n || !Array.isArray(dir) || dir.length < P) return { ready: false, dir: outDir, mixed: outMix };
+    const sides = new Array(dir.length).fill(0), mixes = new Array(dir.length).fill(true);
+    for (let j = P - 1; j < dir.length; j++) {
+      let hi = -Infinity, lo = Infinity;
+      for (let k = j - P + 1; k <= j; k++) {
+        if (dir[k].high > hi) hi = dir[k].high;
+        if (dir[k].low < lo) lo = dir[k].low;
+      }
+      const mid = (hi + lo) / 2;
+      const side = dir[j].close >= mid ? 1 : -1;
+      sides[j] = side;
+      const same3 = j >= P + 1 && sides[j] === sides[j - 1] && sides[j - 1] === sides[j - 2];
+      mixes[j] = !same3;
+    }
+    let j = P - 1;
+    for (let i = 0; i < n; i++) {
+      const cutoff = entry[i].time + entSec;   // 진입봉 마감 시각 — 그때까지 닫힌 상위 봉만 사용
+      while (j + 1 < dir.length && dir[j + 1].time + dirSec <= cutoff) j++;
+      if (dir[j].time + dirSec <= cutoff) { outDir[i] = sides[j]; outMix[i] = mixes[j]; }
+    }
+    return { ready: true, dir: outDir, mixed: outMix, period: P, tf: dirTf, entryTF: entryTf };
   }
   function dir4h(candles, opts) {
     return dirHigh(candles, Object.assign({ tf: '4h', barSec: BAR4H }, opts || {}));
@@ -1313,7 +1378,7 @@
     vwma: vwma, stochastic: stochastic, adx: adx, awRegime: awRegime, s5: s5, squeezeBreak: squeezeBreak,
     bbands: bbands, macd: macd, signals: signals, whales: whales,
     fvgs: fvgs, levels: levels, allInOne: allInOne, prevDayPivot: prevDayPivot, volumeProfile: volumeProfile,
-    dir4h: dir4h, dirHigh: dirHigh
+    dir4h: dir4h, dirHigh: dirHigh, dirSeq: dirSeq
   };
   ZT.TF_SEC = TF_SEC;
   ZT.IND_TYPES = IND_TYPES;
