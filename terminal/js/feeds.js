@@ -115,6 +115,23 @@
     });
   }
 
+  /* OKX USDT 스왑에 없는 종목(예: XAUT — Gate.io 선물에만 있음)은 Gate 티커를 따로 받아 합친다 */
+  const GATE_ONLY = ['XAUT'];
+  let gateOnlyAt = 0;
+  function gateOnlyTickers(force) {
+    if (!force && Date.now() - gateOnlyAt < 10000) return;
+    gateOnlyAt = Date.now();
+    GATE_ONLY.forEach(function (sym) {
+      if (!CATALOG[sym]) return;
+      HTTP.get('https://api.gateio.ws/api/v4/futures/usdt/tickers?contract=' + gateId(sym), 8000)
+        .then(function (rows) {
+          if (!Array.isArray(rows) || !rows.length) return;
+          mergeTickers(buildFromGate(rows));
+          emit('snapshot', Feed.tickers);
+        }).catch(function () { /* keep previous */ });
+    });
+  }
+
   let snapBusy = false;
   function snapshot() {
     if (snapBusy) return;
@@ -124,6 +141,7 @@
         if (!j || j.code !== '0' || !j.data) throw new Error('okx');
         Feed.venue = 'okx';
         mergeTickers(buildFromOkx(j.data));
+        gateOnlyTickers(false);
         emit('snapshot', Feed.tickers);
         snapBusy = false;
       })
@@ -701,6 +719,8 @@
     });
     return bg.then(function () {
       Feed.ready = true;
+      gateOnlyTickers(true);
+      setTimeout(function () { gateOnlyTickers(true); }, 2500);
       /* Upbit (김프·KRW) is optional: never hold app start on its quota / outage */
       loadUpbitMarkets().catch(function () {});
       return true;

@@ -780,7 +780,6 @@
       });
     });
 
-    U.on($('#alSound'), 'click', toggleSound);
     const askNotif = function () {
       if (!('Notification' in window)) { U.toast('알림 미지원', '이 브라우저는 알림을 지원하지 않습니다.', 'err'); return; }
       Notification.requestPermission().then(function (p) {
@@ -791,7 +790,7 @@
     U.on($('#alNotif2'), 'click', askNotif);
     U.on($('#setNotif'), 'click', askNotif);
     U.$$('#setSound, #alSound').forEach(function (el) {
-      el.addEventListener('click', function () { syncSoundUI(); });
+      el.addEventListener('click', toggleSound);
     });
     UI.setNotifState('Notification' in window ? Notification.permission : 'unsupported');
     syncSoundUI();
@@ -811,6 +810,403 @@
     const t = ZT.Feed.tickers[sym];
     if (v && t && t.last) v.placeholder = '현재 ' + U.fmtPrice(t.last);
   };
+
+  function closeModal(id) {
+    const m = $('#' + id);
+    if (!m) return;
+    const wasOpen = !m.hidden;
+    m.hidden = true;
+    if (wasOpen && App && App.onModalClosed) App.onModalClosed(id);
+  }
+
+  /* ==================================================================
+     SIGNAL CARD · 포지션 사이징 · 신호 알림 내역 (v2.2)
+     ================================================================== */
+  let sigBannerTimer = null;
+  let lastSigPaint = 0;
+
+  function sigTimeTxt(sec) {
+    const d = new Date(sec * 1000);
+    return U.pad2(d.getMonth() + 1) + '-' + U.pad2(d.getDate()) + ' ' + U.pad2(d.getHours()) + ':' + U.pad2(d.getMinutes());
+  }
+  function dirCls(d) { return !d ? 'wait' : d.mixed ? 'mixed' : (d.dir === 1 ? 'buy' : 'sell'); }
+  function dirTxt(d) { return !d ? '방향 대기' : d.mixed ? '쉼(혼조)' : (d.dir === 1 ? '매수 쪽' : '매도 쪽'); }
+  function kindsTxt(st) {
+    return ZT.Signal.KINDS.filter(function (k) { return st.kinds[k]; }).join('· ') || 'BEST';
+  }
+
+  function statusOf(r, st) {
+    const pre = ZT.Signal.preset(r ? r.preset : st.preset);
+    if (!r) return { cls: 'wait', badge: '불러오는 중…', desc: pre.entryTF + ' 캔들과 ' + pre.dirTF + ' 방향을 불러오는 중입니다.' };
+    if (!r.dir) return { cls: 'wait', badge: pre.dirTF + ' 방향 대기', desc: pre.dirTF + ' 봉 데이터를 기다리는 중입니다.' };
+    const pl = r.primary;
+    if (!pl) {
+      return {
+        cls: 'wait', badge: '신호 없음 — 대기',
+        desc: pre.entryTF + ' 마지막 닫힌 봉에 ' + kindsTxt(st) + ' 신호가 없습니다. 신호가 뜨면 봉 마감 확정으로 알립니다.'
+      };
+    }
+    const sideTxt = pl.side === 'buy' ? 'BUY' : 'SELL';
+    const when = sigTimeTxt(pl.sig.time) + ' 마감';
+    if (r.status === 'ENTER') {
+      return {
+        cls: pl.side === 'buy' ? 'buy' : 'sell',
+        badge: pre.entryTF + ' ' + r.primaryKind + ' ' + sideTxt + ' 확정',
+        desc: when + ' · ' + pre.dirTF + ' ' + dirTxt(r.dir) + ' 방향 일치 — 다음 ' + pre.entryTF + ' 봉 시가 기준 진입'
+      };
+    }
+    if (r.status === 'MIXED') {
+      return {
+        cls: 'mixed', badge: pre.entryTF + ' ' + r.primaryKind + ' ' + sideTxt + ' · 혼조 관망',
+        desc: when + ' · 최근 ' + pre.dirTF + ' 봉이 중앙선 위·아래를 번갈아(혼조) — 혼조 금지로 진입하지 않습니다.'
+      };
+    }
+    if (r.status === 'OPPOSITE') {
+      return {
+        cls: 'wait', badge: pre.entryTF + ' ' + r.primaryKind + ' ' + sideTxt + ' · 방향 불일치',
+        desc: when + ' · ' + pre.dirTF + ' 방향(' + dirTxt(r.dir) + ')과 반대라 진입하지 않습니다.'
+      };
+    }
+    return {
+      cls: 'wait', badge: pre.entryTF + ' ' + r.primaryKind + ' ' + sideTxt + ' (지난 신호)',
+      desc: when + ' 확정 · 새 ' + pre.entryTF + ' 봉 마감 신호를 기다립니다.'
+    };
+  }
+
+  function planCell(label, sub, val, sub2) {
+    return '<div class="sg-cell"><em>' + label + '<i>' + sub + '</i></em><b>' + val + '</b>' +
+      (sub2 ? '<span class="sg-sub">' + sub2 + '</span>' : '') + '</div>';
+  }
+
+  function cardHtml(sym, r, st) {
+    const meta = ZT.SYMBOLS[sym] || { name: sym, color: '#8b94a6', glyph: sym[0] };
+    const t = ZT.Feed.tickers[sym] || {};
+    const pre = ZT.Signal.preset(r ? r.preset : st.preset);
+    const price = isFinite(t.last) ? t.last : (r && isFinite(r.price) ? r.price : null);
+    const chg = isFinite(t.chg) ? t.chg : (r && isFinite(r.chg) ? r.chg : null);
+    const prec = ZT.precisionFor(price || 100);
+    const fp = function (v) { return v === null || v === undefined || !isFinite(v) ? '—' : U.fmtPrice(v, prec); };
+    const stt = statusOf(r, st);
+    const badges = [];
+    if (r) {
+      if (r.dir) badges.push('<span class="sig-dir ' + dirCls(r.dir) + '">' + r.dirTF + ' ' + dirTxt(r.dir) + '</span>');
+      else badges.push('<span class="sig-dir wait">' + r.dirTF + ' 방향 대기</span>');
+      if (r.dirEntry) badges.push('<span class="sig-dir ' + dirCls(r.dirEntry) + '">' + r.entryTF + ' ' + dirTxt(r.dirEntry) + '</span>');
+    }
+    badges.push('<span class="sig-status ' + stt.cls + '">' + U.esc(stt.badge) + '</span>');
+    /* 진입·손절·정리·수량은 방금 마감된 봉에서 확정된 신호(fresh)일 때만 보여준다.
+       지난 신호의 값을 지금 진입가처럼 보여주면 직접 매매에 오해를 줄 수 있다. */
+    const pl = (r && r.primary && r.primary.fresh) ? r.primary : null;
+    let cells;
+    if (pl) {
+      const buy = pl.side === 'buy';
+      const exitTxt = pl.exit === null || pl.exit === undefined ? '—' : fp(pl.exit);
+      const exitSub = buy ? pre.entryTF + ' 종가 &lt; 중앙선 마감' : pre.entryTF + ' 종가 &gt; 중앙선 마감';
+      const sz = pl.sizing;
+      const qtyTxt = sz ? ZT.Signal.fmtQty(sz.qty) + ' ' + sym : '—';
+      const qtySub = sz
+        ? '명목 ' + U.fmtPrice(sz.notional, 2) + ' USDT · 손실 ' + ZT.Signal.money(sz.lossLimit) + ' (' + sz.riskPct + '%)'
+        : '손절(추적선)이 있는 BEST 신호에서 계산';
+      cells =
+        planCell('진입 기준가', '다음 ' + pre.entryTF + ' 봉 시가', fp(pl.entry), '') +
+        planCell('손절', '추적선', fp(pl.stop), '') +
+        planCell('정리 기준가', exitSub, exitTxt, '') +
+        planCell('수량', '리스크 ' + st.riskPct + '% · 자본 ' + U.fmtPrice(st.capital, 0) + ' USDT', qtyTxt, qtySub);
+    } else {
+      cells =
+        planCell('진입 기준가', '다음 ' + pre.entryTF + ' 봉 시가', '—', '') +
+        planCell('손절', '추적선', '—', '') +
+        planCell('정리 기준가', pre.entryTF + ' 종가 vs 중앙선', '—', '') +
+        planCell('수량', '리스크 ' + st.riskPct + '%', '—', '');
+    }
+    return '<div class="sig-head">' +
+      '<span class="sig-ico" style="background:' + ZT.hexA(meta.color, .18) + ';color:' + meta.color + '">' + U.esc(meta.glyph) + '</span>' +
+      '<div class="sig-id"><b>' + sym + 'USDT</b><em>' + U.esc(meta.name) + ' · ' + pre.short + '</em></div>' +
+      '<div class="sig-px"><b>' + fp(price) + '</b><span class="' + (chg > 0 ? 'up' : chg < 0 ? 'down' : '') + '">' + (isFinite(chg) ? U.fmtPct(chg) : '—') + '</span></div>' +
+      '</div>' +
+      '<div class="sig-badges">' + badges.join('') + '</div>' +
+      '<div class="sig-desc">' + U.esc(stt.desc) + '</div>' +
+      '<div class="sig-grid">' + cells + '</div>';
+  }
+
+  function watchCardHtml(sym, r, st, active) {
+    const meta = ZT.SYMBOLS[sym] || { name: sym, color: '#8b94a6', glyph: sym[0] };
+    const t = ZT.Feed.tickers[sym] || {};
+    const price = isFinite(t.last) ? t.last : (r && isFinite(r.price) ? r.price : null);
+    const chg = isFinite(t.chg) ? t.chg : (r && isFinite(r.chg) ? r.chg : null);
+    const stt = statusOf(r, st);
+    const pl = (r && r.primary && r.primary.fresh) ? r.primary : null;
+    let line = '신호 대기';
+    if (pl) {
+      const prec = ZT.precisionFor(pl.entry || price || 100);
+      const fp = function (v) { return v === null || v === undefined || !isFinite(v) ? '—' : U.fmtPrice(v, prec); };
+      line = '진입 ' + fp(pl.entry) + ' · 손절 ' + fp(pl.stop) + ' · 정리 ' +
+        (pl.side === 'buy' ? '&lt; ' : '&gt; ') + fp(pl.exit) + ' · 수량 ' +
+        (pl.sizing ? ZT.Signal.fmtQty(pl.sizing.qty) + ' ' + sym : '—');
+    }
+    return '<button type="button" class="sig-wcard' + (active ? ' on' : '') + '" data-sym="' + sym + '">' +
+      '<div class="sw-top">' +
+        '<span class="ws-ico" style="background:' + ZT.hexA(meta.color, .16) + ';color:' + meta.color + '">' + U.esc(meta.glyph) + '</span>' +
+        '<b>' + sym + '</b>' +
+        (r && r.dir ? '<span class="sig-mini ' + dirCls(r.dir) + '">' + r.dirTF + ' ' + dirTxt(r.dir) + '</span>' : '') +
+        '<span class="sig-mini ' + stt.cls + '">' + U.esc(stt.badge) + '</span>' +
+        '<span class="sw-px">' + (price !== null && isFinite(price) ? U.fmtPrice(price, ZT.precisionFor(price)) : '—') +
+        ' <em class="' + (chg > 0 ? 'up' : chg < 0 ? 'down' : '') + '">' + (isFinite(chg) ? U.fmtPct(chg) : '') + '</em></span>' +
+      '</div>' +
+      '<div class="sw-line">' + line + '</div></button>';
+  }
+
+  function renderQuickControls() {
+    if (!App) return;
+    const st = ZT.Signal.settings();
+    const p = App.pane();
+    const sym = p ? p.sym : 'BTC';
+    const tf = p ? p.tf : '';
+    const fav = $('#sqFav');
+    if (fav) {
+      fav.innerHTML = ZT.Signal.FAVS.map(function (s) {
+        const m = ZT.SYMBOLS[s] || { glyph: s[0], color: '#8b94a6' };
+        return '<button type="button" class="sq-btn sq-fav' + (s === sym ? ' on' : '') + '" data-fav="' + s + '">' +
+          '<i style="color:' + m.color + '">' + U.esc(m.glyph) + '</i>' + s + '</button>';
+      }).join('');
+    }
+    const tfRow = $('#sqTF');
+    if (tfRow) {
+      tfRow.innerHTML = ['15m', '1h', '4h', '1D', '1W'].map(function (t) {
+        return '<button type="button" class="sq-btn' + (t === tf ? ' on' : '') + '" data-stf="' + t + '">' + t + '</button>';
+      }).join('');
+    }
+    const indRow = $('#sqInd');
+    if (indRow) {
+      const aio = p ? (p.inds || []).filter(function (i) { return i.type === 'aio'; })[0] : null;
+      const on = !!(aio && aio.on);
+      const pr = (aio && aio.params) || {};
+      const items = [
+        ['aio', '통합지표', on],
+        ['trail', '추적선', !!(on && pr.trail)],
+        ['best', 'BEST', !!(on && pr.best)],
+        ['main', '메인', !!(on && pr.main)],
+        ['sub', '서브', !!(on && pr.sub)]
+      ];
+      indRow.innerHTML = items.map(function (it) {
+        return '<button type="button" class="sq-btn sq-ind-b' + (it[2] ? ' on' : '') + '" data-sind="' + it[0] + '">' + it[1] + '</button>';
+      }).join('') +
+        '<button type="button" class="sq-btn sq-ind-b' + (st.recentOnly ? ' on' : '') + '" data-sopt="recentOnly">최근 구조만</button>' +
+        '<button type="button" class="sq-btn sq-ind-b' + (st.thinLabels !== false ? ' on' : '') + '" data-sopt="thinLabels">라벨 솎기</button>';
+    }
+  }
+
+  UI.syncSizingUI = function () {
+    if (!ZT.Signal) return;
+    const st = ZT.Signal.settings();
+    const act = document.activeElement;
+    const sc = $('#szCapital');
+    if (sc && act !== sc) sc.value = st.capital;
+    const sr = $('#szRisk');
+    if (sr && act !== sr) sr.value = st.riskPct;
+    const rv = $('#szRiskVal');
+    if (rv) rv.textContent = st.riskPct + '%';
+  };
+
+  function renderSizingOut(r) {
+    const out = $('#szOut');
+    if (!out) return;
+    const st = ZT.Signal.settings();
+    const pl = (r && r.primary && r.primary.fresh) ? r.primary : null;
+    if (!pl) { out.textContent = '신호가 확정되면 진입·손절 거리로 수량을 계산합니다.'; return; }
+    if (pl.entry === null || pl.entry === undefined || pl.stop === null || pl.stop === undefined) {
+      out.textContent = '손절(추적선)이 있는 BEST 신호에서 수량을 계산합니다.';
+      return;
+    }
+    const sz = ZT.Signal.size(pl.entry, pl.stop, st.capital, st.riskPct);
+    if (!sz) { out.textContent = '—'; return; }
+    const prec = ZT.precisionFor(pl.entry);
+    out.innerHTML =
+      '<div><em>손절 거리</em><b>' + U.fmtPrice(sz.dist, prec) + ' (' + sz.distPct.toFixed(2) + '%)</b></div>' +
+      '<div><em>손실 한도</em><b>' + ZT.Signal.money(sz.lossLimit) + '</b></div>' +
+      '<div><em>수량</em><b>' + ZT.Signal.fmtQty(sz.qty) + ' ' + r.sym + '</b></div>' +
+      '<div><em>명목가치</em><b>' + U.fmtPrice(sz.notional, 2) + ' USDT (' + sz.leverage.toFixed(2) + '×)</b></div>';
+  }
+
+  UI.renderSignalHist = function () {
+    const list = $('#sigHistList');
+    if (!list) return;
+    const h = ZT.Signal.history();
+    if (!h.length) {
+      list.innerHTML = '<div class="empty-note">아직 울린 신호 알림이 없습니다.<br>봉 마감으로 신호가 확정되면 여기에 쌓입니다.</div>';
+      return;
+    }
+    list.innerHTML = h.map(function (x) {
+      const a = U.ago(x.at);
+      return '<div class="sig-hist-item ' + (x.side === 'buy' ? 'buy' : 'sell') + '">' +
+        '<div class="sh-top"><b>' + U.esc(x.sym) + ' · ' + U.esc(x.entryTF || '') + ' ' + U.esc(x.kind || '') + ' ' + (x.side === 'buy' ? 'BUY' : 'SELL') + '</b>' +
+        '<span>' + (x.test ? '<em class="sh-tag">테스트</em>' : '') + (x.quiet ? '<em class="sh-tag">조용한 시간</em>' : '') +
+        (a === 'now' ? '방금' : a + ' 전') + '</span></div>' +
+        '<div class="sh-line">' + U.esc(x.line || '') + '</div></div>';
+    }).join('');
+  };
+
+  UI.renderSignalPanel = function () {
+    const main = $('#sigCardMain');
+    if (!main || !App || !ZT.Signal) return;
+    const st = ZT.Signal.settings();
+    const pre = ZT.Signal.preset(st.preset);
+    const p = App.pane();
+    if (!p) return;
+    const sym = p.sym;
+    const tag = $('#sigPresetTag');
+    if (tag) tag.textContent = pre.short + ' · 혼조금지 ' + (st.blockMixed ? 'ON' : 'OFF');
+    const syms = [sym].concat(st.watch.filter(function (s) { return s !== sym; }));
+    syms.forEach(function (s) { ZT.Signal.fetch(s, function () { UI.renderSignalPanel(); }); });
+    const r = ZT.Signal.peek(sym);
+    main.innerHTML = cardHtml(sym, r, st);
+    main.dataset.sym = sym;
+    main.dataset.status = r ? r.status : 'LOADING';
+    main.dataset.ready = r ? '1' : '0';
+    const wl = $('#sigWatchList');
+    if (wl) {
+      wl.innerHTML = st.watch.map(function (s) {
+        return watchCardHtml(s, ZT.Signal.peek(s), st, s === sym);
+      }).join('');
+    }
+    const wn = $('#sigWatchN');
+    if (wn) wn.textContent = st.watch.length + '종목';
+    UI.syncSizingUI();
+    renderSizingOut(r);
+    renderQuickControls();
+    UI.renderSignalHist();
+  };
+
+  UI.tickSignalPanel = function () {
+    const now = Date.now();
+    if (now - lastSigPaint < 1200) return;
+    if (App && App.panel !== 'signal') return;
+    if (window.innerWidth <= 880) {
+      const sb = $('#sidebar');
+      if (sb && !sb.classList.contains('mobile-open')) return;
+    }
+    lastSigPaint = now;
+    if (App) UI.renderSignalPanel();
+  };
+
+  UI.showSignalBanner = function (rec) {
+    const b = $('#sigBanner');
+    if (!b) return;
+    const buy = rec.side === 'buy';
+    b.className = 'sig-banner ' + (buy ? 'buy' : 'sell');
+    b.innerHTML = '<button class="sb-x" id="sbnClose" title="닫기">✕</button>' +
+      '<div class="sb-title"><b>📡 ' + U.esc(rec.sym) + ' · ' + U.esc(rec.entryTF || '') + ' ' + U.esc(rec.kind || '') + ' ' + (buy ? 'BUY' : 'SELL') + (rec.test ? ' · 테스트' : '') + '</b>' +
+      '<span>' + U.esc(rec.dirTF || '') + ' 방향 · ' + (rec.quiet ? '조용한 시간' : '봉 마감 확정') + '</span></div>' +
+      '<div class="sb-line">' + U.esc(rec.line || '') + '</div>' +
+      '<button class="sb-go" id="sbGo">신호 카드 보기</button>';
+    b.hidden = false;
+    clearTimeout(sigBannerTimer);
+    sigBannerTimer = setTimeout(function () { b.hidden = true; }, 15000);
+  };
+  UI.hideSignalBanner = function () {
+    const b = $('#sigBanner');
+    if (b) b.hidden = true;
+    clearTimeout(sigBannerTimer);
+  };
+
+  function quickToggleAio(layer) {
+    if (!App) return;
+    const p = App.pane();
+    if (!p) return;
+    if (layer === 'aio') { App.toggleAio(); return; }
+    let aio = p.inds.filter(function (i) { return i.type === 'aio'; })[0];
+    if (!aio) { aio = ZT.newInd('aio'); p.inds.push(aio); }
+    else if (!aio.on) aio.on = true;
+    aio.params[layer] = aio.params[layer] ? 0 : 1;
+    App.applyPaneInds();
+    U.beep(aio.params[layer] ? 880 : 520, 0.05, 0.02);
+  }
+
+  function setCapitalFromInput(inp) {
+    const v = parseFloat(inp.value);
+    if (!isFinite(v) || v <= 0) {
+      U.toast('자본 확인', '0보다 큰 USDT 금액을 입력하세요.', 'err');
+      inp.value = ZT.Signal.settings().capital;
+      return;
+    }
+    ZT.Signal.save({ capital: v });
+  }
+  function setRiskFromInput(inp) {
+    const v = parseFloat(inp.value);
+    if (!isFinite(v)) return;
+    ZT.Signal.save({ riskPct: v });
+  }
+
+  function bindSignal() {
+    if (!ZT.Signal) return;
+    ZT.Signal.onChange(function () {
+      UI.syncSettingsUI();
+      if (App) App.panes.forEach(function (p) { p.scheduleDraw(); });
+      UI.renderSignalPanel();
+    });
+    ZT.Signal.setNotifier(function (rec) { UI.showSignalBanner(rec); UI.renderSignalHist(); });
+    ZT.Signal.setUpdate(function () { UI.renderSignalPanel(); });
+
+    const wc = $('#setWatchChips');
+    if (wc) {
+      wc.innerHTML = ZT.Signal.WATCHABLE.map(function (s) {
+        return '<button type="button" class="chip-btn" data-wsym="' + s + '">' + s + '</button>';
+      }).join('');
+    }
+
+    U.on($('#sqFav'), 'click', function (e) {
+      const b = e.target.closest('[data-fav]');
+      if (!b || !App) return;
+      App.selectSymbol(b.dataset.fav, undefined, true);
+      UI.renderSignalPanel();
+    });
+    U.on($('#sqTF'), 'click', function (e) {
+      const b = e.target.closest('[data-stf]');
+      if (!b || !App) return;
+      App.setPaneTF(b.dataset.stf, true);
+      UI.renderSignalPanel();
+    });
+    U.on($('#sqInd'), 'click', function (e) {
+      const b = e.target.closest('button');
+      if (!b || !App) return;
+      if (b.dataset.sind) quickToggleAio(b.dataset.sind);
+      else if (b.dataset.sopt) {
+        const st = ZT.Signal.settings();
+        if (b.dataset.sopt === 'recentOnly') ZT.Signal.save({ recentOnly: !st.recentOnly });
+        else if (b.dataset.sopt === 'thinLabels') ZT.Signal.save({ thinLabels: st.thinLabels === false });
+        const now = ZT.Signal.settings();
+        U.toast('차트 표시', (b.dataset.sopt === 'recentOnly' ? '최근 구조만 보기 ' : '라벨 솎아내기 ') +
+          ((b.dataset.sopt === 'recentOnly' ? now.recentOnly : now.thinLabels !== false) ? '켜짐' : '꺼짐'), '', 1600);
+      }
+      UI.renderSignalPanel();
+    });
+    U.on($('#sigWatchList'), 'click', function (e) {
+      const b = e.target.closest('[data-sym]');
+      if (!b || !App) return;
+      App.selectSymbol(b.dataset.sym, undefined, true);
+      UI.renderSignalPanel();
+    });
+    U.on($('#sigHistClear'), 'click', function () {
+      ZT.Signal.saveHistory([]);
+      UI.renderSignalHist();
+      U.toast('내역 삭제', '최근 신호 알림 내역을 비웠습니다.');
+    });
+    U.on($('#sigBanner'), 'click', function (e) {
+      if (e.target.closest('#sbnClose')) { UI.hideSignalBanner(); return; }
+      if (e.target.closest('#sbGo') || e.target.closest('.sb-title') || e.target.closest('.sb-line')) {
+        UI.hideSignalBanner();
+        if (App) {
+          if (window.innerWidth <= 880) App.setView('signal');
+          else App.setPanel('signal');
+        }
+      }
+    });
+    U.on($('#szCapital'), 'change', function () { setCapitalFromInput(this); });
+    U.on($('#szRisk'), 'input', function () { setRiskFromInput(this); });
+
+    UI.syncSizingUI();
+    UI.renderSignalHist();
+  }
 
   /* ==================================================================
      INDICATOR MANAGER
@@ -1124,9 +1520,55 @@
   };
 
   /* ================= settings ================= */
+  UI.syncSettingsUI = function () {
+    if (!ZT.Signal) return;
+    const st = ZT.Signal.settings();
+    const pre = ZT.Signal.preset(st.preset);
+    U.$$('#setPresetSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.preset === st.preset); });
+    const pd = $('#setPresetDesc');
+    if (pd) pd.textContent = pre.name + ' — 방향 ' + pre.dirTF + ' · 진입 ' + pre.entryTF + '. ' + pre.desc + ' 방향은 마지막 닫힌 ' + pre.dirTF + '봉 종가 vs 돈치안 20 중앙선.';
+    const bm = $('#setBlockMixed');
+    if (bm) bm.classList.toggle('on', !!st.blockMixed);
+    const act = document.activeElement;
+    const cap = $('#setCapital');
+    if (cap && act !== cap) cap.value = st.capital;
+    const rk = $('#setRisk');
+    if (rk && act !== rk) rk.value = st.riskPct;
+    const rv = $('#setRiskVal');
+    if (rv) rv.textContent = st.riskPct + '%';
+    const sa = $('#setSigAlert');
+    if (sa) sa.classList.toggle('on', !!st.alertOn);
+    U.$$('#setWatchChips [data-wsym]').forEach(function (b) { b.classList.toggle('on', st.watch.indexOf(b.dataset.wsym) >= 0); });
+    U.$$('#setKindChips [data-kind]').forEach(function (b) { b.classList.toggle('on', !!st.kinds[b.dataset.kind]); });
+    [['#setChSound', 'sound'], ['#setChVib', 'vibrate'], ['#setChNotif', 'notif'], ['#setChTg', 'telegram']].forEach(function (m) {
+      const el = $(m[0]);
+      if (el) el.classList.toggle('on', !!st.channels[m[1]]);
+    });
+    const q = $('#setQuiet');
+    if (q) q.classList.toggle('on', !!st.quietOn);
+    const qf = $('#setQuietFrom');
+    if (qf && act !== qf) qf.value = st.quietFrom;
+    const qt = $('#setQuietTo');
+    if (qt && act !== qt) qt.value = st.quietTo;
+    U.$$('#setFontSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.font === st.fontSize); });
+    const th = $('#setThin');
+    if (th) th.classList.toggle('on', st.thinLabels !== false);
+    const rc = $('#setRecent');
+    if (rc) rc.classList.toggle('on', !!st.recentOnly);
+    syncSoundUI();
+    UI.setNotifState('Notification' in window ? Notification.permission : 'unsupported');
+    const ver = 'v' + (ZT.VERSION || '');
+    const v1 = $('#setVersion');
+    if (v1) v1.textContent = ver;
+    const v2 = $('#aboutVer');
+    if (v2) v2.textContent = ver;
+    UI.syncSizingUI();
+  };
+
   UI.openSettings = function () {
     const m = $('#setModal');
     if (!m) return;
+    UI.syncSettingsUI();
     syncSoundUI();
     UI.updateMarketBar();
     UI.setNotifState('Notification' in window ? Notification.permission : 'unsupported');
@@ -1160,6 +1602,81 @@
       ZT.store.clearAll();
       location.reload();
     });
+
+    /* ---- v2.2 신호 프리셋 · 사이징 · 알림 · 차트 표시 ---- */
+    if (ZT.Signal) {
+      U.on($('#setPresetSeg'), 'click', function (e) {
+        const b = e.target.closest('[data-preset]');
+        if (!b || !App) return;
+        App.applySignalPreset(b.dataset.preset, { setTF: true });
+        const pre = ZT.Signal.preset(b.dataset.preset);
+        U.toast('신호 프리셋', pre.name + ' · 차트 ' + pre.entryTF + ' · 방향 ' + pre.dirTF, '', 2600);
+        U.beep(980, 0.12, 0.04);
+      });
+      U.on($('#setBlockMixed'), 'click', function () { ZT.Signal.save({ blockMixed: ZT.Signal.settings().blockMixed === false }); });
+      U.on($('#setCapital'), 'change', function () { setCapitalFromInput(this); });
+      U.on($('#setRisk'), 'input', function () { setRiskFromInput(this); });
+      U.on($('#setRiskQuick'), 'click', function (e) {
+        const b = e.target.closest('[data-risk]');
+        if (b) ZT.Signal.save({ riskPct: parseFloat(b.dataset.risk) });
+      });
+      U.on($('#setSigAlert'), 'click', function () { ZT.Signal.save({ alertOn: ZT.Signal.settings().alertOn === false }); });
+      U.on($('#setWatchChips'), 'click', function (e) {
+        const b = e.target.closest('[data-wsym]');
+        if (!b) return;
+        const st = ZT.Signal.settings();
+        const sym = b.dataset.wsym;
+        const arr = st.watch.slice();
+        const i = arr.indexOf(sym);
+        if (i >= 0) {
+          if (arr.length <= 1) { U.toast('감시 종목', '최소 1개 종목은 남겨야 합니다.', 'err'); return; }
+          arr.splice(i, 1);
+        } else {
+          if (arr.length >= 8) { U.toast('감시 종목', '최대 8개까지 감시합니다.', 'err'); return; }
+          arr.push(sym);
+        }
+        ZT.Signal.save({ watch: arr });
+        ZT.Signal.fetch(sym, function () { UI.renderSignalPanel(); });
+      });
+      U.on($('#setKindChips'), 'click', function (e) {
+        const b = e.target.closest('[data-kind]');
+        if (!b) return;
+        const st = ZT.Signal.settings();
+        const next = Object.assign({}, st.kinds);
+        next[b.dataset.kind] = !next[b.dataset.kind];
+        if (!next.BEST && !next.MAIN && !next.SUB) { U.toast('신호 종류', '최소 1개 신호 종류를 선택하세요.', 'err'); return; }
+        ZT.Signal.save({ kinds: next });
+      });
+      [['#setChSound', 'sound'], ['#setChVib', 'vibrate'], ['#setChNotif', 'notif'], ['#setChTg', 'telegram']].forEach(function (m) {
+        U.on($(m[0]), 'click', function () {
+          const ch = {};
+          ch[m[1]] = !ZT.Signal.settings().channels[m[1]];
+          ZT.Signal.save({ channels: ch });
+        });
+      });
+      U.on($('#setQuiet'), 'click', function () { ZT.Signal.save({ quietOn: !ZT.Signal.settings().quietOn }); });
+      U.on($('#setQuietFrom'), 'change', function () { ZT.Signal.save({ quietFrom: this.value || '23:00' }); });
+      U.on($('#setQuietTo'), 'change', function () { ZT.Signal.save({ quietTo: this.value || '07:00' }); });
+      U.on($('#sigTest'), 'click', function () { ZT.Signal.testAlert(); });
+      U.on($('#setFontSeg'), 'click', function (e) {
+        const b = e.target.closest('[data-font]');
+        if (b) ZT.Signal.save({ fontSize: b.dataset.font });
+      });
+      U.on($('#setThin'), 'click', function () { ZT.Signal.save({ thinLabels: ZT.Signal.settings().thinLabels === false }); });
+      U.on($('#setRecent'), 'click', function () { ZT.Signal.save({ recentOnly: !ZT.Signal.settings().recentOnly }); });
+      U.on($('#setRestore'), 'click', function () {
+        ZT.Signal.resetSettings();
+        ZT.state.sound = true;
+        ZT.store.set('sound', true);
+        if (ZT.Feed && ZT.Feed.setRate) { ZT.Feed.rate = 3000; ZT.Feed.setRate(3000); }
+        const sr = $('#setRate');
+        if (sr) sr.value = '3000';
+        if (App) App.applySignalPreset(ZT.Signal.settings().preset, { setTF: true });
+        UI.syncSettingsUI();
+        syncSoundUI();
+        U.toast('기본값 복원', '신호 프리셋 B · 자본 1000 · 리스크 1% · 알림 · 차트 표시를 기본값으로 되돌렸습니다.', '', 3200);
+      });
+    }
   }
 
   /* ================= init ================= */
@@ -1172,19 +1689,20 @@
     bindIndModal();
     bindSymModal();
     bindSettings();
+    bindSignal();
     setAlertType('price');
     setSide('long');
     U.$$('.modal').forEach(function (m) {
       m.addEventListener('click', function (e) {
-        if (e.target === m) m.hidden = true;
+        if (e.target === m) closeModal(m.id);
       });
     });
     U.$$('[data-close]').forEach(function (b) {
-      b.addEventListener('click', function () { $('#' + b.dataset.close).hidden = true; });
+      b.addEventListener('click', function () { closeModal(b.dataset.close); });
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
-        U.$$('.modal').forEach(function (m) { m.hidden = true; });
+        U.$$('.modal').forEach(function (m) { if (!m.hidden) closeModal(m.id); });
       }
       if ((e.ctrlKey || e.metaKey) && (e.key === 'i' || e.key === 'I')) {
         e.preventDefault();
@@ -1196,6 +1714,8 @@
 
   UI.PRESETS = PRESETS;
   UI.SCAN_SYMS = SCAN_SYMS;
+  UI.signalCardHtml = cardHtml;
+  UI.signalStatusOf = statusOf;
   UI.getBook = function () { return book; };
   UI.renderWatchRow = rowHtml;
   ZT.UI = UI;

@@ -13,13 +13,17 @@
     state: null,
     panes: [],
     activePaneIdx: 0,
-    panel: 'watch',
+    panel: 'signal',
     ready: false
   };
   ZT.App = App;
 
   function isMobile() { return window.innerWidth <= 880; }
   function newId() { return 'i' + Math.random().toString(36).slice(2, 8); }
+  /* 기본 차트 시간봉 = 신호 프리셋의 진입 시간봉 (기본 B: 1D) */
+  function defaultTF() {
+    return (ZT.Signal && ZT.Signal.preset) ? ZT.Signal.preset().entryTF : '15m';
+  }
 
   function cloneInds(list) {
     return (list || []).map(function (i) {
@@ -30,7 +34,7 @@
   function defaultState() {
     return {
       split: 1,
-      panes: [{ sym: 'BTC', tf: '15m' }],
+      panes: [{ sym: 'BTC', tf: defaultTF() }],
       inds: ZT.defaultInds(),
       mv: false, dual: false, linked: false, mvMobile: false,
       activePane: 0
@@ -44,7 +48,7 @@
     if (saved && Array.isArray(saved.panes) && saved.panes.length) {
       st = {
         split: saved.split || saved.panes.length || 1,
-        panes: saved.panes.map(function (p) { return { sym: p.sym || 'BTC', tf: p.tf || '15m' }; }),
+        panes: saved.panes.map(function (p) { return { sym: p.sym || 'BTC', tf: p.tf || defaultTF() }; }),
         inds: ZT.normalizeInds(saved.inds),
         mv: !!saved.mv, dual: !!saved.dual, linked: !!saved.linked, mvMobile: !!saved.mvMobile,
         activePane: 0
@@ -64,6 +68,11 @@
       };
     }
     if (!st) st = defaultState();
+    /* v2.2: v2.1 이전의 기본 작업공간(BTC 15m · 통합지표만)은 새 기본 프리셋 B의 진입 봉(1D)으로 한 번만 옮긴다 */
+    if (saved && saved.ver !== 22 && st.panes.length === 1 && st.panes[0].sym === 'BTC' && st.panes[0].tf === '15m' &&
+        st.inds.length === 1 && st.inds[0].type === 'aio') {
+      st.panes[0].tf = defaultTF();
+    }
     if ([1, 2, 3, 4].indexOf(st.split) < 0) st.split = 1;
     if (st.panes.length < st.split) {
       const base = st.panes[0];
@@ -81,7 +90,8 @@
       split: st.split,
       panes: st.panes,
       inds: cloneInds(st.inds),
-      mv: !!st.mv, dual: !!st.dual, linked: !!st.linked, mvMobile: !!st.mvMobile
+      mv: !!st.mv, dual: !!st.dual, linked: !!st.linked, mvMobile: !!st.mvMobile,
+      ver: 22
     });
   }
 
@@ -121,6 +131,7 @@
     ZT.UI.renderWatch($('#watchSearch') ? $('#watchSearch').value : '');
     ZT.UI.updateMarketBar();
     ZT.UI.setAlertSymbol(st.panes[App.activePaneIdx].sym);
+    if (ZT.UI.renderSignalPanel) ZT.UI.renderSignalPanel();
   };
   App.mountTab = App.mount; /* legacy alias */
 
@@ -147,6 +158,8 @@
     }
     ZT.Feed.refreshBook();
     ZT.Feed.tradesRest(p.sym).then(function (tr) { ZT.UI.renderTrades(p.sym, tr, true); }).catch(function () {});
+    if (ZT.Signal && ZT.Signal.fetch) ZT.Signal.fetch(p.sym);
+    if (ZT.UI.renderSignalPanel) ZT.UI.renderSignalPanel();
   };
 
   App.syncPaneCfg = function (pane) {
@@ -164,7 +177,7 @@
     p.setTF(tf, notify !== false);
   };
 
-  App.selectSymbol = function (sym, paneIdx) {
+  App.selectSymbol = function (sym, paneIdx, keepView) {
     const st = App.state;
     const i = paneIdx === undefined ? App.activePaneIdx : paneIdx;
     if (st.linked) {
@@ -188,10 +201,12 @@
     ZT.UI.setAlertSymbol(sym);
     ZT.UI.renderWatch($('#watchSearch') ? $('#watchSearch').value : '');
     if ($('#symModal')) $('#symModal').hidden = true;
-    if (isMobile()) {
+    if (isMobile() && !keepView) {
       App.toggleDrawer(false);
       App.syncNav('chart');
     }
+    if (ZT.Signal && ZT.Signal.fetch) ZT.Signal.fetch(sym);
+    if (ZT.UI.renderSignalPanel) ZT.UI.renderSignalPanel();
   };
 
   App.setSplit = function (n) {
@@ -358,12 +373,32 @@
     if (open) ZT.UI.updateMarketBar();
   }
 
+  /* ---------- 신호 프리셋 적용 (기본 B: 방향 1W + 진입 1D) ---------- */
+  App.applySignalPreset = function (key, opts) {
+    if (!ZT.Signal) return;
+    const st = ZT.Signal.save({ preset: key });
+    const pre = ZT.Signal.preset(st.preset);
+    if (opts && opts.setTF) {
+      const p = App.pane();
+      if (p && p.tf !== pre.entryTF) App.setPaneTF(pre.entryTF, true);
+    }
+    App.panes.forEach(function (p) {
+      p._indSig = '';
+      if (p.ensureDir4H) p.ensureDir4H();
+      if (p.updateLegend) p.updateLegend();
+      p.scheduleDraw();
+    });
+    if (ZT.UI.syncSettingsUI) ZT.UI.syncSettingsUI();
+    if (ZT.UI.renderSignalPanel) ZT.UI.renderSignalPanel();
+  };
+
   /* ---------- panels & mobile chrome ---------- */
   App.setPanel = function (name) {
     App.panel = name;
     U.$$('.prail').forEach(function (b) { b.classList.toggle('on', b.dataset.panel === name); });
     U.$$('#panelBody .panel').forEach(function (p) { p.hidden = p.dataset.panel !== name; });
     if (name === 'alerts') ZT.UI.renderAlerts();
+    if (name === 'signal' && ZT.UI.renderSignalPanel) ZT.UI.renderSignalPanel();
     if (name === 'book') {
       const p = App.pane();
       if (p) {
@@ -396,9 +431,19 @@
       App.syncNav('chart');
       return;
     }
+    if (view === 'settings') {
+      App.syncNav('settings');
+      ZT.UI.openSettings();
+      return;
+    }
     App.setPanel(view);
     if (isMobile()) App.toggleDrawer(true);
     App.syncNav(view);
+  };
+
+  /* 설정 시트가 닫히면 모바일 하단 탭 표시를 되돌린다 */
+  App.onModalClosed = function (id) {
+    if (id === 'setModal' && App._view === 'settings') App.syncNav('chart');
   };
 
   /* ---------- drawing rail ---------- */
@@ -467,6 +512,7 @@
       ZT.UI.renderWatch($('#watchSearch') ? $('#watchSearch').value : '');
       if (App.panes[0] && App.panes[0].refreshLegend) App.panes.forEach(function (p) { p.refreshLegend(); });
       if ($('#symModal') && !$('#symModal').hidden) ZT.UI.renderSymList($('#symSearch').value);
+      if (ZT.UI.renderSignalPanel) ZT.UI.renderSignalPanel();
     });
     F.on('upbit', function () { ZT.UI.updateMarketBar(); ZT.UI.renderWatch($('#watchSearch') ? $('#watchSearch').value : ''); });
     F.on('fx', function () { ZT.UI.updateMarketBar(); });
@@ -490,6 +536,7 @@
       if (App.pane() && App.pane().sym === sym) {
         ZT.UI.tickFundingCd();
         ZT.UI.checkAlerts();
+        if (ZT.UI.tickSignalPanel) ZT.UI.tickSignalPanel();
       }
     });
     F.on('book', function (sym, data) { ZT.UI.renderBook(sym, data); });
@@ -536,6 +583,8 @@
 
     /* details sheet buttons */
     U.on($('#dpMulti'), 'click', function () { App.toggleMultiview(); });
+    U.on($('#dpWatch'), 'click', function () { setDetails(false); App.setView('watch'); });
+    U.on($('#dpBook'), 'click', function () { setDetails(false); App.setView('book'); });
     U.on($('#dpSettings'), 'click', function () { setDetails(false); ZT.UI.openSettings(); });
 
     /* mobile multiview 1-tap bar */
@@ -572,7 +621,7 @@
     U.on($('#scrim'), 'click', function () { App.toggleDrawer(false); App.syncNav('chart'); });
     U.on($('#sbClose'), 'click', function () { App.toggleDrawer(false); App.syncNav('chart'); });
 
-    App.setPanel('watch');
+    App.setPanel('signal');
 
     /* keyboard shortcuts: 1..7 timeframes */
     document.addEventListener('keydown', function (e) {
@@ -616,6 +665,12 @@
       if (document.hidden) return;
       ZT.UI.checkAlerts();
     }, 4000);
+    /* 신호 마감 감시 — 20초마다 (봉 마감 확정 + 방향 일치일 때 1회 알림) */
+    setInterval(function () {
+      if (document.hidden) return;
+      if (ZT.Signal) ZT.Signal.check();
+    }, 20000);
+    setTimeout(function () { if (ZT.Signal) ZT.Signal.check(); }, 3500);
     /* BTC 1D AW regime refresh (silent when offline) */
     setInterval(function () {
       if (document.hidden || !ZT.Regime) return;
@@ -639,7 +694,8 @@
     bindFeed();
 
     App.mount();
-    if (isMobile()) App.syncNav('chart');
+    if (isMobile()) App.setView('signal');
+    else App.syncNav('chart');
     startTimers();
     ZT.UI.setLive(false);
 
@@ -654,7 +710,9 @@
         ZT.Feed.setActive(p.sym, p.tf);
         ZT.Feed.refreshBook();
         ZT.Feed.tradesRest(p.sym).then(function (tr) { ZT.UI.renderTrades(p.sym, tr, true); }).catch(function () {});
+        if (ZT.Signal && ZT.Signal.fetch) ZT.Signal.fetch(p.sym);
       }
+      if (ZT.UI.renderSignalPanel) ZT.UI.renderSignalPanel();
       if (ZT.Regime) {
         ZT.Regime.load(false, function () {
           App.panes.forEach(function (x) { x.recompute(); x.scheduleDraw(); });
@@ -687,6 +745,8 @@
         ZT.UI.updateMarketBar();
         ZT.UI.renderWatch($('#watchSearch') ? $('#watchSearch').value : '');
         App.panes.forEach(function (p) { p.scheduleDraw(); });
+        if (ZT.Signal) ZT.Signal.check();
+        if (ZT.UI.renderSignalPanel) ZT.UI.renderSignalPanel();
       }
     });
   }

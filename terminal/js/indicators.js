@@ -990,18 +990,21 @@
   }
 
   /* ==================================================================
-     4H 방향 (신호차트 가이드) — 마지막으로 닫힌 4H봉의 종가가 그 시점
+     상위 시간봉 방향 (신호차트 가이드) — 마지막으로 닫힌 상위 봉의 종가가 그 시점
      돈치안 중앙선(통합지표와 같은 기간 N) 위면 매수 쪽, 아래면 매도 쪽.
-     최근 3개 닫힌 4H봉 종가가 중앙선 위/아래를 번갈아 오갔으면 쉼(혼조).
+     최근 3개 닫힌 봉 종가가 중앙선 위/아래를 번갈아 오갔으면 쉼(혼조).
      ================================================================== */
+  const TF_SEC = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1D': 86400, '1W': 604800 };
   const BAR4H = 4 * 3600;
-  function dir4h(candles, opts) {
+  function dirHigh(candles, opts) {
     const o = opts || {};
+    const tf = o.tf || '4h';
+    const barSec = Math.max(60, Math.round(o.barSec || TF_SEC[tf] || BAR4H));
     const P = Math.max(2, Math.round(o.period || 20));
     const nowSec = o.nowSec === undefined ? Math.floor(Date.now() / 1000) : o.nowSec;
     if (!Array.isArray(candles) || candles.length < P + 1) return null;
     let end = candles.length - 1;
-    while (end >= 0 && candles[end].time + BAR4H > nowSec) end--;   // 아직 끝나지 않은 4H봉 제외
+    while (end >= 0 && candles[end].time + barSec > nowSec) end--;   // 아직 끝나지 않은 봉 제외
     if (end < P - 1) return null;
     const midAt = function (i) {
       let hi = -Infinity, lo = Infinity;
@@ -1025,8 +1028,11 @@
     return {
       dir: mixed ? 0 : latest.side, mixed: mixed,
       close: latest.close, mid: latest.mid, time: latest.time,
-      period: P, bars: bars
+      period: P, tf: tf, barSec: barSec, bars: bars
     };
+  }
+  function dir4h(candles, opts) {
+    return dirHigh(candles, Object.assign({ tf: '4h', barSec: BAR4H }, opts || {}));
   }
 
   /* ==================================================================
@@ -1261,13 +1267,13 @@
      5분 지나면 다음 요청 때 조용히 갱신하고, 실패하면 60초 쉬었다 재시도.
      데이터가 없으면 null → 배지는 그냥 숨는다.
      ================================================================== */
-  const Dir4H = {
+  const DirHigh = {
     TTL: 5 * 60 * 1000, FAIL_WAIT: 60 * 1000,
     cache: {}, loading: {}, failAt: {},
-    key: function (sym, period) { return sym + '|' + Math.max(2, Math.round(period || 20)); },
-    load: function (sym, period, cb) {
+    key: function (sym, tf, period) { return sym + '|' + (tf || '4h') + '|' + Math.max(2, Math.round(period || 20)); },
+    load: function (sym, tf, period, cb) {
       const self = this;
-      const key = this.key(sym, period);
+      const key = this.key(sym, tf, period);
       const hit = self.cache[key];
       if (hit && Date.now() - hit.at < self.TTL) { if (cb) cb(); return; }
       if (self.loading[key]) { if (cb) self.loading[key].push(cb); return; }
@@ -1280,18 +1286,25 @@
         list.forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
       };
       try {
-        ZT.Feed.candles(sym, '4h', 200).then(function (rows) {
+        ZT.Feed.candles(sym, tf || '4h', 200).then(function (rows) {
           if (rows && rows.length) { self.cache[key] = { candles: rows, at: Date.now(), res: null }; done(true); }
           else done(false);
         }).catch(function () { done(false); });
       } catch (e) { done(false); }
     },
-    get: function (sym, period) {
-      const hit = this.cache[this.key(sym, period)];
+    get: function (sym, tf, period) {
+      const hit = this.cache[this.key(sym, tf, period)];
       if (!hit) return null;
-      if (hit.res === null || hit.res === undefined) hit.res = dir4h(hit.candles, { period: period });
+      if (hit.res === null || hit.res === undefined) hit.res = dirHigh(hit.candles, { tf: tf || '4h', period: period });
       return hit.res;
     }
+  };
+  ZT.DirHigh = DirHigh;
+
+  /* 예전 4H 전용 API (다른 화면·테스트 호환) */
+  const Dir4H = {
+    load: function (sym, period, cb) { DirHigh.load(sym, '4h', period, cb); },
+    get: function (sym, period) { return DirHigh.get(sym, '4h', period); }
   };
   ZT.Dir4H = Dir4H;
 
@@ -1300,8 +1313,9 @@
     vwma: vwma, stochastic: stochastic, adx: adx, awRegime: awRegime, s5: s5, squeezeBreak: squeezeBreak,
     bbands: bbands, macd: macd, signals: signals, whales: whales,
     fvgs: fvgs, levels: levels, allInOne: allInOne, prevDayPivot: prevDayPivot, volumeProfile: volumeProfile,
-    dir4h: dir4h
+    dir4h: dir4h, dirHigh: dirHigh
   };
+  ZT.TF_SEC = TF_SEC;
   ZT.IND_TYPES = IND_TYPES;
   ZT.newInd = newInd;
   ZT.defaultInds = defaultInds;

@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<link rel="stylesheet" href="css/app.css?v=2.1.0">
+<link rel="stylesheet" href="css/app.css?v=2.2.0">
 <script>
 /* 새 서비스워커가 제어를 넘겨받으면(캐시 버전 갱신) 한 번만 새로고침해 새 HTML/JS를 즉시 사용한다.
    HTML은 network-first로 항상 최신이라, JS 번들보다 먼저 이 훅이 갱신된다. */
@@ -90,7 +90,9 @@
       <div class="mb-stat"><div class="mb-label">USD/KRW</div><div class="mb-val" id="mbFx">—</div></div>
     </div>
     <div class="dp-foot">
-      <button class="dp-btn" id="dpMulti">4H/1H/15m 멀티뷰</button>
+      <button class="dp-btn" id="dpMulti">멀티뷰</button>
+      <button class="dp-btn" id="dpWatch">종목</button>
+      <button class="dp-btn" id="dpBook">호가</button>
       <button class="dp-btn" id="dpSettings">⚙ 설정</button>
     </div>
   </section>
@@ -139,7 +141,13 @@
     <aside class="sidebar" id="sidebar">
       <button class="sb-close" id="sbClose" title="닫기">✕</button>
       <nav class="panelrail" id="panelRail">
-        <button class="prail on" data-panel="watch" title="종목">
+        <button class="prail" data-panel="signal" title="신호">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9v2a7 7 0 0 0-7 7H3Zm4 0a5 5 0 0 1 5-5v2a3 3 0 0 0-3 3H7Zm7 6a5 5 0 0 1-5-5h2a3 3 0 0 0 3 3v2Zm3 3a8 8 0 0 1-8-8h2a6 6 0 0 0 6 6v2Z"/><circle cx="16" cy="8" r="2.2"/></svg><span>신호</span>
+        </button>
+        <button class="prail" data-panel="backtest" title="백테스트">
+          <svg viewBox="0 0 24 24"><path d="M4 19h16v2H4v-2Zm1-7h3v6H5v-6Zm5-5h3v11h-3V7Zm5 3h3v8h-3v-8Zm5-6h3v14h-3V4Z"/></svg><span>백테스트</span>
+        </button>
+        <button class="prail" data-panel="watch" title="종목">
           <svg viewBox="0 0 24 24"><path d="M4 5h16v2H4V5Zm0 6h16v2H4v-2Zm0 6h10v2H4v-2Z"/></svg><span>종목</span>
         </button>
         <button class="prail" data-panel="book" title="호가">
@@ -155,8 +163,91 @@
       </nav>
 
       <div class="panelbody" id="panelBody">
+        <!-- SIGNAL CARDS (v2.2 default) -->
+        <section class="panel" data-panel="signal" hidden>
+          <div class="panel-head">
+            <div class="panel-title">📡 신호 카드</div>
+            <span class="venue-mini" id="sigPresetTag">B · 1W→1D</span>
+          </div>
+          <div class="al-scroll sig-scroll">
+            <div class="sig-card big" id="sigCardMain" data-ready="0"></div>
+
+            <div class="sig-quick">
+              <div class="sq-label">즐겨찾기 · 한 번 탭</div>
+              <div class="sq-row" id="sqFav"></div>
+              <div class="sq-label">시간프레임 · 한 번 탭</div>
+              <div class="sq-row sq-tf" id="sqTF"></div>
+              <div class="sq-label">지표 토글 · 한 번 탭</div>
+              <div class="sq-row sq-ind" id="sqInd"></div>
+            </div>
+
+            <div class="sz-box">
+              <div class="ind-sec-title">리스크 포지션 사이징</div>
+              <div class="sz-row"><label for="szCapital">계좌 자본</label><div class="sz-in"><input id="szCapital" type="number" min="0" step="10" inputmode="decimal" value="1000"><span>USDT</span></div></div>
+              <div class="sz-row"><label for="szRisk">거래당 리스크</label><div class="sz-risk"><input id="szRisk" type="range" min="0.25" max="5" step="0.25" value="1"><b id="szRiskVal">1%</b></div></div>
+              <div class="sz-out" id="szOut">—</div>
+            </div>
+
+            <div class="al-sec"><span>감시 종목</span><em id="sigWatchN"></em></div>
+            <div class="sig-watch" id="sigWatchList"></div>
+
+            <div class="al-sec"><span>최근 신호 알림</span><button class="mini-btn" id="sigHistClear" title="내역 지우기">지우기</button></div>
+            <div class="sig-hist" id="sigHistList"></div>
+          </div>
+        </section>
+
+        <!-- BACKTEST (외부 검증 숫자 인용) -->
+        <section class="panel" data-panel="backtest" hidden>
+          <div class="panel-head">
+            <div class="panel-title">📊 백테스트</div>
+            <span class="venue-mini">인용 · 2027-01-02</span>
+          </div>
+          <div class="al-scroll bt-scroll">
+            <div class="bt-disc">
+              <b>근사 로직 · 외부 백테스트 검증 결과 인용 (2027-01-02)</b>
+              <p>이 앱의 신호·방향 판정은 봉 마감 확정 근사 로직입니다. 아래 숫자는 별도로 진행된 최근 2년 분리 검증 결과를 그대로 옮긴 <b>참고값</b>이며, 이 기기에서 다시 계산한 값이 아닙니다. 방향 판정 규칙이 검증과 완전히 같지 않을 수 있고, 표본이 작으며(ETH 14거래), 미래 수익을 보장하지 않습니다.</p>
+            </div>
+            <div class="bt-sec">최근 2년 분리 검증 — 프리셋 A vs B</div>
+            <table class="bt-table">
+              <thead><tr><th>프리셋</th><th>BTC</th><th>ETH</th></tr></thead>
+              <tbody>
+                <tr><td><b>A</b> · 방향 1D + 진입 4H</td><td class="down">−20.33%</td><td class="down">−42.23%</td></tr>
+                <tr class="hl"><td><b>B</b> · 방향 1W + 진입 1D <em>기본</em></td><td class="up">+17.58% <em>16거래</em></td><td class="up">+75.85% <em>14거래</em></td></tr>
+              </tbody>
+            </table>
+            <div class="bt-sec">거래당 리스크 1% 포지션 사이징</div>
+            <table class="bt-table">
+              <thead><tr><th>항목</th><th>결과</th></tr></thead>
+              <tbody>
+                <tr><td>BTC A 최대 낙폭</td><td>−51.75% → <b class="up">−13.28%</b></td></tr>
+                <tr class="hl"><td>B · 리스크 1% 최대 낙폭</td><td class="up">−4.56% ~ −5.32%</td></tr>
+                <tr><td>일관성</td><td>두 심볼 · 두 구간 모두 개선</td></tr>
+              </tbody>
+            </table>
+            <div class="bt-sec">필터 검증</div>
+            <table class="bt-table">
+              <thead><tr><th>필터</th><th>채택</th></tr></thead>
+              <tbody>
+                <tr class="hl"><td>혼조 금지</td><td class="up">채택 — ETH 개선 가장 큼</td></tr>
+                <tr><td>쿨다운</td><td>미채택</td></tr>
+                <tr><td>ATR</td><td>미채택</td></tr>
+                <tr><td>거래량</td><td>미채택</td></tr>
+              </tbody>
+            </table>
+            <div class="bt-sec">검증 가정 · 한계</div>
+            <ul class="bt-notes">
+              <li>데이터: 바이낸스 · 최근 2년 분리 검증 · 비용 왕복 0.14% 가정</li>
+              <li>모든 신호는 <b>봉 마감 확정 기준</b>(리페인팅 없음)</li>
+              <li>방향: 상위 시간봉 마지막 닫힌 봉 종가 vs 돈치안 20 중앙선 · 최근 3봉이 번갈아 오가면 혼조</li>
+              <li>표본이 작음 — BTC 16거래 · ETH 14거래, 단일 기간(최근 2년) 결과</li>
+              <li>BEST·메인·서브 발생 조건은 근사 로직이며, 방향 판정 규칙이 검증과 완전히 같다는 확인은 아직 없음</li>
+              <li>참고용 정보이며 투자 판단의 책임은 사용자에게 있습니다</li>
+            </ul>
+          </div>
+        </section>
+
         <!-- WATCH + SCANNER (segmented) -->
-        <section class="panel" data-panel="watch">
+        <section class="panel" data-panel="watch" hidden>
           <div class="panel-head">
             <div class="seg wseg" id="watchSeg">
               <button class="on" data-watch="all">전체</button>
@@ -303,9 +394,9 @@
   <!-- ===================== MOBILE BOTTOM TABS (4) ===================== -->
   <nav class="bottomnav" id="bottomNav">
     <button data-view="chart" class="on"><span class="bn-ico">📈</span><span class="bn-txt">차트</span></button>
-    <button data-view="watch"><span class="bn-ico">📊</span><span class="bn-txt">종목</span></button>
-    <button data-view="book"><span class="bn-ico">📖</span><span class="bn-txt">호가</span></button>
-    <button data-view="alerts"><span class="bn-ico">🔔</span><span class="bn-txt">알림</span><i class="nav-badge" id="navAlertBadge" hidden>0</i></button>
+    <button data-view="signal"><span class="bn-ico">📡</span><span class="bn-txt">신호</span></button>
+    <button data-view="backtest"><span class="bn-ico">📊</span><span class="bn-txt">백테스트</span></button>
+    <button data-view="settings"><span class="bn-ico">⚙</span><span class="bn-txt">설정</span></button>
   </nav>
 </div>
 
@@ -398,17 +489,65 @@
       <button class="modal-x" data-close="setModal">✕</button>
     </header>
     <div class="set-body">
+      <div class="set-sec">신호 프리셋</div>
+      <div class="seg sg-preset" id="setPresetSeg">
+        <button data-preset="B" class="on">B · 1W→1D</button>
+        <button data-preset="A">A · 1D→4H</button>
+        <button data-preset="4h15m">4H→15m</button>
+        <button data-preset="4h1h">4H→1H</button>
+      </div>
+      <p class="set-note" id="setPresetDesc">기본 · 방향 1W + 진입 1D BEST. 방향은 마지막 닫힌 1W봉 종가 vs 돈치안 20 중앙선.</p>
+      <div class="set-row"><span>혼조 금지<em class="set-sub">방향이 번갈아 오가면(혼조) 진입 안 함</em></span><button class="switch on" id="setBlockMixed" aria-label="혼조 금지"></button></div>
+
+      <div class="set-sec">리스크 포지션 사이징</div>
+      <div class="set-row"><span>계좌 자본 (USDT)</span><input id="setCapital" class="set-num" type="number" min="0" step="10" inputmode="decimal" value="1000"></div>
+      <div class="set-row set-col"><span>거래당 리스크 <b id="setRiskVal">1%</b></span>
+        <input id="setRisk" class="set-range" type="range" min="0.25" max="5" step="0.25" value="1" aria-label="거래당 리스크 %">
+      </div>
+      <div class="quick-row risk-quick" id="setRiskQuick">
+        <button type="button" data-risk="0.5">0.5%</button><button type="button" data-risk="1">1%</button><button type="button" data-risk="2">2%</button><button type="button" data-risk="3">3%</button><button type="button" data-risk="5">5%</button>
+      </div>
+      <p class="set-note">수량 = (자본 × 리스크%) ÷ |진입가 − 손절가| · 손절가는 추적선</p>
+
+      <div class="set-sec">신호 알림 — 봉 마감 확정</div>
+      <div class="set-row"><span>신호 알림 켜기<em class="set-sub">확정된 신호를 한 줄로 알림</em></span><button class="switch on" id="setSigAlert" aria-label="신호 알림"></button></div>
+      <div class="set-sub-title">감시 종목</div>
+      <div class="chip-wrap" id="setWatchChips"></div>
+      <div class="set-sub-title">신호 종류</div>
+      <div class="chip-wrap" id="setKindChips">
+        <button type="button" class="chip-btn" data-kind="BEST">BEST</button>
+        <button type="button" class="chip-btn" data-kind="MAIN">메인</button>
+        <button type="button" class="chip-btn" data-kind="SUB">서브</button>
+      </div>
+      <div class="set-sub-title">알림 채널</div>
+      <div class="set-row"><span>소리</span><button class="switch on" id="setChSound" aria-label="알림 소리"></button></div>
+      <div class="set-row"><span>진동</span><button class="switch on" id="setChVib" aria-label="진동"></button></div>
+      <div class="set-row"><span>브라우저 알림</span><button class="switch on" id="setChNotif" aria-label="브라우저 알림"></button></div>
+      <div class="set-row"><span>텔레그램</span><button class="switch on" id="setChTg" aria-label="텔레그램"></button></div>
+      <div class="set-row"><span>조용한 시간<em class="set-sub">소리·진동·알림만 쉼 — 내역은 기록</em></span><button class="switch" id="setQuiet" aria-label="조용한 시간"></button></div>
+      <div class="set-row"><span>조용한 시간대</span><span class="set-time"><input id="setQuietFrom" type="time" value="23:00"> ~ <input id="setQuietTo" type="time" value="07:00"></span></div>
+      <div class="set-row"><span>알림 테스트<em class="set-sub">지금 한 번 울려 보기</em></span><button class="btn-ghost" id="sigTest">테스트 알림</button></div>
+
+      <div class="set-sec">차트 표시</div>
+      <div class="set-row set-col"><span>글씨 크기</span>
+        <div class="seg" id="setFontSeg"><button data-font="sm">작게</button><button data-font="md" class="on">보통</button><button data-font="lg">크게</button></div>
+      </div>
+      <div class="set-row"><span>라벨 솎아내기<em class="set-sub">밀집 구간 겹침 제거</em></span><button class="switch on" id="setThin" aria-label="라벨 솎아내기"></button></div>
+      <div class="set-row"><span>최근 구조만 보기<em class="set-sub">최근 60봉의 신호·구조 라벨만</em></span><button class="switch" id="setRecent" aria-label="최근 구조만 보기"></button></div>
+
+      <div class="set-sec">일반</div>
       <div class="set-row"><span>알림음</span><button class="switch on" id="setSound"></button></div>
-      <div class="set-row"><span>브라우저 알림</span><button class="btn-ghost" id="setNotif">권한 요청</button></div>
+      <div class="set-row"><span>브라우저 알림 권한</span><button class="btn-ghost" id="setNotif">권한 요청</button></div>
       <div class="set-row"><span>가격 갱신</span><select id="setRate" class="af-sel"><option value="1500">1.5초</option><option value="3000" selected>3초</option><option value="6000">6초</option></select></div>
       <div class="set-row"><span>데이터 소스</span><span class="set-val" id="setSource">OKX · Gate.io · Upbit</span></div>
       <div class="set-row"><span>환율</span><span class="set-val" id="setFx">—</span></div>
-      <div class="set-row"><span>버전</span><span class="set-val" id="setVersion">v2.1.0</span></div>
+      <div class="set-row"><span>버전</span><span class="set-val" id="setVersion">v2.2.0</span></div>
       <div class="set-row"><span>업데이트</span><button class="btn-ghost" id="setUpdate">지금 확인</button></div>
       <div class="set-row"><span>저장된 작도</span><button class="btn-ghost" id="setClearDraw">삭제</button></div>
+      <div class="set-row"><span>설정 기본값 복원<em class="set-sub">프리셋 B · 자본·리스크 · 알림 · 표시</em></span><button class="btn-ghost" id="setRestore">기본값 복원</button></div>
       <div class="set-row"><span>작업공간 초기화</span><button class="btn-ghost" id="setReset">초기화</button></div>
       <div class="about">
-        <b>ChartFlow <span class="dim" id="aboutVer" style="font-weight:600">v2.1.0</span></b>
+        <b>ChartFlow <span class="dim" id="aboutVer" style="font-weight:600">v2.2.0</span></b>
         <p>무료로 쓰는 깔끔한 크립토 차트 터미널. 데이터는 공개 API(OKX · Gate.io · Upbit · 환율)에서 브라우저가 직접 수신합니다. 거래 실행 기능은 없으며 모든 지표·시그널은 참고용 정보입니다.</p>
         <p class="dim">PWA로 설치하면 홈 화면에서 바로 열립니다.</p>
       </div>
@@ -416,14 +555,17 @@
   </div>
 </div>
 
+<div class="sig-banner" id="sigBanner" hidden role="alert"></div>
+
 <div class="toast-wrap" id="toastWrap"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
-<script src="js/util.js?v=2.1.0"></script>
-<script src="js/indicators.js?v=2.1.0"></script>
-<script src="js/feeds.js?v=2.1.0"></script>
-<script src="js/chart.js?v=2.1.0"></script>
-<script src="js/ui.js?v=2.1.0"></script>
-<script src="js/app.js?v=2.1.0"></script>
+<script src="js/util.js?v=2.2.0"></script>
+<script src="js/indicators.js?v=2.2.0"></script>
+<script src="js/signal.js?v=2.2.0"></script>
+<script src="js/feeds.js?v=2.2.0"></script>
+<script src="js/chart.js?v=2.2.0"></script>
+<script src="js/ui.js?v=2.2.0"></script>
+<script src="js/app.js?v=2.2.0"></script>
 </body>
 </html>

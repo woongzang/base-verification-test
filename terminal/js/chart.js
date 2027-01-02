@@ -68,11 +68,16 @@
      volume profile lines (POC/VAH/VAL, default OFF) →
      trailing stops → SMC structure → BEST/MAIN/SUB signal labels
      ================================================================== */
-  function drawAIO(ctx, aio, candles, i0, i1, px, py, rightEdge, w, h, prec) {
+  function drawAIO(ctx, aio, candles, i0, i1, px, py, rightEdge, w, h, prec, opt) {
     const n = candles.length;
     const dU = aio.donchian.upper, dL = aio.donchian.lower, dM = aio.donchian.mid;
     const L = aio.layers || { ch: 1, piv: 1, bg: 1, trail: 1, smc: 1, ob: 1, best: 1, main: 1, sub: 1, vp: 0 };
     const compact = w < 640;                       // mobile / narrow pane
+    /* 표시 옵션: 라벨 솎아내기(겹침 제거) · 최근 구조만 보기 · 글씨 배율 */
+    const thin = !opt || opt.thinLabels !== false;
+    const recentOnly = !!(opt && opt.recentOnly);
+    const FS = (opt && opt.fontScale) || 1;
+    const recentFrom = recentOnly ? Math.max(0, (aio.closedEnd === undefined ? n - 2 : aio.closedEnd) - 60) : -1;
     const stepX = function (i) {
       const a = px(candles[i].time);
       const b = i + 1 < n ? px(candles[i + 1].time) : null;
@@ -112,6 +117,17 @@
         const yh = py(candles[i].high), yl = py(candles[i].low);
         if (yh !== null && yl !== null && y < Math.max(yh, yl) + 2 && y + h > Math.min(yh, yl) - 2) return true;
         if (occHit(i, y, y + h, 0)) return true;
+      }
+      return false;
+    };
+
+    /* 라벨 솎아내기: 이미 놓인 라벨과 겹치는 신호·구조 라벨은 건너뛴다 (밀집 구간 겹침 제거) */
+    const placed = [];
+    const rectHit = function (x, y, w, h, pad) {
+      const p = pad === undefined ? 1 : pad;
+      for (let k = 0; k < placed.length; k++) {
+        const r = placed[k];
+        if (x < r.x + r.w + p && x + w > r.x - p && y < r.y + r.h + p && y + h > r.y - p) return true;
       }
       return false;
     };
@@ -291,8 +307,8 @@
     }
 
     /* chips: priority order with vertical dodge (never on the last-price row) */
-    const fsc = (compact ? '700 7px' : '700 7.5px') + ' -apple-system,sans-serif';
-    const chipH = compact ? 12 : 14;
+    const fsc = '700 ' + ((compact ? 7 : 7.5) * FS).toFixed(1) + 'px -apple-system,sans-serif';
+    const chipH = Math.round((compact ? 12 : 14) * FS);
     const hitChip = function (yy, cx, cw) {
       if (yy < 2 || yy + chipH > h - 2) return true;
       if (priceBand && yy < priceBand.y1 + 2 && yy + chipH > priceBand.y0 - 2) return true;
@@ -321,6 +337,7 @@
         if (!placed) return;
       }
       chipRects.push({ x: cx, y: cy, w: cw, h: chipH });
+      placed.push({ x: cx, y: cy, w: cw, h: chipH });
       roundRectPath(ctx, cx, cy, cw, chipH, chipH / 2);
       ctx.fillStyle = d.style.fill;
       ctx.fill();
@@ -336,6 +353,7 @@
     const sigs = [];
     aio.signals.forEach(function (s) {
       if (s.i < i0 - 4 || s.i > i1 + 4) return;
+      if (recentOnly && s.i < recentFrom) return;
       const x = px(s.time), yp = py(s.price);
       if (x === null || yp === null) return;
       const d = { s: s, x: x, yp: yp };
@@ -358,17 +376,17 @@
       if (s.kind === 'BEST') {
         /* rounded chip (desktop: two lines BEST / BUY·SELL, compact: one letter) + short stem + anchor dot */
         const buy = s.side === 'buy';
-        const fs = '800 6.5px -apple-system,sans-serif';
+        const fs = '800 ' + (6.5 * FS).toFixed(1) + 'px -apple-system,sans-serif';
         ctx.font = fs;
         const labelTop = 'BEST';
         const labelBot = buy ? 'BUY' : 'SELL';
         let bw, bh;
         if (compact) {
           bw = Math.ceil(ctx.measureText(buy ? 'B' : 'S').width) + 7;
-          bh = 11;
+          bh = Math.round(11 * FS);
         } else {
           bw = Math.ceil(Math.max(ctx.measureText(labelTop).width, ctx.measureText(labelBot).width)) + 10;
-          bh = 22;
+          bh = Math.round(22 * FS);
         }
         const gap = compact ? 4 : 6;
         let bx = x - bw / 2;
@@ -387,6 +405,19 @@
           lastSellY = by; lastSellX = x;
         }
         bx = Math.max(2, Math.min(rightEdge - bw - 2, bx));
+        if (thin) {
+          if (rectHit(bx, by, bw, bh, 1)) {
+            const step = bh + 3;
+            const cand = [by + step, by - step];
+            let ok = -1;
+            for (let q = 0; q < cand.length; q++) {
+              if (cand[q] >= 2 && cand[q] + bh <= h - 2 && !rectHit(bx, cand[q], bw, bh, 1)) { ok = cand[q]; break; }
+            }
+            if (ok < 0) return;
+            by = ok;
+          }
+        }
+        placed.push({ x: bx, y: by, w: bw, h: bh });
         occAdd(s.i, by, by + bh);
         const col = buy ? SIG_COLORS.bestBuy : SIG_COLORS.bestSell;
         const ay = buy ? yp + 2 : yp - 2;          // anchor dot at the signal price
@@ -417,6 +448,8 @@
         const cy = d.cy;
         if (cy === undefined) return;
         const buy = s.side === 'buy';
+        if (thin && rectHit(x - 5.5, cy - 5.5, 11, 11, 1)) return;
+        placed.push({ x: x - 5.5, y: cy - 5.5, w: 11, h: 11 });
         ctx.beginPath();
         ctx.arc(x, cy, 5.5, 0, Math.PI * 2);
         ctx.fillStyle = buy ? SIG_COLORS.mainBuy : SIG_COLORS.mainSell;
@@ -429,6 +462,8 @@
         if (cy === undefined) return;
         const buy = s.side === 'buy';
         const r = 4.2;
+        if (thin && rectHit(x - r, cy - r, r * 2, r * 2, 1)) return;
+        placed.push({ x: x - r, y: cy - r, w: r * 2, h: r * 2 });
         ctx.beginPath();
         ctx.moveTo(x - r, cy - r); ctx.lineTo(x + r, cy + r);
         ctx.moveTo(x + r, cy - r); ctx.lineTo(x - r, cy + r);
@@ -443,6 +478,7 @@
     if (L.smc) {
       aio.breaks.forEach(function (b) {
         if (b.i < i0 - 60 || b.i > i1 + 20) return;
+        if (recentOnly && b.i < recentFrom) return;
         const x1 = px(b.fromTime), x2 = px(b.time), y = py(b.price);
         if (x1 === null || x2 === null || y === null) return;
         if (x2 < 0 || x1 > rightEdge) return;
@@ -456,14 +492,16 @@
         ctx.lineWidth = 0.9;
         ctx.stroke();
         const label = b.kind;
-        ctx.font = '700 7.5px -apple-system,sans-serif';
+        ctx.font = '700 ' + (7.5 * FS).toFixed(1) + 'px -apple-system,sans-serif';
         const tw = ctx.measureText(label).width;
         let ly = b.dir === 1 ? y - 12 : y + 2;
         let g = 0;
         while (occHit(b.i, ly, ly + 10, 1) && g < 8) { ly += b.dir === 1 ? -14 : 14; g++; }
         if (ly < 2 || ly > h - 12) return;
-        occAdd(b.i, ly, ly + 10);
         const lx = Math.min(rightEdge - tw - 10, Math.max(2, (x1 + x2) / 2 + (b.dir === 1 ? 6 : -tw - 10)));
+        if (thin && rectHit(lx, ly, tw + 6, 10, 1)) return;
+        placed.push({ x: lx, y: ly, w: tw + 6, h: 10 });
+        occAdd(b.i, ly, ly + 10);
         roundRectPath(ctx, lx, ly, tw + 6, 10, 2.5);
         ctx.fillStyle = b.kind === 'CHoCH' ? 'rgba(139,123,255,0.22)' :
           (b.dir === 1 ? 'rgba(46,230,160,0.18)' : 'rgba(255,91,91,0.18)');
@@ -474,6 +512,7 @@
 
       aio.swings.forEach(function (s) {
         if (s.i < i0 - 6 || s.i > i1 + 6) return;
+        if (recentOnly && s.i < recentFrom) return;
         const x = px(s.time);
         if (x === null || x < -6 || x > rightEdge + 6) return;
         const isH = s.side === 'H';
@@ -483,8 +522,11 @@
         let g = 0;
         while (occHit(s.i, y - 8, y + 1, 1) && g < 8) { y += isH ? -14 : 14; g++; }
         if (y < 8 || y > h - 2) return;
+        ctx.font = '700 ' + (7 * FS).toFixed(1) + 'px -apple-system,sans-serif';
+        const sw = Math.max(8, ctx.measureText(s.label).width);
+        if (thin && rectHit(x - sw, y - 8, sw + 2, 9, 1)) return;
+        placed.push({ x: x - sw, y: y - 8, w: sw + 2, h: 9 });
         occAdd(s.i, y - 8, y + 1);
-        ctx.font = '700 7px -apple-system,sans-serif';
         ctx.fillStyle = s.label === 'HH' ? 'rgba(255, 122, 168, 0.95)' :
           s.label === 'HL' ? 'rgba(46, 230, 160, 0.95)' :
           s.label === 'LH' ? 'rgba(255, 178, 63, 0.95)' : 'rgba(122, 168, 255, 0.95)';
@@ -712,7 +754,7 @@
               '<span class="lg-sym"></span>' +
               '<span class="lg-ohlc"></span>' +
               '<button class="lg-regime" hidden></button>' +
-              '<button class="lg-dir4h" hidden></button>' +
+              '<button class="lg-dir" hidden></button>' +
             '</div>' +
             '<div class="lg-vol"></div>' +
             '<div class="lg-indlist"></div>' +
@@ -733,7 +775,7 @@
       this.indListEl = root.querySelector('.lg-indlist');
       this.chipRowEl = root.querySelector('.lg-chiprow');
       this.regimeEl = root.querySelector('.lg-regime');
-      this.dir4hEl = root.querySelector('.lg-dir4h');
+      this.dir4hEl = root.querySelector('.lg-dir');
       this.bodyEl = root.querySelector('.chart-body');
       this.host = root.querySelector('.chart-host');
       this.canvas = root.querySelector('.overlay-canvas');
@@ -746,8 +788,8 @@
       this.legendEl.addEventListener('click', function (e) {
         const reg = e.target.closest('.lg-regime');
         if (reg) { self.showRegimeInfo(); return; }
-        const d4 = e.target.closest('.lg-dir4h');
-        if (d4) { self.showDir4HInfo(); return; }
+        const d4 = e.target.closest('.lg-dir');
+        if (d4) { self.showDirInfo(); return; }
         const fold = e.target.closest('[data-fold]');
         if (fold) { self.toggleIndFold(fold.dataset.fold); return; }
         const eye = e.target.closest('[data-eye]');
@@ -1083,17 +1125,22 @@
         ' · ADX ' + (r.adx === null || r.adx === undefined ? '—' : r.adx.toFixed(1)) + ' (기준 ' + r.adxMin + ') · 참고용', '', 6500);
     }
 
-    showDir4HInfo() {
+    dirCfg() {
+      return ZT.Signal ? ZT.Signal.preset() : { dirTF: '4h', entryTF: '15m' };
+    }
+    showDirInfo() {
+      const cfg = this.dirCfg();
+      const tf = cfg.dirTF;
       const period = this.aioDirPeriod() || 20;
-      const d = ZT.Dir4H ? ZT.Dir4H.get(this.sym, period) : null;
-      if (!d) { U.toast('4H 방향', '4시간봉 데이터를 아직 불러오지 못했습니다.'); return; }
+      const d = ZT.DirHigh ? ZT.DirHigh.get(this.sym, tf, period) : null;
+      if (!d) { U.toast(tf + ' 방향', tf + ' 봉 데이터를 아직 불러오지 못했습니다.'); return; }
       const prec = this._prec || 2;
       const head = d.mixed ? '쉼(혼조)' : (d.dir === 1 ? '매수 쪽' : '매도 쪽');
-      const desc = d.mixed ? '최근 닫힌 4H봉 종가가 중앙선 위·아래를 번갈아 오갔습니다 — 잠시 기다립니다.'
-        : d.dir === 1 ? '마지막 닫힌 4H봉이 중앙선 위에서 끝났습니다 — 매수 쪽.'
-        : '마지막 닫힌 4H봉이 중앙선 아래에서 끝났습니다 — 매도 쪽.';
+      const desc = d.mixed ? '최근 닫힌 ' + tf + '봉 종가가 중앙선 위·아래를 번갈아 오갔습니다 — 잠시 기다립니다.'
+        : d.dir === 1 ? '마지막 닫힌 ' + tf + '봉이 중앙선 위에서 끝났습니다 — 매수 쪽.'
+        : '마지막 닫힌 ' + tf + '봉이 중앙선 아래에서 끝났습니다 — 매도 쪽.';
       const bars = d.bars.map(function (b) { return b.side > 0 ? '위' : b.side < 0 ? '아래' : '같음'; }).join(' · ');
-      U.toast('4H 방향 · ' + head,
+      U.toast(tf + ' 방향 · ' + head,
         desc + '<br>종가 ' + U.fmtPrice(d.close, prec) + ' · 중앙선 ' + U.fmtPrice(d.mid, prec) +
         ' (돈치안 ' + d.period + '봉)<br>최근 닫힌 봉부터: ' + bars + ' · 참고용', '', 6500);
     }
@@ -1384,11 +1431,12 @@
       return Math.max(2, Math.round((aio.params && aio.params.period) || 20));
     }
     ensureDir4H() {
-      if (!ZT.Dir4H) return;
+      if (!ZT.DirHigh) return;
       const period = this.aioDirPeriod();
       if (!period) return;
+      const tf = this.dirCfg().dirTF;
       const self = this;
-      ZT.Dir4H.load(this.sym, period, function () { self.updateLegend(); });
+      ZT.DirHigh.load(this.sym, tf, period, function () { self.updateLegend(); });
     }
 
     /* ---------------- line series (EMA / SMA / VWMA / BB) ---------------- */
@@ -1837,15 +1885,18 @@
         }
       }
 
-      /* 4H 방향 배지 (신호차트 가이드 ①): 마지막 닫힌 4H봉 종가 vs 돈치안 중앙선(같은 N) */
+      /* 방향 배지 (신호 프리셋의 방향 시간봉 — 기본 B는 1W): 마지막 닫힌 봉 종가 vs 돈치안 중앙선(같은 N) */
+      const dcfg = this.dirCfg();
+      const dtf = dcfg.dirTF;
       const d4period = this.aioDirPeriod();
-      const d4 = (aioInst && aioInst.on && ZT.Dir4H && d4period) ? ZT.Dir4H.get(this.sym, d4period) : null;
+      const d4 = (aioInst && aioInst.on && ZT.DirHigh && d4period) ? ZT.DirHigh.get(this.sym, dtf, d4period) : null;
       if (this.dir4hEl) {
         if (d4) {
           this.dir4hEl.hidden = false;
-          this.dir4hEl.textContent = d4.mixed ? '4H 쉼(혼조)' : (d4.dir === 1 ? '4H 매수 쪽' : '4H 매도 쪽');
-          this.dir4hEl.className = 'lg-dir4h ' + (d4.mixed ? 'mixed' : (d4.dir === 1 ? 'buy' : 'sell'));
-          this.dir4hEl.title = '4H 방향 — 마지막 닫힌 4H봉 종가 ' + U.fmtPrice(d4.close, prec) +
+          this.dir4hEl.textContent = dtf + (d4.mixed ? ' 쉼(혼조)' : (d4.dir === 1 ? ' 매수 쪽' : ' 매도 쪽'));
+          this.dir4hEl.className = 'lg-dir ' + (d4.mixed ? 'mixed' : (d4.dir === 1 ? 'buy' : 'sell'));
+          this.dir4hEl.dataset.tf = dtf;
+          this.dir4hEl.title = dtf + ' 방향 — 마지막 닫힌 ' + dtf + '봉 종가 ' + U.fmtPrice(d4.close, prec) +
             ' vs 중앙선 ' + U.fmtPrice(d4.mid, prec) + ' (돈치안 ' + d4.period + '봉) · 눌러서 설명';
         } else {
           this.dir4hEl.hidden = true;
@@ -2054,7 +2105,8 @@
 
       /* --- 통합지표 (All-in-One) full set --- */
       if (calc.aio && calc.aio.ready) {
-        drawAIO(ctx, calc.aio, this.candles, i0, i1, px, py, rightEdge, w, h, prec);
+        const copt = ZT.ChartOpts ? ZT.ChartOpts() : null;
+        drawAIO(ctx, calc.aio, this.candles, i0, i1, px, py, rightEdge, w, h, prec, copt);
       }
 
       /* --- S5 Donchian breakout + ATR trail --- */

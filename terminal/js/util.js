@@ -6,7 +6,7 @@
   'use strict';
   const ZT = (window.ZT = window.ZT || {});
   /* app version — keep in sync with sw.js V, index.html ?v= query and manifest */
-  ZT.VERSION = '2.1.0';
+  ZT.VERSION = '2.2.0';
 
   /* ---------- symbol catalogue ----------
      every symbol is a USDT perpetual. gate/okx ids are derived,
@@ -14,6 +14,7 @@
   const LIST = [
     ['BTC', 'Bitcoin', '#f7931a', '₿'],
     ['ETH', 'Ethereum', '#627eea', 'Ξ'],
+    ['XAUT', 'Tether Gold', '#d4af37', 'Au'],
     ['SOL', 'Solana', '#14f195', 'S'],
     ['XRP', 'XRP', '#23a8e0', 'X'],
     ['DOGE', 'Dogecoin', '#c3a634', 'Ð'],

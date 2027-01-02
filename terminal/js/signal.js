@@ -1,0 +1,590 @@
+/* ============================================================
+   ChartFlow — signal.js
+   신호 프리셋 (기본 B: 방향 1W + 진입 1D) · 리스크 % 포지션 사이징
+   신호 마감 확정 평가 · 수동 매매용 신호 알림 (중복 방지·조용한 시간)
+   ※ 서버 없음 — 모든 계산·감시는 이 브라우저 안에서 돈다.
+   ============================================================ */
+(function () {
+  'use strict';
+  const ZT = window.ZT;
+  const U = ZT.util;
+
+  /* 신호 프리셋 — 방향(상위 시간봉)과 진입(신호 시간봉)의 조합 */
+  const PRESETS = {
+    B: { key: 'B', short: 'B · 1W→1D', name: 'B — 1W 방향 + 1D 진입', dirTF: '1W', entryTF: '1D', desc: '기본 · 1W 방향 배지 + 1D BEST' },
+    A: { key: 'A', short: 'A · 1D→4H', name: 'A — 1D 방향 + 4H 진입', dirTF: '1D', entryTF: '4h', desc: '1D 방향 배지 + 4H BEST' },
+    '4h15m': { key: '4h15m', short: '4H→15m', name: '기존 — 4H 방향 + 15m 진입', dirTF: '4h', entryTF: '15m', desc: '신호차트 가이드 ①~③ 그대로' },
+    '4h1h': { key: '4h1h', short: '4H→1H', name: '4H 방향 + 1H 진입', dirTF: '4h', entryTF: '1h', desc: '1H 자리에서 BEST' }
+  };
+  const PRESET_ORDER = ['B', 'A', '4h15m', '4h1h'];
+  const FAVS = ['BTC', 'ETH', 'XAUT'];
+  const KINDS = ['BEST', 'MAIN', 'SUB'];
+  const WATCHABLE = ['BTC', 'ETH', 'XAUT', 'SOL', 'XRP', 'DOGE', 'BNB', 'SUI', 'ADA', 'AVAX', 'LINK', 'TON'];
+
+  function num(v, d) { const n = typeof v === 'number' ? v : parseFloat(v); return isFinite(n) ? n : d; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  function defaultSettings() {
+    return {
+      preset: 'B', blockMixed: true,
+      capital: 1000, riskPct: 1,
+      alertOn: true,
+      watch: ['BTC', 'ETH', 'XAUT'],
+      kinds: { BEST: true, MAIN: false, SUB: false },
+      channels: { sound: true, vibrate: true, notif: true, telegram: true },
+      quietOn: false, quietFrom: '23:00', quietTo: '07:00',
+      fontSize: 'md', thinLabels: true, recentOnly: false
+    };
+  }
+
+  let cacheSet = null;
+  const changeCbs = [];
+  function sanitize(s) {
+    const d = defaultSettings();
+    const out = Object.assign(d, s && typeof s === 'object' ? s : {});
+    out.kinds = Object.assign({ BEST: true, MAIN: false, SUB: false }, out.kinds || {});
+    out.channels = Object.assign({ sound: true, vibrate: true, notif: true, telegram: true }, out.channels || {});
+    KINDS.forEach(function (k) { out.kinds[k] = !!out.kinds[k]; });
+    Object.keys(out.channels).forEach(function (k) { out.channels[k] = !!out.channels[k]; });
+    if (!PRESETS[out.preset]) out.preset = 'B';
+    if (!Array.isArray(out.watch) || !out.watch.length) out.watch = d.watch.slice();
+    out.watch = out.watch.filter(function (s, i, a) { return !!ZT.SYMBOLS[s] && a.indexOf(s) === i; });
+    if (!out.watch.length) out.watch = d.watch.slice();
+    out.capital = Math.max(0, num(out.capital, 1000));
+    out.riskPct = clamp(num(out.riskPct, 1), 0.05, 100);
+    if (['sm', 'md', 'lg'].indexOf(out.fontSize) < 0) out.fontSize = 'md';
+    out.blockMixed = out.blockMixed !== false;
+    out.alertOn = out.alertOn !== false;
+    out.thinLabels = out.thinLabels !== false;
+    out.recentOnly = !!out.recentOnly;
+    out.quietOn = !!out.quietOn;
+    if (!/^\d{1,2}:\d{2}$/.test(out.quietFrom || '')) out.quietFrom = '23:00';
+    if (!/^\d{1,2}:\d{2}$/.test(out.quietTo || '')) out.quietTo = '07:00';
+    return out;
+  }
+
+  function settings() {
+    if (!cacheSet) cacheSet = sanitize(ZT.store.get('sigset', null));
+    return cacheSet;
+  }
+
+  function emitChange() {
+    applyDisplay();
+    refreshFromCache();
+    changeCbs.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
+  }
+
+  function save(patch) {
+    const s = settings();
+    const prevPreset = s.preset;
+    if (patch) {
+      Object.keys(patch).forEach(function (k) {
+        if (k === 'kinds' || k === 'channels') Object.assign(s[k], patch[k] || {});
+        else s[k] = patch[k];
+      });
+    }
+    cacheSet = sanitize(s);
+    ZT.store.set('sigset', cacheSet);
+    if (cacheSet.preset !== prevPreset) {
+      /* 다른 프리셋은 다른 시간봉 캔들이 필요 — 캐시 비움 (베이스라인은 프리셋별로 따로 저장) */
+      Object.keys(evalCache).forEach(function (k) { delete evalCache[k]; });
+    }
+    emitChange();
+    return cacheSet;
+  }
+
+  function resetSettings() {
+    cacheSet = sanitize(defaultSettings());
+    ZT.store.set('sigset', cacheSet);
+    Object.keys(evalCache).forEach(function (k) { delete evalCache[k]; });
+    emitChange();
+    return cacheSet;
+  }
+
+  function preset(key) { return PRESETS[key || settings().preset] || PRESETS.B; }
+  function fontScale() { const f = settings().fontSize; return f === 'sm' ? 0.9 : f === 'lg' ? 1.18 : 1; }
+
+  function applyDisplay() {
+    try {
+      const st = settings();
+      document.documentElement.dataset.font = st.fontSize || 'md';
+      document.documentElement.style.setProperty('--fmult', String(fontScale()));
+    } catch (e) { /* pre-DOM */ }
+  }
+
+  /* ==================================================================
+     리스크 % 포지션 사이징 — 손절 거리로 수량을 정한다
+     capital(USDT) × risk% = 손실 한도,  수량 = 손실 한도 ÷ |진입−손절|
+     ================================================================== */
+  function size(entry, stop, capital, riskPct) {
+    const st = settings();
+    const cap = capital === undefined || capital === null ? st.capital : num(capital, st.capital);
+    const rp = riskPct === undefined || riskPct === null ? st.riskPct : num(riskPct, st.riskPct);
+    const e = num(entry, NaN), s = num(stop, NaN);
+    if (!(isFinite(e) && isFinite(s) && e > 0 && s > 0 && cap > 0 && rp > 0)) return null;
+    const dist = Math.abs(e - s);
+    if (!(dist > 0)) return null;
+    const lossLimit = cap * rp / 100;
+    const qty = lossLimit / dist;
+    const notional = qty * e;
+    return {
+      qty: qty, notional: notional, lossLimit: lossLimit, dist: dist,
+      distPct: dist / e * 100, leverage: notional / cap, capital: cap, riskPct: rp
+    };
+  }
+
+  function fmtQty(q) {
+    if (q === null || q === undefined || !isFinite(q)) return '—';
+    let s;
+    if (q >= 1000) s = q.toFixed(2);
+    else if (q >= 1) s = q.toFixed(4);
+    else if (q >= 0.000001) s = q.toFixed(6);
+    else s = q.toPrecision(3);
+    if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+    return s;
+  }
+  function money(v) {
+    if (v === null || v === undefined || !isFinite(v)) return '—';
+    return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  /* ==================================================================
+     신호 평가 — 봉 마감 확정 기준 (마지막 닫힌 봉에서만 신호를 판정)
+     entryRows: 진입 시간봉 원본 캔들 (미마감 봉 포함 가능)
+     dirRows  : 방향 시간봉 원본 캔들
+     ================================================================== */
+  function normalizeEntry(rows, tf, nowSec) {
+    const bar = (ZT.TF_SEC && ZT.TF_SEC[tf]) || 86400;
+    const sorted = [];
+    for (let i = 0; i < rows.length; i++) {
+      const c = rows[i];
+      if (!c || !isFinite(c.time) || !isFinite(c.close) || !isFinite(c.open)) continue;
+      sorted.push(c);
+    }
+    sorted.sort(function (a, b) { return a.time - b.time; });
+    const closed = sorted.filter(function (c) { return c.time + bar <= nowSec; });
+    if (closed.length < 32) return null;
+    const lastClosed = closed[closed.length - 1];
+    let forming = null;
+    for (let i = 0; i < sorted.length; i++) {
+      if (sorted[i].time + bar > nowSec && sorted[i].time > lastClosed.time) { forming = sorted[i]; break; }
+    }
+    if (!forming) {
+      forming = {
+        time: lastClosed.time + bar, open: lastClosed.close, high: lastClosed.close,
+        low: lastClosed.close, close: lastClosed.close, volume: 0, synthetic: true
+      };
+    }
+    return closed.concat([forming]);
+  }
+
+  function planFor(sig, aio, arr, dirRes, st, pre) {
+    if (!sig) return null;
+    const n = arr.length;
+    let aligned = false, why = '';
+    if (!dirRes) { aligned = false; why = 'nodir'; }
+    else if (dirRes.mixed) { aligned = !st.blockMixed; why = st.blockMixed ? 'mixed' : 'mixed-ok'; }
+    else if (dirRes.dir === 0) { aligned = !st.blockMixed; why = 'flat'; }
+    else { aligned = (sig.side === 'buy' ? dirRes.dir === 1 : dirRes.dir === -1); why = aligned ? 'aligned' : 'opposite'; }
+
+    /* 진입 기준가 = 신호 봉 다음 봉의 시가 (그 봉이 시작한 가격) */
+    const nextBar = arr[sig.i + 1];
+    const entry = nextBar && isFinite(nextBar.open) ? nextBar.open : (arr[n - 1] ? arr[n - 1].close : null);
+
+    /* 손절 = 추적선. BEST 신호 직후 봉이 아직 안 닫혔으면 첫 추적선 가격(seed) */
+    let stop = null;
+    if (sig.kind === 'BEST' && Array.isArray(aio.trails)) {
+      const tr = aio.trails.filter(function (t) { return t.sigIdx === sig.i; })[0];
+      if (tr) {
+        stop = (tr.stop !== null && tr.stop !== undefined) ? tr.stop : tr.seed;
+      }
+    }
+    if (!isFinite(stop)) stop = null;
+
+    /* 정리 기준가 = 중앙선 (돈치안 mid). 매수는 종가가 중앙선 아래로 마감하면 정리, 매도는 위로 마감하면 정리 */
+    const mid = aio && aio.donchian && aio.donchian.mid ? aio.donchian.mid[n - 1] : null;
+    const exit = (mid !== null && mid !== undefined && isFinite(mid)) ? mid : null;
+
+    const sz = (entry !== null && stop !== null) ? size(entry, stop, st.capital, st.riskPct) : null;
+    return {
+      sig: sig, kind: sig.kind, side: sig.side, fresh: sig.i === aio.closedEnd,
+      aligned: aligned, why: why, entry: entry, stop: stop, exit: exit, sizing: sz,
+      dirTF: pre.dirTF, entryTF: pre.entryTF
+    };
+  }
+
+  function evalFromParts(p) {
+    const st = (p.settings && sanitize(p.settings)) || settings();
+    const pre = preset(p.presetKey || st.preset);
+    const arr = p.arr, aio = p.aio;
+    const out = {
+      sym: p.sym, preset: pre.key, dirTF: pre.dirTF, entryTF: pre.entryTF,
+      dir: p.dir || null, dirEntry: p.dirEntry || null,
+      at: p.now || Date.now(), price: p.price, chg: p.chg,
+      closedEnd: aio.closedEnd, plans: {}, primary: null, primaryKind: null, lastSig: null,
+      fresh: false, status: 'WAIT'
+    };
+    const enabled = KINDS.filter(function (k) { return st.kinds[k]; });
+    const kindsToUse = enabled.length ? enabled : ['BEST'];
+    let latest = null;
+    kindsToUse.forEach(function (k) {
+      let last = null;
+      for (let i = aio.signals.length - 1; i >= 0; i--) {
+        if (aio.signals[i].kind === k) { last = aio.signals[i]; break; }
+      }
+      if (!last) return;
+      const plan = planFor(last, aio, arr, out.dir, st, pre);
+      out.plans[k] = plan;
+      if (!latest || last.i > latest.plan.sig.i || (last.i === latest.plan.sig.i && last.time > latest.plan.sig.time)) {
+        latest = { kind: k, plan: plan };
+      }
+    });
+    if (latest) {
+      out.primary = latest.plan;
+      out.primaryKind = latest.kind;
+      out.lastSig = latest.plan.sig;
+      out.fresh = !!latest.plan.fresh;
+      if (out.fresh) {
+        if (!out.dir) out.status = 'WAIT';
+        else if (out.dir.mixed && st.blockMixed) out.status = 'MIXED';
+        else if (out.dir.dir === 0 && st.blockMixed) out.status = 'MIXED';
+        else if (!latest.plan.aligned) out.status = 'OPPOSITE';
+        else out.status = 'ENTER';
+      }
+    }
+    return out;
+  }
+
+  function evalFromCandles(entryRows, dirRows, opt) {
+    const o = opt || {};
+    const st = (o.settings && sanitize(o.settings)) || settings();
+    const pre = preset(o.presetKey || st.preset);
+    const nowSec = o.nowSec === undefined ? Math.floor(Date.now() / 1000) : o.nowSec;
+    if (!Array.isArray(entryRows) || !entryRows.length) return null;
+    const arr = normalizeEntry(entryRows, pre.entryTF, nowSec);
+    if (!arr) return null;
+    const params = Object.assign({ period: 20, atr: 14, mult: 2.5, swing: 5 }, o.aio || {}, {
+      ch: 1, bg: 1, trail: 1, best: 1, main: 1, sub: 1, piv: 1, smc: 1, ob: 1, vp: 0
+    });
+    const aio = ZT.Ind.allInOne(arr, params);
+    const period = Math.max(2, Math.round(params.period || 20));
+    const dirRes = (Array.isArray(dirRows) && dirRows.length)
+      ? ZT.Ind.dirHigh(dirRows, { tf: pre.dirTF, period: period, nowSec: nowSec }) : null;
+    const dirEntry = ZT.Ind.dirHigh(arr, { tf: pre.entryTF, period: period, nowSec: nowSec });
+    const lastC = arr[arr.length - 1];
+    return evalFromParts({
+      sym: o.sym, arr: arr, aio: aio, dir: dirRes, dirEntry: dirEntry,
+      presetKey: pre.key, settings: st, now: o.now || Date.now(),
+      price: o.price !== undefined ? o.price : lastC.close, chg: o.chg
+    });
+  }
+
+  /* ---------- 평가 캐시 + 데이터 로딩 (차트 데이터 경로 재사용) ---------- */
+  const EVAL_TTL = 15000;
+  const evalCache = {};   // sym|preset -> { sym, presetKey, res, at, entryRows, dirRows, loading, cbs }
+  let updateCb = null;
+
+  function emitUpdate() { if (updateCb) { try { updateCb(); } catch (e) { /* ignore */ } } }
+  function cacheKey(sym) { return sym + '|' + settings().preset; }
+
+  function fetch(sym, cb) {
+    const st = settings();
+    const key = cacheKey(sym);
+    const c = evalCache[key];
+    if (c && c.res && Date.now() - c.at < EVAL_TTL && !c.loading) return c.res;
+    if (c && c.loading) { if (cb) c.cbs.push(cb); return c.res || null; }
+    const entry = c || { sym: sym, presetKey: st.preset, res: null, at: 0, entryRows: null, dirRows: null };
+    entry.loading = true;
+    entry.cbs = cb ? [cb] : [];
+    entry.presetKey = st.preset;
+    evalCache[key] = entry;
+    const pre = preset(st.preset);
+    const period = 20;
+    let dirDone = false;
+    const pDir = new Promise(function (resolve) {
+      const fin = function () { if (!dirDone) { dirDone = true; resolve(); } };
+      try { ZT.DirHigh.load(sym, pre.dirTF, period, fin); } catch (e) { fin(); }
+      setTimeout(fin, 9000);
+    });
+    const pEntry = ZT.Feed.candles(sym, pre.entryTF, 300).catch(function () { return null; });
+    Promise.all([pDir, pEntry]).then(function (vals) {
+      const entryRows = vals[1];
+      const hit = ZT.DirHigh.cache[ZT.DirHigh.key(sym, pre.dirTF, period)];
+      const dirRows = hit ? hit.candles : null;
+      let res = null;
+      if (entryRows && entryRows.length) {
+        try {
+          res = evalFromCandles(entryRows, dirRows, { sym: sym, presetKey: pre.key, settings: settings() });
+        } catch (e) { res = null; }
+      }
+      entry.entryRows = entryRows || entry.entryRows;
+      entry.dirRows = dirRows || entry.dirRows;
+      if (res) {
+        const t = ZT.Feed.tickers[sym];
+        if (t) { if (isFinite(t.last)) res.price = t.last; if (isFinite(t.chg)) res.chg = t.chg; }
+        entry.res = res;
+      }
+      entry.at = Date.now();
+      entry.loading = false;
+      const cbs = entry.cbs || []; entry.cbs = [];
+      cbs.forEach(function (f) { setTimeout(function () { try { f(entry.res); } catch (e) { /* ignore */ } }, 0); });
+      emitUpdate();
+    });
+    return entry.res || null;
+  }
+
+  function refreshFromCache() {
+    const st = settings();
+    Object.keys(evalCache).forEach(function (k) {
+      const c = evalCache[k];
+      if (!c) return;
+      if (c.presetKey !== st.preset) { delete evalCache[k]; return; }
+      if (!c.entryRows) return;
+      try {
+        const res = evalFromCandles(c.entryRows, c.dirRows, { sym: c.sym, presetKey: st.preset, settings: st });
+        if (res) {
+          const t = ZT.Feed.tickers[c.sym];
+          if (t) { if (isFinite(t.last)) res.price = t.last; if (isFinite(t.chg)) res.chg = t.chg; }
+          c.res = res; c.at = Date.now();
+        }
+      } catch (e) { /* ignore */ }
+    });
+  }
+
+  function peek(sym) {
+    const c = evalCache[cacheKey(sym)];
+    return c ? c.res : null;
+  }
+
+  /* ==================================================================
+     신호 알림 — 봉 마감 확정 + 방향 일치일 때만, 봉당 1회
+     state.base : sym|preset|kind → 마지막으로 본 신호 봉 시각 (첫 목격은 기준선만 기록)
+     state.fired: sym|entryTF|kind|side|sigTime → 발송 시각 (봉당 1회 중복 방지)
+     ================================================================== */
+  let stateMem = null;
+  function getState() {
+    if (!stateMem) {
+      const s = ZT.store.get('sigstate', null);
+      stateMem = (s && typeof s === 'object') ? { base: s.base || {}, fired: s.fired || {} } : { base: {}, fired: {} };
+    }
+    return stateMem;
+  }
+  function saveState(s) {
+    const now = Date.now();
+    const fired = {};
+    Object.keys((s && s.fired) || {}).forEach(function (k) {
+      if (now - s.fired[k] < 60 * 86400000) fired[k] = s.fired[k];
+    });
+    stateMem = { base: (s && s.base) || {}, fired: fired };
+    ZT.store.set('sigstate', stateMem);
+  }
+
+  function decideAlerts(results, state, opt) {
+    const st = ((opt && opt.settings) || settings());
+    const base = Object.assign({}, (state && state.base) || {});
+    const fired = Object.assign({}, (state && state.fired) || {});
+    const alerts = [];
+    (results || []).forEach(function (r) {
+      if (!r || !r.plans) return;
+      KINDS.forEach(function (kind) {
+        if (!st.kinds[kind]) return;
+        const bk = r.sym + '|' + r.preset + '|' + kind;
+        const plan = r.plans[kind];
+        if (!plan || !plan.sig) { if (base[bk] === undefined) base[bk] = 0; return; }
+        const sig = plan.sig;
+        const prev = base[bk];
+        if (prev === undefined || prev === null) { base[bk] = sig.time; return; }  // 첫 목격 = 기준선만
+        if (!(sig.time > prev)) return;
+        base[bk] = sig.time;
+        if (!plan.fresh) return;      // 방금 닫힌 봉의 확정 신호가 아니면 알리지 않음
+        if (!plan.aligned) return;    // 방향 불일치·혼조 금지
+        const fk = r.sym + '|' + r.entryTF + '|' + kind + '|' + sig.side + '|' + sig.time;
+        if (fired[fk]) return;        // 봉당 1회
+        fired[fk] = Date.now();
+        alerts.push(buildAlert(r, kind, plan, st, opt && opt.now));
+      });
+    });
+    return { alerts: alerts, state: { base: base, fired: fired } };
+  }
+
+  function buildAlert(r, kind, plan, st, now) {
+    const sig = plan.sig;
+    const buy = sig.side === 'buy';
+    const prec = ZT.precisionFor ? ZT.precisionFor(plan.entry || r.price || 1) : 2;
+    const fmtP = function (v) {
+      return v === null || v === undefined || !isFinite(v) ? '—' : U.fmtPrice(v, prec);
+    };
+    const dirTxt = r.dir ? (r.dir.mixed ? '혼조' : (r.dir.dir === 1 ? '매수 쪽' : '매도 쪽')) : '—';
+    const arrow = r.dir ? (r.dir.mixed ? '↔' : (r.dir.dir === 1 ? '↑' : '↓')) : '';
+    const qtyTxt = plan.sizing ? fmtQty(plan.sizing.qty) : '—';
+    const exitTxt = plan.exit === null || plan.exit === undefined ? '—' : (buy ? '< ' : '> ') + fmtP(plan.exit);
+    const line = r.sym + ' ' + r.entryTF + ' ' + kind + ' ' + (buy ? 'BUY' : 'SELL') +
+      ' · ' + r.dirTF + arrow + ' ' + dirTxt +
+      ' · 진입 ' + fmtP(plan.entry) + ' · 손절 ' + fmtP(plan.stop) + ' · 정리 ' + exitTxt + '(중앙선)' +
+      ' · 수량 ' + qtyTxt + (plan.sizing ? ' (리스크 ' + money(plan.sizing.lossLimit) + ')' : '');
+    const at = Date.now();
+    return {
+      id: 's' + at.toString(36) + Math.random().toString(36).slice(2, 5),
+      at: at, sym: r.sym, preset: r.preset, dirTF: r.dirTF, entryTF: r.entryTF,
+      kind: kind, side: sig.side, sigTime: sig.time, barTime: sig.time,
+      dir: r.dir ? { dir: r.dir.dir, mixed: r.dir.mixed } : null,
+      entry: plan.entry, stop: plan.stop, exit: plan.exit,
+      qty: plan.sizing ? plan.sizing.qty : null,
+      notional: plan.sizing ? plan.sizing.notional : null,
+      lossLimit: plan.sizing ? plan.sizing.lossLimit : null,
+      capital: plan.sizing ? plan.sizing.capital : null,
+      riskPct: plan.sizing ? plan.sizing.riskPct : null,
+      line: line,
+      text: 'ChartFlow 신호 · ' + r.entryTF + ' 봉 마감 확정\n' + line + '\n' + U.fmtClock(new Date(at)) + ' (참고용 · 직접 매매)'
+    };
+  }
+
+  /* ---------- 알림 채널 ---------- */
+  function history() {
+    const h = ZT.store.get('sighist', []);
+    return Array.isArray(h) ? h : [];
+  }
+  function saveHistory(h) {
+    ZT.store.set('sighist', (h || []).slice(0, 60));
+  }
+
+  function inQuiet(st, d) {
+    if (!st.quietOn) return false;
+    const toMin = function (s) {
+      const m = /^(\d{1,2}):(\d{2})$/.exec(s || '');
+      return m ? (+m[1]) * 60 + (+m[2]) : null;
+    };
+    const a = toMin(st.quietFrom), b = toMin(st.quietTo);
+    if (a === null || b === null) return false;
+    const dd = d || new Date();
+    const now = dd.getHours() * 60 + dd.getMinutes();
+    return a <= b ? (now >= a && now < b) : (now >= a || now < b);
+  }
+
+  function signalSound(side) {
+    if (side === 'buy') {
+      U.beep(660, 0.14, 0.06);
+      setTimeout(function () { U.beep(880, 0.16, 0.06); }, 150);
+      setTimeout(function () { U.beep(1175, 0.26, 0.06); }, 310);
+    } else {
+      U.beep(1175, 0.14, 0.06);
+      setTimeout(function () { U.beep(880, 0.16, 0.06); }, 150);
+      setTimeout(function () { U.beep(587, 0.28, 0.06); }, 310);
+    }
+  }
+
+  let notifyFn = null;
+  function setNotifier(fn) { notifyFn = fn; }
+
+  function fire(rec, opt) {
+    const st = settings();
+    const quiet = inQuiet(st, new Date(rec.at || Date.now()));
+    const ch = st.channels || {};
+    const did = { sound: false, vibrate: false, notif: false, telegram: false, quiet: quiet };
+    rec.quiet = quiet;
+    rec.fired = did;
+    const h = history();
+    h.unshift(rec);
+    saveHistory(h.slice(0, 60));
+    if (!quiet) {
+      if (ch.sound) { try { signalSound(rec.side); did.sound = true; } catch (e) { /* audio blocked */ } }
+      if (ch.vibrate && typeof navigator !== 'undefined' && navigator.vibrate) {
+        try { navigator.vibrate(rec.side === 'buy' ? [120, 60, 120] : [220, 80, 220]); did.vibrate = true; } catch (e) { /* ignore */ }
+      }
+      if (ch.notif && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try {
+          new Notification('ChartFlow 신호 · ' + rec.sym + ' ' + rec.entryTF + ' ' + rec.kind + ' ' + (rec.side === 'buy' ? 'BUY' : 'SELL'), {
+            body: rec.line, tag: 'cf-sig-' + rec.sym + '-' + rec.kind + '-' + rec.sigTime
+          });
+          did.notif = true;
+        } catch (e) { /* ignore */ }
+      }
+      if (ch.telegram && ZT.UI && ZT.UI.telegramSend) {
+        try { ZT.UI.telegramSend('📡 ' + rec.text); did.telegram = true; } catch (e) { /* ignore */ }
+      }
+    }
+    if (notifyFn) { try { notifyFn(rec, opt || {}); } catch (e) { /* ignore */ } }
+    return rec;
+  }
+
+  function check() {
+    const st = settings();
+    if (!st.alertOn) return;
+    const syms = st.watch.slice();
+    syms.forEach(function (sym) {
+      fetch(sym, function (res) {
+        const st2 = settings();
+        if (!st2.alertOn) return;
+        const r = peek(sym) || res;
+        if (!r) return;
+        const state = getState();
+        const out = decideAlerts([r], state, { settings: st2 });
+        saveState(out.state);
+        if (out.alerts.length) out.alerts.forEach(function (a) { fire(a); });
+      });
+    });
+  }
+
+  function demoAlert(sym) {
+    const st = settings();
+    const pre = preset();
+    const t = ZT.Feed.tickers[sym] || {};
+    const entry = isFinite(t.last) && t.last > 0 ? t.last : 100;
+    const buy = true;
+    const stop = entry * 0.95;
+    const exit = entry * 0.98;
+    const sz = size(entry, stop, st.capital, st.riskPct);
+    const prec = ZT.precisionFor ? ZT.precisionFor(entry) : 2;
+    const line = sym + ' ' + pre.entryTF + ' BEST BUY(테스트) · ' + pre.dirTF + '↑ 매수 쪽' +
+      ' · 진입 ' + U.fmtPrice(entry, prec) + ' · 손절 ' + U.fmtPrice(stop, prec) +
+      ' · 정리 < ' + U.fmtPrice(exit, prec) + '(중앙선) · 수량 ' + fmtQty(sz ? sz.qty : null) +
+      (sz ? ' (리스크 ' + money(sz.lossLimit) + ')' : '');
+    return {
+      id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      at: Date.now(), sym: sym, preset: pre.key, dirTF: pre.dirTF, entryTF: pre.entryTF,
+      kind: 'BEST', side: 'buy', sigTime: Math.floor(Date.now() / 1000), barTime: Math.floor(Date.now() / 1000),
+      dir: { dir: 1, mixed: false }, entry: entry, stop: stop, exit: exit,
+      qty: sz ? sz.qty : null, notional: sz ? sz.notional : null, lossLimit: sz ? sz.lossLimit : null,
+      capital: sz ? sz.capital : null, riskPct: sz ? sz.riskPct : null,
+      test: true, line: line, text: 'ChartFlow 신호 테스트\n' + line
+    };
+  }
+
+  function testAlert() {
+    const sym = (ZT.App && ZT.App.pane && ZT.App.pane().sym) || 'BTC';
+    const r = peek(sym);
+    let rec = null;
+    if (r && r.primary) {
+      try { rec = buildAlert(r, r.primaryKind || 'BEST', r.primary, settings()); } catch (e) { rec = null; }
+    }
+    if (!rec) rec = demoAlert(sym);
+    rec.test = true;
+    rec.at = Date.now();
+    return fire(rec, { test: true });
+  }
+
+  /* ---------- 차트 표시 옵션 ---------- */
+  function chartOpts() {
+    const st = settings();
+    return { thinLabels: st.thinLabels !== false, recentOnly: !!st.recentOnly, fontScale: fontScale() };
+  }
+
+  const Signal = {
+    PRESETS: PRESETS, PRESET_ORDER: PRESET_ORDER, FAVS: FAVS, KINDS: KINDS, WATCHABLE: WATCHABLE,
+    settings: settings, save: save, reset: resetSettings, resetSettings: resetSettings, defaults: defaultSettings,
+    preset: preset, fontScale: fontScale, applyDisplay: applyDisplay,
+    size: size, fmtQty: fmtQty, money: money,
+    evalFromCandles: evalFromCandles, evalFromParts: evalFromParts, normalizeEntry: normalizeEntry,
+    fetch: fetch, peek: peek, check: check, decideAlerts: decideAlerts, buildAlert: buildAlert,
+    fire: fire, testAlert: testAlert,
+    history: history, saveHistory: saveHistory, inQuiet: inQuiet,
+    getState: getState, saveState: saveState,
+    chartOpts: chartOpts,
+    setNotifier: setNotifier, setUpdate: function (fn) { updateCb = fn; },
+    onChange: function (fn) { if (typeof fn === 'function') changeCbs.push(fn); }
+  };
+  ZT.Signal = Signal;
+  ZT.ChartOpts = chartOpts;
+  applyDisplay();
+})();
