@@ -323,18 +323,18 @@
       const cx = Math.max(2, rightEdge - cw - 4);
       const y0 = Math.round(y) - chipH / 2;
       let cy = y0;
-      if (hitChip(cy, cx, cw)) {
-        let placed = false;
-        for (let step = 1; step <= 10 && !placed; step++) {
+      if (hitChip(cy, cx, cw) || spanHit(cx, cy, cw, chipH)) {
+        let placedOk = false;
+        for (let step = 1; step <= 10 && !placedOk; step++) {
           const cand = [y0 - step * (chipH + 3), y0 + step * (chipH + 3)];
           for (let q = 0; q < cand.length; q++) {
             const yy = cand[q];
             if (hitChip(yy, cx, cw)) continue;
-            if (step < 3 && spanHit(cx, yy, cw, chipH)) continue;
-            cy = yy; placed = true; break;
+            if (spanHit(cx, yy, cw, chipH)) continue;   /* v2.3: 어느 단계에서도 캔들·신호 자리를 침범하지 않는다 */
+            cy = yy; placedOk = true; break;
           }
         }
-        if (!placed) return;
+        if (!placedOk) return;
       }
       chipRects.push({ x: cx, y: cy, w: cw, h: chipH });
       placed.push({ x: cx, y: cy, w: cw, h: chipH });
