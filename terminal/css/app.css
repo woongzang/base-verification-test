@@ -182,6 +182,13 @@ svg{width:16px;height:16px;fill:currentColor;display:block}
 .lg-regime.bull{background:#26a69a2b;color:#48d6c0;border-color:#26a69a66}
 .lg-regime.bear{background:#ef535029;color:#ff8885;border-color:#ef535066}
 .lg-regime.side{background:#787b8629;color:var(--text-2);border-color:#787b8666}
+.lg-dir4h{
+  pointer-events:auto;font-size:8.5px;font-weight:800;letter-spacing:.3px;padding:1px 5px;border-radius:3px;
+  border:1px solid transparent;line-height:1.25;font-family:var(--font);white-space:nowrap;
+}
+.lg-dir4h.buy{background:#f472b62b;color:#ff9ecb;border-color:#f472b666}
+.lg-dir4h.sell{background:#3b82f629;color:#8fc1ff;border-color:#3b82f666}
+.lg-dir4h.mixed{background:#787b8629;color:var(--text-2);border-color:#787b8666}
 .lg-vol{display:flex;align-items:center;gap:4px;font-size:9.5px;color:var(--muted);flex:0 0 auto}
 .lg-vol i{font-style:normal;color:var(--muted)}
 .lg-vol b{font-weight:600;color:#9aa0ab}
@@ -460,6 +467,33 @@ svg{width:16px;height:16px;fill:currentColor;display:block}
 .add-chip .ac-dot{width:8px;height:8px;border-radius:50%}
 .add-chip .ac-kind{font-size:8px;color:#5d606b;font-weight:500}
 .ind-applied{padding:10px 14px 6px}
+/* 통합지표 '신호 읽기 · 거래 순서' 접이식 가이드 (지표 매니저 안) */
+.aio-guide{border:1px solid #232836;border-radius:7px;background:#171b26}
+.aio-guide summary{padding:9px 10px;font-size:10.5px;cursor:pointer;color:var(--text-2);display:flex;align-items:center;gap:6px;list-style:none}
+.aio-guide summary::-webkit-details-marker{display:none}
+.aio-guide summary::before{content:"▸";font-size:9px;color:var(--muted);transition:.15s}
+.aio-guide[open] summary::before{transform:rotate(90deg)}
+.aio-guide summary b{font-size:10.5px;color:var(--text);font-weight:700}
+.aio-guide summary .dim{font-size:9px;color:var(--muted);font-weight:500;margin-left:auto}
+.ag-body{padding:2px 10px 10px;display:flex;flex-direction:column;gap:6px;font-size:10px;line-height:1.55;color:var(--text-2)}
+.ag-sec{font-weight:700;color:#cdd5e4;margin-top:4px;font-size:10px}
+.ag-list{list-style:none;display:flex;flex-direction:column;gap:4px;margin:0;padding:0}
+.ag-list li{display:flex;align-items:flex-start;gap:5px;flex-wrap:wrap}
+.ag-list li div{flex:1;min-width:180px}
+.ag-list b,.ag-steps b{color:#e3e8f2}
+.ag-tag,.ag-x,.ag-dot{flex:0 0 auto;display:inline-grid;place-items:center;font-weight:800}
+.ag-tag{font-size:7.5px;padding:1px 4px;border-radius:3px;color:#fff;letter-spacing:.2px}
+.ag-tag.best-buy{background:#0fb37a}
+.ag-tag.best-sell{background:#e5484d}
+.ag-dot{width:11px;height:11px;border-radius:50%;border:1px solid #ffffff88;margin-top:3px}
+.ag-dot.main-buy{background:#ef4444}
+.ag-dot.main-sell{background:#3b82f6}
+.ag-x{width:11px;height:11px;font-size:11px;line-height:1;margin-top:1px}
+.ag-x.sub-buy{color:#f472b6}
+.ag-x.sub-sell{color:#3b82f6}
+.ag-steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:3px}
+.ag-steps li{padding-left:2px}
+.ag-note{font-size:9.5px;color:var(--muted);background:#10141d;border:1px solid #1f2532;border-radius:5px;padding:6px 7px;line-height:1.5}
 .ind-list{display:flex;flex-direction:column;gap:6px;margin-top:7px}
 .ind-row{
   display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:7px;

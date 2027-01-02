@@ -9,6 +9,16 @@
   const U = ZT.util;
   const TYPES = ZT.IND_TYPES;
 
+  /* 신호차트 가이드 표기 색 — 위치가 먼저(봉 아래 = 매수, 봉 위 = 매도), 색은 그 다음.
+     BEST = 글자 상자(초록 매수 / 빨간 매도), 메인 = 큰 원(빨강 매수 / 파랑 매도),
+     서브 = ×(분홍 매수 / 파랑 매도) */
+  const SIG_COLORS = {
+    bestBuy: '#0fb37a', bestSell: '#e5484d',
+    mainBuy: '#ef4444', mainSell: '#3b82f6',
+    subBuy: '#f472b6', subSell: '#3b82f6'
+  };
+  ZT.SIG_COLORS = SIG_COLORS;
+
   function precisionFor(p) {
     const a = Math.abs(p || 1);
     if (a >= 1000) return 2;
@@ -377,12 +387,12 @@
         }
         bx = Math.max(2, Math.min(rightEdge - bw - 2, bx));
         occAdd(s.i, by, by + bh);
-        const col = buy ? '#0fb37a' : '#e5484d';
+        const col = buy ? SIG_COLORS.bestBuy : SIG_COLORS.bestSell;
         const ay = buy ? yp + 2 : yp - 2;          // anchor dot at the signal price
         ctx.beginPath();
         ctx.moveTo(x, ay);
         ctx.lineTo(x, buy ? by : by + bh);
-        ctx.strokeStyle = buy ? 'rgba(15,179,122,0.9)' : 'rgba(229,72,77,0.9)';
+        ctx.strokeStyle = buy ? SIG_COLORS.bestBuy : SIG_COLORS.bestSell;
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.beginPath();
@@ -408,7 +418,7 @@
         const buy = s.side === 'buy';
         ctx.beginPath();
         ctx.arc(x, cy, 5.5, 0, Math.PI * 2);
-        ctx.fillStyle = buy ? '#ef4444' : '#3b82f6';
+        ctx.fillStyle = buy ? SIG_COLORS.mainBuy : SIG_COLORS.mainSell;
         ctx.fill();
         ctx.strokeStyle = 'rgba(255,255,255,0.7)';
         ctx.lineWidth = 1;
@@ -421,7 +431,7 @@
         ctx.beginPath();
         ctx.moveTo(x - r, cy - r); ctx.lineTo(x + r, cy + r);
         ctx.moveTo(x + r, cy - r); ctx.lineTo(x - r, cy + r);
-        ctx.strokeStyle = buy ? '#6aa7ff' : '#3b82f6';
+        ctx.strokeStyle = buy ? SIG_COLORS.subBuy : SIG_COLORS.subSell;
         ctx.lineWidth = 1.8;
         ctx.stroke();
       }
@@ -650,7 +660,7 @@
 
   const AIO_LAYERS = [
     ['ch', '돈치안'], ['bg', '배경'], ['trail', '추적선'], ['best', 'BEST'], ['piv', '피벗'],
-    ['vp', '매물대'], ['smc', 'SMC'], ['ob', 'OB'], ['main', 'MAIN'], ['sub', 'SUB']
+    ['vp', '매물대'], ['smc', 'SMC'], ['ob', 'OB'], ['main', '메인'], ['sub', '서브']
   ];
 
   function toData(candles, values) {
@@ -701,6 +711,7 @@
               '<span class="lg-sym"></span>' +
               '<span class="lg-ohlc"></span>' +
               '<button class="lg-regime" hidden></button>' +
+              '<button class="lg-dir4h" hidden></button>' +
             '</div>' +
             '<div class="lg-vol"></div>' +
             '<div class="lg-indlist"></div>' +
@@ -721,6 +732,7 @@
       this.indListEl = root.querySelector('.lg-indlist');
       this.chipRowEl = root.querySelector('.lg-chiprow');
       this.regimeEl = root.querySelector('.lg-regime');
+      this.dir4hEl = root.querySelector('.lg-dir4h');
       this.bodyEl = root.querySelector('.chart-body');
       this.host = root.querySelector('.chart-host');
       this.canvas = root.querySelector('.overlay-canvas');
@@ -733,6 +745,8 @@
       this.legendEl.addEventListener('click', function (e) {
         const reg = e.target.closest('.lg-regime');
         if (reg) { self.showRegimeInfo(); return; }
+        const d4 = e.target.closest('.lg-dir4h');
+        if (d4) { self.showDir4HInfo(); return; }
         const fold = e.target.closest('[data-fold]');
         if (fold) { self.toggleIndFold(fold.dataset.fold); return; }
         const eye = e.target.closest('[data-eye]');
@@ -1068,6 +1082,21 @@
         ' · ADX ' + (r.adx === null || r.adx === undefined ? '—' : r.adx.toFixed(1)) + ' (기준 ' + r.adxMin + ') · 참고용', '', 6500);
     }
 
+    showDir4HInfo() {
+      const period = this.aioDirPeriod() || 20;
+      const d = ZT.Dir4H ? ZT.Dir4H.get(this.sym, period) : null;
+      if (!d) { U.toast('4H 방향', '4시간봉 데이터를 아직 불러오지 못했습니다.'); return; }
+      const prec = this._prec || 2;
+      const head = d.mixed ? '쉼(혼조)' : (d.dir === 1 ? '매수 쪽' : '매도 쪽');
+      const desc = d.mixed ? '최근 닫힌 4H봉 종가가 중앙선 위·아래를 번갈아 오갔습니다 — 잠시 기다립니다.'
+        : d.dir === 1 ? '마지막 닫힌 4H봉이 중앙선 위에서 끝났습니다 — 매수 쪽.'
+        : '마지막 닫힌 4H봉이 중앙선 아래에서 끝났습니다 — 매도 쪽.';
+      const bars = d.bars.map(function (b) { return b.side > 0 ? '위' : b.side < 0 ? '아래' : '같음'; }).join(' · ');
+      U.toast('4H 방향 · ' + head,
+        desc + '<br>종가 ' + U.fmtPrice(d.close, prec) + ' · 중앙선 ' + U.fmtPrice(d.mid, prec) +
+        ' (돈치안 ' + d.period + '봉)<br>최근 닫힌 봉부터: ' + bars + ' · 참고용', '', 6500);
+    }
+
     makeChart() {
       const LC = window.LightweightCharts;
       if (!LC) {
@@ -1343,6 +1372,22 @@
       this.updateSubcharts();
       this.updateMarkers();
       this.updateLegend();
+      this.ensureDir4H();
+    }
+
+    /* 4H 방향 (신호차트 가이드 ①) — 마지막 닫힌 4H봉 종가 vs 돈치안 중앙선(같은 N).
+       통합지표가 켜져 있을 때만 4h 캔들을 조용히 받아 두고, 실패하면 배지만 숨는다. */
+    aioDirPeriod() {
+      const aio = this.inds.filter(function (i) { return i.type === 'aio' && i.on; })[0];
+      if (!aio) return 0;
+      return Math.max(2, Math.round((aio.params && aio.params.period) || 20));
+    }
+    ensureDir4H() {
+      if (!ZT.Dir4H) return;
+      const period = this.aioDirPeriod();
+      if (!period) return;
+      const self = this;
+      ZT.Dir4H.load(this.sym, period, function () { self.updateLegend(); });
     }
 
     /* ---------------- line series (EMA / SMA / VWMA / BB) ---------------- */
@@ -1777,6 +1822,7 @@
       }
 
       /* AW regime badge: shown only when the AW indicator is on and BTC 1D data is ready */
+      const aioInst = this.inds.filter(function (i) { return i.type === 'aio'; })[0];
       const awInst = this.inds.filter(function (i) { return i.type === 'aw' && i.on; })[0];
       const reg = awInst && this.calc.aw ? this.calc.aw : null;
       if (this.regimeEl) {
@@ -1790,8 +1836,22 @@
         }
       }
 
+      /* 4H 방향 배지 (신호차트 가이드 ①): 마지막 닫힌 4H봉 종가 vs 돈치안 중앙선(같은 N) */
+      const d4period = this.aioDirPeriod();
+      const d4 = (aioInst && aioInst.on && ZT.Dir4H && d4period) ? ZT.Dir4H.get(this.sym, d4period) : null;
+      if (this.dir4hEl) {
+        if (d4) {
+          this.dir4hEl.hidden = false;
+          this.dir4hEl.textContent = d4.mixed ? '4H 쉼(혼조)' : (d4.dir === 1 ? '4H 매수 쪽' : '4H 매도 쪽');
+          this.dir4hEl.className = 'lg-dir4h ' + (d4.mixed ? 'mixed' : (d4.dir === 1 ? 'buy' : 'sell'));
+          this.dir4hEl.title = '4H 방향 — 마지막 닫힌 4H봉 종가 ' + U.fmtPrice(d4.close, prec) +
+            ' vs 중앙선 ' + U.fmtPrice(d4.mid, prec) + ' (돈치안 ' + d4.period + '봉) · 눌러서 설명';
+        } else {
+          this.dir4hEl.hidden = true;
+        }
+      }
+
       /* indicator rows — DOM rebuilt only when something structural changes */
-      const aioInst = this.inds.filter(function (i) { return i.type === 'aio'; })[0];
       const sig = this.inds.map(function (i) {
         return [i.id, i.type, i.on ? 1 : 0, i.fold ? 1 : 0, i.color, JSON.stringify(i.params)].join(':');
       }).join('|') + '#' + (aioInst ? (aioInst.on ? 1 : 0) + ':' + (aioInst.fold ? 1 : 0) + ':' + aioInst.id : '-');

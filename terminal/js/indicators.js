@@ -990,6 +990,46 @@
   }
 
   /* ==================================================================
+     4H 방향 (신호차트 가이드) — 마지막으로 닫힌 4H봉의 종가가 그 시점
+     돈치안 중앙선(통합지표와 같은 기간 N) 위면 매수 쪽, 아래면 매도 쪽.
+     최근 3개 닫힌 4H봉 종가가 중앙선 위/아래를 번갈아 오갔으면 쉼(혼조).
+     ================================================================== */
+  const BAR4H = 4 * 3600;
+  function dir4h(candles, opts) {
+    const o = opts || {};
+    const P = Math.max(2, Math.round(o.period || 20));
+    const nowSec = o.nowSec === undefined ? Math.floor(Date.now() / 1000) : o.nowSec;
+    if (!Array.isArray(candles) || candles.length < P + 1) return null;
+    let end = candles.length - 1;
+    while (end >= 0 && candles[end].time + BAR4H > nowSec) end--;   // 아직 끝나지 않은 4H봉 제외
+    if (end < P - 1) return null;
+    const midAt = function (i) {
+      let hi = -Infinity, lo = Infinity;
+      for (let j = i - P + 1; j <= i; j++) {
+        if (candles[j].high > hi) hi = candles[j].high;
+        if (candles[j].low < lo) lo = candles[j].low;
+      }
+      return (hi + lo) / 2;
+    };
+    const bars = [];                                               // 최신 닫힌 봉부터 최대 3개
+    for (let i = end; i >= P - 1 && bars.length < 3; i--) {
+      const mid = midAt(i);
+      const close = candles[i].close;
+      const side = close > mid ? 1 : close < mid ? -1 : 0;
+      bars.push({ time: candles[i].time, close: close, mid: mid, side: side });
+    }
+    if (!bars.length) return null;
+    const latest = bars[0];
+    const mixed = latest.side === 0 ||
+      (bars.length >= 3 && bars[0].side !== bars[1].side && bars[1].side !== bars[2].side);
+    return {
+      dir: mixed ? 0 : latest.side, mixed: mixed,
+      close: latest.close, mid: latest.mid, time: latest.time,
+      period: P, bars: bars
+    };
+  }
+
+  /* ==================================================================
      indicator catalogue — the user picks, adds, tunes and removes these
      ================================================================== */
   const IND_TYPES = {
@@ -1107,7 +1147,7 @@
     },
     aio: {
       name: '통합지표', ko: 'All-in-One 세트', kind: 'overlay', color: '#5b93ff', multi: false,
-      sub: '깔끔한 기본: 얇은 돈치안 외곽선·은은한 흐름 배경·추적선·BEST BUY/SELL 칩. 전일 기준가·매물대(POC·VAH·VAL, 직전 100봉)·SMC 구조(HH/HL/LH/LL·BOS/CHoCH)·오더블록·MAIN·SUB는 레이어 토글로 켜서 봅니다. 신호는 봉 마감 확정 기준(미마감 봉 미확정).',
+      sub: '깔끔한 기본: 얇은 돈치안 외곽선·은은한 흐름 배경·추적선·BEST BUY/SELL 칩. 전일 기준가·매물대(POC·VAH·VAL, 직전 100봉)·SMC 구조(HH/HL/LH/LL·BOS/CHoCH)·오더블록·메인·서브는 레이어 토글로 켜서 봅니다. 신호는 봉 마감 확정 기준(미마감 봉 미확정).',
       params: [
         { key: 'period', label: '돈치안 N', min: 5, max: 120, step: 1, def: 20 },
         { key: 'atr', label: 'ATR', min: 5, max: 50, step: 1, def: 14 },
@@ -1122,8 +1162,8 @@
         { key: 'vp', label: '매물대', type: 'bool', def: 0 },
         { key: 'smc', label: '구조', type: 'bool', def: 0 },
         { key: 'ob', label: '오더블록', type: 'bool', def: 0 },
-        { key: 'main', label: 'MAIN', type: 'bool', def: 0 },
-        { key: 'sub', label: 'SUB', type: 'bool', def: 0 }
+        { key: 'main', label: '메인', type: 'bool', def: 0 },
+        { key: 'sub', label: '서브', type: 'bool', def: 0 }
       ]
     }
   };
@@ -1216,11 +1256,51 @@
   };
   ZT.Regime = Regime;
 
+  /* ==================================================================
+     4H 방향 데이터 캐시 — 심볼·기간별 4h 캔들(200봉)을 받아 두고 다시 계산.
+     5분 지나면 다음 요청 때 조용히 갱신하고, 실패하면 60초 쉬었다 재시도.
+     데이터가 없으면 null → 배지는 그냥 숨는다.
+     ================================================================== */
+  const Dir4H = {
+    TTL: 5 * 60 * 1000, FAIL_WAIT: 60 * 1000,
+    cache: {}, loading: {}, failAt: {},
+    key: function (sym, period) { return sym + '|' + Math.max(2, Math.round(period || 20)); },
+    load: function (sym, period, cb) {
+      const self = this;
+      const key = this.key(sym, period);
+      const hit = self.cache[key];
+      if (hit && Date.now() - hit.at < self.TTL) { if (cb) cb(); return; }
+      if (self.loading[key]) { if (cb) self.loading[key].push(cb); return; }
+      if (self.failAt[key] && Date.now() - self.failAt[key] < self.FAIL_WAIT) { if (cb) cb(); return; }
+      const cbs = self.loading[key] = cb ? [cb] : [];
+      const done = function (ok) {
+        if (ok) delete self.failAt[key]; else self.failAt[key] = Date.now();
+        const list = self.loading[key] || [];
+        delete self.loading[key];
+        list.forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
+      };
+      try {
+        ZT.Feed.candles(sym, '4h', 200).then(function (rows) {
+          if (rows && rows.length) { self.cache[key] = { candles: rows, at: Date.now(), res: null }; done(true); }
+          else done(false);
+        }).catch(function () { done(false); });
+      } catch (e) { done(false); }
+    },
+    get: function (sym, period) {
+      const hit = this.cache[this.key(sym, period)];
+      if (!hit) return null;
+      if (hit.res === null || hit.res === undefined) hit.res = dir4h(hit.candles, { period: period });
+      return hit.res;
+    }
+  };
+  ZT.Dir4H = Dir4H;
+
   ZT.Ind = {
     sma: sma, ema: ema, rsi: rsi, atr: atr, analyze: analyze,
     vwma: vwma, stochastic: stochastic, adx: adx, awRegime: awRegime, s5: s5, squeezeBreak: squeezeBreak,
     bbands: bbands, macd: macd, signals: signals, whales: whales,
-    fvgs: fvgs, levels: levels, allInOne: allInOne, prevDayPivot: prevDayPivot, volumeProfile: volumeProfile
+    fvgs: fvgs, levels: levels, allInOne: allInOne, prevDayPivot: prevDayPivot, volumeProfile: volumeProfile,
+    dir4h: dir4h
   };
   ZT.IND_TYPES = IND_TYPES;
   ZT.newInd = newInd;

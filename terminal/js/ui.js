@@ -910,6 +910,10 @@
     U.$$('#presetRow button').forEach(function (b) {
       b.classList.toggle('on', App.presetKey && App.presetKey() === b.dataset.preset);
     });
+
+    /* 통합지표가 적용돼 있을 때만 '신호 읽기 · 거래 순서' 접이식 안내를 보인다 */
+    const guide = $('#aioGuide');
+    if (guide) guide.hidden = !pane.inds.some(function (i) { return i.type === 'aio'; });
   };
 
   function applyToChart(refreshModal) {
